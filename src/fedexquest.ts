@@ -104,12 +104,18 @@ function give(me: MyBaseCreep, mem: FedexQuestMemory, target: Dest | Creep, room
 }
 
 function deliver(me: MyBaseCreep, mem: FedexQuestMemory, destRoom: string): string {
+    // One target from wherever the creep is, never "the room" first and
+    // the store once inside: the nearest way into a room can be an exit
+    // into a pocket that does not reach the store, and the two targets
+    // then send the creep back and forth over that border for good
+    // (Furiosa on W3N4's west edge, 800 ticks, Nov 2026).
     const room = Game.rooms[destRoom];
     const pos = me.pos!;
-    if (!room || pos.roomName !== destRoom) {
+    if (!room) {
         me.walkRoom(destRoom);
         return `to ${destRoom}`;
     }
+    const inDest = pos.roomName === destRoom;
     if (!me.intents.canTransfer()) return "busy";
     const dest = destStore(mem, room);
     if (dest) {
@@ -122,7 +128,7 @@ function deliver(me: MyBaseCreep, mem: FedexQuestMemory, destRoom: string): stri
         if (dest.structureType === STRUCTURE_CONTAINER && energyOf(me) >= free) delete mem.dropid;
         return `unloading into ${dest.structureType}`;
     }
-    const creep = taker(me, room);
+    const creep = inDest ? taker(me, room) : null;
     if (creep) {
         if (!me.isNearTo(creep)) {
             me.walkTo(creep.pos, 1);
@@ -160,14 +166,13 @@ export function questFedex(me: MyBaseCreep, destRoom: string, srcRoom: string, o
         return deliver(me, mem, destRoom);
     }
 
-    // Loading.
+    // Loading: straight to the storage from wherever the creep is (see
+    // deliver() on why not to the room first).
     const storage = Game.rooms[srcRoom]?.storage;
-    if (!storage || !inSrc) {
-        if (!inSrc) {
-            me.walkRoom(srcRoom);
-            return `to ${srcRoom}`;
-        }
-        return `no storage in ${srcRoom}`;
+    if (!storage) {
+        if (inSrc) return `no storage in ${srcRoom}`;
+        me.walkRoom(srcRoom);
+        return `to ${srcRoom}`;
     }
     if (!me.isNearTo(storage)) {
         me.walkTo(storage.pos, 1);
