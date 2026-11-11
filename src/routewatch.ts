@@ -66,10 +66,11 @@ export function guardedBy(m: Mission): string | null {
     return rooms.length ? rooms.map(n => `${n} by ${guard![n][0]}`).join(", ") : null;
 }
 
-// The mission's toxics and toxic eggs.
+// The mission's toxics, the ones spawning and the eggs (until Nov 2026 a
+// spawning one was not counted, and a second egg was laid behind it).
 export function toxics(m: Mission) {
     const role = Toxic.name.toLowerCase();
-    return [...m.roleCreeps(role), ...m.roleEggs(role)];
+    return [...m.roleCreeps(role), ...m.roleHatches(role), ...m.roleEggs(role)];
 }
 
 export function baited(m: Mission): boolean {

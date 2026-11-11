@@ -11,7 +11,8 @@ import { affordable, energySellers, marketOrders, netPrice } from "ms.selloff";
 // Below the floor, every kPace ticks:
 //
 //   - a standing buy order for the room is kept at kBidAmount units, one
-//     step over the best bid of anyone else, never over kMaxBid (sellers pay
+//     step over the best bid of anyone else, never over kMaxBid, raised at
+//     once and lowered once filled or once the market is 10% under it (sellers pay
 //     the transfer of a buy order, so this is the cheap way in; the order
 //     is extended back to kBidAmount each look, as Selloff's bid is);
 //   - with the terminal off cooldown, one deal with the sell order that is
@@ -25,6 +26,8 @@ import { affordable, energySellers, marketOrders, netPrice } from "ms.selloff";
 const kPace = 10;
 const kBidAmount = 50000;
 const kBidStep = 1;
+// The bid comes down when the best other bid is this far under it.
+const kBidDrop = 0.9;
 // Never pay more than this per unit, bid or net of a deal.
 const kMaxBid = 150;
 // A deal may cost this much more per unit gained than our standing bid.
@@ -95,7 +98,10 @@ export function buyEnergy(room: Room, floor: number): string | null {
             });
             did = `bid created ${kBidAmount} @${want}: ${err}`;
         } else {
-            if (want > mine.price || (want < mine.price && mine.remainingAmount <= 0)) {
+            // Up at once; down once it has filled, or when the market has
+            // dropped kBidDrop under it (a passing high bid must not leave
+            // ours standing at its price).
+            if (want > mine.price || (want < mine.price && (mine.remainingAmount <= 0 || want < mine.price * kBidDrop))) {
                 const err = Game.market.changeOrderPrice(mine.id, want);
                 did = `bid ${mine.price} -> ${want}: ${err}`;
             }

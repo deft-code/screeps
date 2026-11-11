@@ -461,8 +461,11 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
         if (!threatened) {
             delete mem.shields;
         } else {
-            if ((mem.shields || 0) < kMaxShields && this.idleShield()) mem.shields = (mem.shields || 0) + 1;
-            if (this.shieldHere) return `shielded (${mem.shields || 0}/${kMaxShields})`;
+            // The rampart only exists from the next tick, on the tile the
+            // power was used on: a step this tick would leave it behind.
+            const raised = (mem.shields || 0) < kMaxShields && this.idleShield();
+            if (raised) mem.shields = (mem.shields || 0) + 1;
+            if (raised || this.shieldHere) return `shielded (${mem.shields || 0}/${kMaxShields})`;
         }
         return questFedex(this, destRoom, srcRoom, opts);
     }

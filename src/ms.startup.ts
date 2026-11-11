@@ -288,7 +288,7 @@ export class Startup extends Mission implements HarvestMission {
         if (Game.time % kLeftoverPace !== 0) return;
         const left = room.find(FIND_HOSTILE_STRUCTURES, {
             filter: s => s.structureType !== STRUCTURE_INVADER_CORE && s.structureType !== STRUCTURE_KEEPER_LAIR
-                && s.structureType !== STRUCTURE_CONTROLLER,
+                && s.structureType !== STRUCTURE_CONTROLLER && !this.loadedStore(s),
         });
         for (const s of left.slice(0, kLeftoverBatch)) {
             const err = s.destroy();
@@ -304,9 +304,9 @@ export class Startup extends Mission implements HarvestMission {
     // The mission drives it every tick and stamps it (MyPowerCreep.recruit),
     // so the service that otherwise runs it (ms.furiosa.ts) stands back;
     // when the mission stops stamping (released, winding down, the room
-    // lost) the stamp lapses and the service has it again. It goes home to
-    // renew under kRecruitRenew ticks to live while in the home room, under
-    // kRecruitLast anywhere. With the route held (hold) it waits loaded at
+    // lost) the stamp lapses and the service has it again. It goes to its
+    // power spawn to renew under kRecruitRenew ticks to live while in its
+    // own home room or the mission's, under kRecruitLast anywhere. With the route held (hold) it waits loaded at
     // the home storage. An unspawned creep is left to its own service.
     get recruit(): string | null {
         return this.smem.recruit ?? null;
@@ -334,14 +334,28 @@ export class Startup extends Mission implements HarvestMission {
         else if (!storage || (storage.store.energy < kHomeFloor && !pc.store?.energy)) this.recruitStatus = "home storage low";
         else if (!pc.recruit(this.name)) this.recruitStatus = `taken by ${pc.recruitedBy}`;
         else {
+            // Its power spawn is in its own home room (pcHome), which need
+            // not be the mission's: the early renew is taken from either end
+            // of the loop that is on our side, its home or the source room.
             const pcHome = pc.homeName || home;
-            const atHome = pc.room?.name === pcHome;
+            const here = pc.room?.name;
+            const atHome = here === pcHome || here === home;
             if (pc.ticksToLive < kRecruitLast || (atHome && pc.ticksToLive < kRecruitRenew)) {
                 this.recruitStatus = pc.runRenew(pcHome);
             } else {
                 this.recruitStatus = pc.questFedex(this.roomName, home, { hold: this.hold });
             }
         }
+    }
+
+    // A leftover storage, terminal or factory that still holds something:
+    // it can be emptied where it stands (no rampart of its owner's covers a
+    // structure in a room we own), while a ruin would put what it holds on
+    // a 500-tick clock. clearLeftovers leaves it until it is empty.
+    loadedStore(s: AnyOwnedStructure): boolean {
+        if (s.structureType !== STRUCTURE_STORAGE && s.structureType !== STRUCTURE_TERMINAL
+            && s.structureType !== STRUCTURE_FACTORY) return false;
+        return s.store.getUsedCapacity() > 0;
     }
 
     // While the mission draws on the home room (fedexes), keep that room's

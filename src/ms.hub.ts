@@ -121,7 +121,11 @@ export class Hub extends Mission {
             this.nCreeps('hauler', this.nHaulers(room));
 
         this.nJobs(Worker, 1);
-        this.nJobs(Ctrl, this.nCtrls(room));
+        // One ctrl is replaced as it dies (nJobs); several are a head count
+        // (paceNJobs: nJobs(n) keeps ~2n-1, more creeps than spots).
+        const ctrls = this.nCtrls(room);
+        if (ctrls > 1) this.paceNJobs(Ctrl, ctrls);
+        else this.nJobs(Ctrl, ctrls);
 
         room.storage && this.nJobs(HubJob, 1);
         this.nJobs(Upgrader, this.nUpgraders(room));
