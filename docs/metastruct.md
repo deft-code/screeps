@@ -82,7 +82,7 @@ searches at the shared weights (an old `swampCost` field in memory is ignored).
 | cap / lab | origin -> anchor, range 2 / 1 |
 | extna / extnb / extnc | origin -> anchor, range 1 / 2 / 3 |
 | asrc / bsrc / ctrl | origin -> the meta's spot (container / ctrl spot), range 1 |
-| spawnsrc / dumper | origin -> the meta's spot (miner spot / `ctrl` spot), range 1, plain tiles from level 3 and swamp tiles from level 2; spawnsrc also declares its access tile -> every extension field's anchor (range 1 / 2 / 3 as the field's own entry), since the haulers that fill the fields load at its container and the fields' own entries only reach the origin |
+| spawnsrc / dumper | origin -> the meta's spot (miner spot / `ctrl` spot), range 1, plain tiles from level 3 and swamp tiles from level 2 |
 | min | origin -> anchor (container), range 1 |
 | cont | origin -> anchor (container), range 1 |
 | wall | origin -> the flag's rampart, range 0 |

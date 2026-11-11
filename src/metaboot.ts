@@ -150,8 +150,8 @@ const kSpawnRampartLevel: PlanLevel = 4;
 // The spot holds a container (RCL1, held back below RCL3 until the spawn
 // stands, as Meta_asrc's; the miner lays the site itself) and is the point
 // `spawnsrc`. targetid() = the source. Ramparts over the spawn and tower from
-// RCL4. Traffic: origin -> beside the spot (the access tile), and the access
-// tile -> every extension field of the room, swamp tiles a level early.
+// RCL4. Traffic: origin -> beside the spot (the access tile), swamp tiles a
+// level early.
 @registerMeta
 export class Meta_spawnsrc extends MetaStructure {
     static plan(f: FlagExtra, man: MetaManager) {
@@ -252,24 +252,10 @@ export class Meta_spawnsrc extends MetaStructure {
         return dirs.length ? dirs : undefined;
     }
 
-    // The origin's road to beside the spot, and one from the access tile to
-    // every extension field of the room (Meta_extna/b/c, to the edge of
-    // its template as the field's own entry): the haulers that fill the
-    // fields load at this meta's container, and the fields' own entries
-    // only tie them to the origin, which in a boot layout is the dumper's
-    // storage at the other end of the room.
     traffic(): TrafficMem[] {
         const spot = this.myspot;
         if (!spot) return [];
-        const out: TrafficMem[] = [{ src: kOrigin, dest: spot, range: 1, rcl: kTrafficLevel, swamp: kSwampLevel }];
-        const access = this.getSite(STRUCTURE_ROAD);
-        if (access === null) return out;
-        for (const meta of this.manager.metas) {
-            const radius = kFieldRadius[meta.role];
-            if (!radius) continue;
-            out.push({ src: access, dest: meta.mem.xy, range: radius, rcl: kTrafficLevel, swamp: kSwampLevel });
-        }
-        return out;
+        return [{ src: kOrigin, dest: spot, range: 1, rcl: kTrafficLevel, swamp: kSwampLevel }];
     }
 
     targetid<S extends AnyStructure>(): Id<S> {
