@@ -28,6 +28,23 @@ export function calcRole(name: string): string {
     return _.words(name)[0].toLowerCase();
 }
 
+// A point of the base a meta wants on the road network (traffic nodes,
+// Nov 2026). A root is somewhere traffic starts and ends: a storage, a
+// terminal, a source's container. A leaf is somewhere traffic only goes to:
+// an extension field. The manager plans a road between every two roots and
+// from every root to every leaf (MetaManager.nodeTraffic), so a leaf is
+// tied to each part of the base that feeds it, not only to the storage.
+// `range` is how near a road must come when the node is the far end; as
+// the near end the road starts on the tile itself. Levels default to
+// kTrafficLevel, swamp to rcl; an entry between two nodes takes the lower
+// of each.
+export interface TrafficNode {
+    xy: number
+    range: number
+    rcl?: number
+    swamp?: number
+}
+
 // Ticks between passes that destroy structures on retired tiles.
 const kRetirePace = 10;
 // Structures that decay when nobody repairs them; retire() leaves them to it.
@@ -44,7 +61,7 @@ function factoryDisabled(): boolean {
 // genesis child flag that keeps it drawn.
 const kTrafficName = "traffic";
 // Bump to replan every room's traffic after the planner changes.
-const kTrafficVersion = 2;
+const kTrafficVersion = 3;
 // Ticks a room waits after a traffic plan that ran out of CPU.
 const kTrafficRetry = 50;
 // Structures planTraffic rings with roads.
@@ -429,6 +446,9 @@ export interface MetaMem {
     // Traffic entries stored at plan time, for metas that cannot derive them
     // (the mission-planned Meta_rroad); see MetaStructure.traffic().
     traffic?: TrafficMem[]
+    // The source tile of a source meta whose anchor is not the source
+    // (Meta_spawnsrc: its flag stands on the spawn).
+    src?: number
 }
 
 // MetaManager's traffic plan, Memory.rooms[x].meta.traffic: a MetaMem named
@@ -799,15 +819,17 @@ export class MetaManager {
 
     // Does any meta declare traffic, whether or not its src resolves?
     declaresTraffic(): boolean {
-        return _.any(this.metas, m => m.traffic().length > 0);
+        return _.any(this.metas, m => m.traffic().length > 0 || m.trafficRoots().length > 0);
     }
 
     // Every traffic entry the metas declare, metas in order, with a kOrigin
     // src resolved to trafficOrigin(); entries from a missing origin are left
     // out.
     getTraffic(): TrafficMem[] {
-        const out: TrafficMem[] = [];
         const origin = this.trafficOrigin();
+        // The roads between the nodes first: they are the trunks the
+        // entries below coalesce onto.
+        const out: TrafficMem[] = this.nodeTraffic(origin);
         for (const meta of this.metas) {
             for (const decl of meta.traffic()) {
                 if (decl && decl.src === kOrigin && origin === null) continue;
@@ -815,6 +837,39 @@ export class MetaManager {
                 if (validTraffic(e)) out.push(e);
                 else Game.rooms[this.name]?.log(meta.name, "bad traffic entry", JSON.stringify(decl));
             }
+        }
+        return out;
+    }
+
+    // The entries the metas' traffic nodes stand for: a road between every
+    // two roots (each pair once) and from every root to every leaf. Roots
+    // in meta order, except that the root on the traffic origin (the
+    // storage) goes first, so the trunks radiate from it as the origin
+    // entries always did; where no meta declares a root there, the origin
+    // itself (the genesis flag standing in for the storage) is one, with a
+    // road to beside it.
+    nodeTraffic(origin: number | null): TrafficMem[] {
+        let roots: TrafficNode[] = _.flatten(this.metas.map(m => m.trafficRoots()));
+        const leaves: TrafficNode[] = _.flatten(this.metas.map(m => m.trafficLeaves()));
+        if (!roots.length) return [];
+        if (origin !== null) {
+            const at = roots.filter(r => r.xy === origin);
+            roots = at.length ? [...at, ...roots.filter(r => r.xy !== origin)] : [{ xy: origin, range: 1 }, ...roots];
+        }
+        const rcl = (n: TrafficNode) => n.rcl ?? kTrafficLevel;
+        const swamp = (n: TrafficNode) => n.swamp ?? rcl(n);
+        const link = (a: TrafficNode, b: TrafficNode): TrafficMem => ({
+            src: a.xy, dest: b.xy, range: b.range,
+            rcl: Math.min(rcl(a), rcl(b)), swamp: Math.min(swamp(a), swamp(b)),
+        });
+        const out: TrafficMem[] = [];
+        for (let i = 0; i < roots.length; i++) {
+            for (let j = i + 1; j < roots.length; j++) {
+                if (roots[i].xy !== roots[j].xy) out.push(link(roots[i], roots[j]));
+            }
+        }
+        for (const root of roots) {
+            for (const leaf of leaves) out.push(link(root, leaf));
         }
         return out;
     }
@@ -932,7 +987,7 @@ export class MetaManager {
     // The room's source tiles: the asrc/bsrc metas' tiles (known without
     // vision), else the sources in view.
     sourceTiles(): number[] {
-        const metas = this.metas.filter(m => _.contains(kSourceRoles, m.role)).map(m => m.mem.xy);
+        const metas = this.metas.filter(m => _.contains(kSourceRoles, m.role)).map(m => m.mem.src ?? m.mem.xy);
         if (metas.length) return metas;
         return (Game.rooms[this.name]?.find(FIND_SOURCES) || []).map(s => toXY(s.pos));
     }
@@ -1408,6 +1463,17 @@ export class MetaStructure {
         return this.mem.traffic || [];
     }
 
+    // This meta's traffic nodes (TrafficNode): the roots, and the leaves.
+    // None by default; a meta with neither may still declare entries of
+    // its own through traffic().
+    trafficRoots(): TrafficNode[] {
+        return [];
+    }
+
+    trafficLeaves(): TrafficNode[] {
+        return [];
+    }
+
     // A road from the room's traffic origin (kOrigin: the storage, else the
     // genesis flag, resolved when the traffic is planned) to within `range`
     // of `dest`; none without a dest.
@@ -1803,10 +1869,15 @@ class Meta_hub extends MetaStructure {
         return new this(mem, man);
     }
 
-    // The storage is the traffic origin; this connects the terminal to it.
-    // The rings (planTraffic) wrap both.
-    traffic(): TrafficMem[] {
-        return this.originTraffic(this.getSite(STRUCTURE_TERMINAL), 1);
+    // Two roots: the storage (the traffic origin) and the terminal. The
+    // rings (planTraffic) wrap both.
+    trafficRoots(): TrafficNode[] {
+        const out: TrafficNode[] = [];
+        for (const stype of [STRUCTURE_STORAGE, STRUCTURE_TERMINAL] as BuildableStructureConstant[]) {
+            const xy = this.getSite(stype);
+            if (xy !== null) out.push({ xy, range: 1 });
+        }
+        return out;
     }
 
     spawnEnergyFirst() {
@@ -1945,8 +2016,8 @@ class Meta_extna extends Meta_extn {
         ere
         rer
         ere`;
-    traffic(): TrafficMem[] {
-        return this.originTraffic(this.mem.xy, 1);
+    trafficLeaves(): TrafficNode[] {
+        return [{ xy: this.mem.xy, range: 1 }];
     }
 }
 
@@ -1958,8 +2029,8 @@ class Meta_extnb extends Meta_extn {
         reeer
         erere
         eerer`;
-    traffic(): TrafficMem[] {
-        return this.originTraffic(this.mem.xy, 2);
+    trafficLeaves(): TrafficNode[] {
+        return [{ xy: this.mem.xy, range: 2 }];
     }
 }
 
@@ -1973,8 +2044,8 @@ class Meta_extnc extends Meta_extn {
         eereeer
         .eerere
         ..eeree`;
-    traffic(): TrafficMem[] {
-        return this.originTraffic(this.mem.xy, 3);
+    trafficLeaves(): TrafficNode[] {
+        return [{ xy: this.mem.xy, range: 3 }];
     }
 }
 
@@ -2150,9 +2221,10 @@ class Meta_asrc extends MetaStructure {
         f.log("spot rank", rank + 1, "of", sorted.length + 1, pick);
         return pick;
     }
-    // To beside the container (the srcer's spot).
-    traffic(): TrafficMem[] {
-        return this.originTraffic(this.myspot, 1);
+    // A root at the container (the srcer's spot): roads come to beside it.
+    trafficRoots(): TrafficNode[] {
+        const spot = this.myspot;
+        return spot ? [{ xy: spot, range: 1 }] : [];
     }
     targetid<S extends AnyStructure>(): Id<S> {
         const room = Game.rooms[this.manager.name];

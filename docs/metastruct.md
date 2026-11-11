@@ -44,8 +44,8 @@ The flags described here are the only flags that exist in the game today.
 | `extna` / `extnb` / `extnc` | 0 | Optional (level 9) extension fields, 3x3 / 5x5 / 7x7 checkerboards with roads at RCL5. Tiles are stored nearest the `hub` spot first (`Meta_extn.orderByHub`; storage site, then the anchor, without a hub), which is the build order; `migrate()` re-sorts fields planned earlier. |
 | `asrc` / `bsrc` | 103 | Source cluster: container(2, but held back below RCL3 until a spawn stands in the room; `migrate()` moves older RCL3 entries) on the path step nearest storage (the parent flag stands in for storage while no storage meta is saved), road, link at the adjacent tile nearest storage (asrc 5, bsrc 6 via `Meta_bsrc.linkLevel`: the RCL5 pair is asrc and hub, RCL6's third link goes to bsrc before ctrl by priority; `migrate()` moves a bsrc link saved at 5), extensions(3) on the other free neighbours (RCL3 since 26 Sept 2026: an RCL2 srcer is too small to keep them filled, so `cap`'s hauler-fed RCL2 field builds first; `migrate()` lifts entries saved at RCL2). `myspot` = container tile; `targetid()` = the source. Link mode `src`. The child flag's secondary colour overrides the container tile: RED takes the second-best neighbour, PURPLE the third-best (ranked by weighted path cost to storage, `Meta_asrc.pickSpot`); any other colour keeps the best. |
 | `min` | 0 | Flag beside an ordinary (non-thorium) mineral: extractor(6) on the mineral, container(6) on the flag tile, point `mineral` there. Needs vision to plan; refuses a flag sitting on the mineral. |
-| `spawnsrc` | 103 | (`metaboot.ts`) Flag on a source: a source worked by a creep with no MOVE (`job.spawnminer.ts`). The miner's spot is the free tile beside the source with the most free tiles around it (ties: the cheaper walk to the storage, or the genesis flag standing in for it; child flag RED = second best, PURPLE = third). Around the spot: the access tile (first step of the spot's path to the storage; an optional road, kept free so haulers reach the container), the spawn(1) on the tile with the most tiles to hatch other creeps onto, a tower(3), extensions(2) on every tile left; ramparts(4) over the spawn and tower. Container(1) on the spot, held back below RCL3 until the spawn stands (the miner lays the site itself). Point `spawnsrc` = the spot, `targetid()` = the source. `spawnDirections()` keeps every creep but the miner off the spot (see spawning.md). |
-| `dumper` | 0 | (`metaboot.ts`) Flag on the controller: the storage a room fed from outside dumps into, with the upgrade spots beside it. One flee search (`fleePath`, below) from the controller to the nearest tile 4 from it with one clear tile between it and every terrain wall: the storage(4). The third tile of that path is the point `ctrl` (the `Ctrl` job's spot: in upgrade range and, on the usual four-tile path, beside the storage). The other tiles beside the storage within 3 of the controller become `ctrl2`, `ctrl3`, ... (at most 4 spots), each kept only while creeps standing on all of them leave a way from the controller's side to the storage (child flag RED: all of them regardless). Until RCL4 a container(1) on the storage tile (not offered from RCL4; the upkeep destroys it for the storage site) and one on the `ctrl` spot (retired at RCL5). |
+| `spawnsrc` | 103 | (`metaboot.ts`) A source worked by a creep with no MOVE (`job.spawnminer.ts`). **The flag stands on the spawn** (the anchor); the source is kept in `mem.src`. Put the child flag on a source and the planner lays the meta out and moves the flag to the spawn tile it picked: the miner's spot is the free tile beside the source with the most free tiles around it (ties: the cheaper walk to the storage, or the genesis flag standing in for it; child flag RED = second best layout, PURPLE = third), the spawn the tile beside the spot with the most tiles to hatch other creeps onto. Move the flag afterwards and the replan takes the flag's tile as the spawn (it needs a free tile beside it that touches a source; else the plan fails and logs why). Around the spot: the access tile (first step of the spot's path to the storage; an optional road, kept free so haulers reach the container), the spawn(1), a tower(3), extensions(2) on every tile left; ramparts(4) over the spawn and tower. Container(1) on the spot, held back below RCL3 until the spawn stands (the miner lays the site itself). Point `spawnsrc` = the spot, `targetid()` = the source. `spawnDirections()` keeps every creep but the miner off the spot (see spawning.md). `migrate()` re-anchors metas saved while the flag stood on the source. |
+| `dumper` | 0 | (`metaboot.ts`) The storage a room fed from outside dumps into, with the upgrade spots beside it. **The flag stands on the storage** (the anchor, storage(4)). Put the child flag on the controller and the planner picks the tile and moves the flag there: one flee search (`fleePath`, below) from the controller to the nearest tile 4 from it with one clear tile between it and every terrain wall. Move the flag afterwards and the replan is built around the flag's tile. From the storage a path is walked to the controller: its first tile within upgrade range (3) is the point `ctrl` (the `Ctrl` job's spot) and holds the second container(1); with the storage 4 out that is the tile beside it. The other tiles beside the storage within 3 of the controller become `ctrl2`, `ctrl3`, ... (at most 4 spots), each kept only while creeps standing on all of them leave a way from the controller's side to the storage (child flag RED: all of them regardless). Until RCL4 a container(1) on the storage tile (not offered from RCL4; the upkeep destroys it for the storage site); the spot's container is retired at RCL5 when it is beside the storage and kept when the flag was put further out. `migrate()` re-anchors metas saved while the flag stood on the controller. |
 | `cont` | -10 | A lone container(1) on the flag tile, point `cont` there; road origin -> flag tile, range 1. The lowest priority of any container holder, so `makeSite` fills it last and `purge` removes it first when containers run short. |
 | `reactor` | 10 | Season 11: extractor(6) over the thorium mineral on or beside the flag, nothing else (warboys carry thorium straight to the sector core); traffic: a road from the origin to beside the thorium on swamp tiles only (`rcl kNoRoad, swamp 3`). Outranks `min` because `CONTROLLER_STRUCTURES.extractor` is 1 at every RCL and `makeSite` spends it in priority order. |
 | `ctrl` | 0 | Path from flag to storage (parent flag without a storage meta). Flag on the controller: point `ctrl` at step 2, link(6) at step 3. Flag anywhere else: point `ctrl` on the flag tile itself, link(6) at step 1 (warns if the tile is beyond upgrade range 3). The link tile is the path step only when no other planned meta claims it (`MetaManager.claimants`: any structure at any level, roads included, or a spot); otherwise `Meta_ctrl.linkTile` takes the free neighbour of the spot nearest the storage site, and `migrate()` moves a saved link off a claimed tile the same way (Rote's sat on the hub's road, Wind's on its factory, Oct 2026: the path walks planned roads cheaply, so step 1 landed on one). Child flag secondary colour RED: no link at all and the container is never retired (`Meta_ctrl.addContainer(mem, false)`); recolour and YELLOW to replan. Otherwise: container(2) on the `ctrl` point, retired at the link's level (6; the two RCL5 links belong to asrc and hub, and at RCL6 bsrc's link outranks this one, so a room with a bsrc builds the ctrl link at RCL7) and left to decay (`Meta_ctrl.addContainer`; `migrate()` adds it to metas planned before Sept 2026). Link mode `sink`. |
@@ -78,16 +78,44 @@ searches at the shared weights (an old `swampCost` field in memory is ignored).
 
 | meta | entry (`rcl = swamp = 3`, `kTrafficLevel`) |
 |---|---|
-| hub | origin -> terminal, range 1 |
+| hub | nodes (below) |
 | cap / lab | origin -> anchor, range 2 / 1 |
-| extna / extnb / extnc | origin -> anchor, range 1 / 2 / 3 |
-| asrc / bsrc / ctrl | origin -> the meta's spot (container / ctrl spot), range 1 |
-| spawnsrc / dumper | origin -> the meta's spot (miner spot / `ctrl` spot), range 1, plain tiles from level 3 and swamp tiles from level 2 |
+| extna / extnb / extnc | nodes (below) |
+| asrc / bsrc | nodes (below) |
+| ctrl | origin -> the ctrl spot, range 1 |
+| spawnsrc / dumper | nodes (below); the dumper also declares origin -> beside its `ctrl` spot, plain tiles from level 3 and swamp tiles from level 2 |
 | min | origin -> anchor (container), range 1 |
 | cont | origin -> anchor (container), range 1 |
 | wall | origin -> the flag's rampart, range 0 |
 | rroad (missions) | stored entries, levels 0 (see Mission-planned metas) |
 
+**Traffic nodes** (Nov 2026). The entries above tie one meta to the origin
+and nothing else, which leaves two parts of a base that are near each other
+but far from the storage joined only through the fork of their branches (in
+W5N1 the spawnsrc and an extension field 4 tiles away were 21 road tiles
+apart). So the metas that are ends of the room's traffic declare **nodes**
+instead (`MetaStructure.trafficRoots()` / `trafficLeaves()`, `TrafficNode =
+{ xy, range, rcl?, swamp? }`), and the manager derives the entries
+(`MetaManager.nodeTraffic`): a road between every two roots (each pair once)
+and from every root to every leaf.
+
+| meta | nodes |
+|---|---|
+| hub | two roots: the storage and the terminal, range 1 |
+| dumper | a root at its storage, range 1 (swamp from level 2) |
+| asrc / bsrc | a root at the container spot, range 1 |
+| spawnsrc | a root at the miner's spot, range 1 (swamp from level 2) |
+| extna / extnb / extnc | a leaf at the anchor, range 1 / 2 / 3 |
+
+`range` is how near the road must come when the node is the far end; as the
+near end the search starts on the node's own tile. Levels default to 3
+(`kTrafficLevel`) and an entry takes the lower of its two nodes'. Roots go in
+meta order with the root on the traffic origin first, so the trunks still
+radiate from the storage; with no root on the origin (a genesis flag
+standing in for a storage not planned yet) the origin itself is a root.
+Node entries are planned ahead of the metas' own entries, which coalesce
+onto them. A room whose plan already joins its nodes well keeps its roads:
+W3N4's replan laid the same 135 tiles.
 All base entries start at `kOrigin`. The **origin** (`trafficOrigin()`) is the
 planned storage site, else the genesis flag (`memory.name`) while it is in the
 room: the rule `storageOrParent` applies at plan time, applied at traffic time,
@@ -241,7 +269,8 @@ child flags and a helper, all usable blind:
 ```js
 layoutBoot('W5N1', 'Dawn', 24, 39)   // genesis flag on the dumper's storage tile, dumper_ on the controller,
                                      // spawnsrc_ on the source at x,y, bsrc_ on the other source
-Game.flags.Dawn.setColor(COLOR_ORANGE, COLOR_YELLOW)   // plan; check the log; then GREEN
+Game.flags.Dawn.setColor(COLOR_ORANGE, COLOR_YELLOW)   // plan (dumper_ moves onto the storage tile, spawnsrc_ onto
+                                                       // the spawn tile); check the log; then GREEN
 placeExtns('Dawn', 7)                // seven extna1.._Dawn child flags by flee; YELLOW, GREEN again
 ```
 

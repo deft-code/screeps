@@ -83,6 +83,46 @@ needs a planned storage (or its genesis flag) for its mission legs' roads.
 With no storage planned the flag's tile is kept free of roads, as the storage
 will keep it.
 
+### 2.1a Traffic nodes: roots and leaves (Nov 2026)
+
+Entries from the origin make the plan a tree rooted at the storage: every
+search of a group starts at the group's `src`, and two dests meet only where
+their branches fork. That is a connected base while the storage sits in the
+middle of it. W5N1 was booted with the storage beside the controller and the
+spawn at a source 39 tiles away, and there the tree put an extension field 4
+tiles from the spawn 21 road tiles from it (five of seven fields were two to
+five times further by road than on foot), because nothing ever asks for a
+road between two dests.
+
+Rather than have the far cluster declare its own links, the metas now say
+what kind of end they are and the manager links them:
+
+- a **root** is somewhere traffic starts and ends: a storage, a terminal, a
+  source's container (hub: storage and terminal; dumper: its storage; asrc,
+  bsrc, spawnsrc: the container spot);
+- a **leaf** is somewhere traffic only goes to: an extension field (extna,
+  extnb, extnc).
+
+`MetaManager.nodeTraffic(origin)` turns them into entries: one per pair of
+roots, and one from every root to every leaf, each `{ src: root, dest: other,
+range: other's range }` at the lower of the two nodes' levels. They go
+through the same planner as any entry (grouped by src, coalescing onto
+earlier paths), ahead of the metas' own entries. Roots are taken in meta
+order with the one on the origin first, so the storage's group is planned
+first and the trunks radiate from it as before; the later roots' searches
+ride those trunks wherever they are near enough and only lay new road where
+the tree's way round is much longer (road 8, replaced-plan road 10, plain
+12).
+
+Metas that are neither (ctrl, cap, lab, min, cont, tripod, wall, shield,
+bubble gates, the mission `rroad` legs) keep declaring origin entries through
+`traffic()`. Making one of them a leaf is a one-line change if a room shows
+it badly joined.
+
+Cost: roots x (roots - 1) / 2 + roots x leaves entries (W5N1: 3 roots and 7
+leaves, 24; W3N4: 4 roots and 2 leaves, 14), a search or less each. Measured
+on the first replan: W5N1 78 -> 85 planned tiles with every field as near
+the spawnsrc by road as on foot; W3N4 135 -> 135.
 ### 2.2 The manager's plan
 
 The planned roads live in `Memory.rooms[x].meta.traffic` (a `MetaMem` named

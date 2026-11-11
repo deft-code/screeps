@@ -137,10 +137,10 @@ main.ts
  │   role.*.ts (@injecter(Creep)) add roleXxx/afterXxx; the 2017 ones extend the creep.work -> creep.heal chain and are imported last, so they win a collision
  ├─ strat.ts        NullStrat/ClaimedStrat per room (also processes); registerStrat/setRoomStrat override via Memory.rooms[x].strat (strat.thor.ts: ThorStrat)
  ├─ metastruct.ts   base templates + flag-driven planning + construction upkeep + maxHits + spot lookup
- │   ├─ metaboot.ts     boot layout of a room without a hub: Meta_spawnsrc (spawn, tower, extensions around a no-MOVE miner's spot), Meta_dumper (storage 4 from the controller by flee, ctrl spots beside it), fleePath, placeExtns, layoutBoot
+ │   ├─ metaboot.ts     boot layout of a room without a hub: Meta_spawnsrc (flag on the spawn; spawn, tower, extensions around a no-MOVE miner's spot beside a source), Meta_dumper (flag on the storage; ctrl spots on the walk from it to the controller); either flag put on the source / controller is moved by the planner to the tile it picks (flee for the storage); fleePath, placeExtns, layoutBoot
  │   ├─ metabubble.ts   Meta_bubble: the rampart shell around a base, planned by a generator 1 CPU a tick (MetaCtor.resume); the bubble child flag's secondary colour is the planning state (GREY idle, WHITE planning)
  │   ├─ entrances.ts    roomEntrances(room): the runs of adjacent exit tiles per edge, entranceTiles/entranceMiddle/roomExitTiles/edgeRange
- │   ├─ metatraffic.ts  road planner: metas declare traffic() src/dest entries, MetaManager plans the room's roads; the shared road weights (2:3:6)
+ │   ├─ metatraffic.ts  road planner: metas declare traffic nodes (trafficRoots/trafficLeaves: a road between every two roots and from every root to every leaf, MetaManager.nodeTraffic) and traffic() src/dest entries, MetaManager plans the room's roads; the shared road weights (2:3:6)
  │   └─ roadplan.ts     room-to-room road planner on those weights (RoadPlanner): Remote legs, Startup's road, the Experiment service
  ├─ struct.link/tower/lab/factory/terminal/container/controller/observer  structure logic and prototype helpers
  ├─ Rewalker.ts     movement engine (matrix.ts is dead); walkTo/planWalk take a WalkOptions (ignoreSK, chaseRepath: the fighters' coin-toss replan while the target is in the room within 25) from MyBaseCreep.walkOptions(); planBetween for a walk between two points, walkDest/walkSteps/walkingTo to read a creep's stored walk

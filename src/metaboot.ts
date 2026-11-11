@@ -1,7 +1,7 @@
 import { FlagExtra, createFlagAt } from "flag";
 import {
     MAXHITS, MetaStructure, MetaManager, MetaMem, PlanLevel, addMemStruct, addMemRetire, calcRole,
-    getMetaManager, kAllLvls, registerMeta, roomLevel, storageOrParent,
+    getMetaManager, kAllLvls, registerMeta, roomLevel, storageOrParent, TrafficNode,
 } from "metastruct";
 import { TrafficMem, kOrigin, kTrafficLevel } from "metatraffic";
 import { coordsFromXY, coordsToXY, fromXY, toXY } from "Rewalker";
@@ -10,10 +10,12 @@ import * as debug from "debug";
 
 // Metas for booting a room that has no hub yet (Nov 2026, first room W5N1):
 //
-//   spawnsrc_<genesis>  on a source: the room's first spawn, a tower and
+//   spawnsrc_<genesis>  on the spawn (put it on a source and the planner
+//                       moves it): the room's first spawn, a tower and
 //                       extensions packed around a drop-mining spot, worked
 //                       by a Spawnminer (job.spawnminer.ts) with no MOVE.
-//   dumper_<genesis>    on the controller: the storage where energy carried
+//   dumper_<genesis>    on the storage (put it on the controller and the
+//                       planner moves it): the storage where energy carried
 //                       in is dumped, and the upgrade spots beside it.
 //   placeExtns()        extension fields (extna child flags) on the open
 //                       ground nearest the spawnminer, found by fleeing from
@@ -122,6 +124,22 @@ function freeNeighbours(roomName: string, x: number, y: number): RoomPosition[] 
     return out;
 }
 
+// The room's source tiles: from the room, else (blind) from intel.
+function sourcePositions(roomName: string): RoomPosition[] {
+    const room = Game.rooms[roomName];
+    if (room) return room.find(FIND_SOURCES).map(s => s.pos);
+    return RoomIntel.get(roomName)?.srcPos || [];
+}
+
+// Move a saved meta's child flag (<meta>_<genesis>) to `pos`, when both
+// exist; for migrate(), which re-anchors metas saved before their flag
+// stood where it does now.
+function moveMetaFlag(meta: MetaStructure, pos: RoomPosition) {
+    const genesis = meta.manager.memory.name;
+    const flag = genesis ? Game.flags[`${meta.name}_${genesis}`] : undefined;
+    if (flag && !flag.pos.isEqualTo(pos)) flag.setPosition(pos);
+}
+
 // ---- spawnsrc
 
 const kSpawnsrcPriority = 103;
@@ -133,86 +151,148 @@ const kSpawnExtensionLevel: PlanLevel = 2;
 const kSpawnTowerLevel: PlanLevel = 3;
 const kSpawnRampartLevel: PlanLevel = 4;
 
-// A source worked by a creep that cannot move (job.spawnminer.ts). Flag on
-// the source. The miner's spot is the free tile beside the source with the
-// most free tiles around it (a tie goes to the cheaper walk to the storage,
-// or the genesis flag standing in for it; child flag RED takes the second
-// best, PURPLE the third). Around the spot:
+// One way to lay a spawnsrc out around a source.
+interface SpawnsrcLayout {
+    source: RoomPosition
+    spot: RoomPosition
+    access: RoomPosition
+    spawn: RoomPosition
+    tower: RoomPosition | null
+    extensions: RoomPosition[]
+    // Lower is better: more free tiles around the spot, then a cheaper walk
+    // to the storage.
+    score: number
+}
+
+// A source worked by a creep that cannot move (job.spawnminer.ts). The flag
+// stands on the SPAWN (the meta's anchor); the source is kept in mem.src.
 //
+// Placing it: put the child flag on a source. The planner then lays the
+// meta out by itself and moves the flag onto the spawn tile it chose: the
+// miner's spot is the free tile beside the source with the most free tiles
+// around it (a tie goes to the cheaper walk to the storage, or the genesis
+// flag standing in for it; child flag RED takes the second best layout,
+// PURPLE the third), and the spawn takes the tile beside the spot with the
+// most room to hatch other creeps into. Moving the flag afterwards replans
+// with the flag's tile as the spawn: it must have a tile beside it that
+// also touches a source (the spot), else the plan fails and says so.
+//
+// Around the spot:
 //   - the access tile, the first step of the spot's path to the storage: a
 //     road, kept free so haulers reach the container;
-//   - the spawn (RCL1), on the tile with the most room to hatch other creeps
-//     into; it hatches the miner straight onto the spot (Spawnminer names the
-//     direction) and every other creep anywhere else (spawnDirections);
+//   - the spawn (RCL1); it hatches the miner straight onto the spot
+//     (Spawnminer names the direction) and every other creep anywhere else
+//     (spawnDirections);
 //   - a tower (RCL3);
 //   - extensions (RCL2) on every tile left.
 //
 // The spot holds a container (RCL1, held back below RCL3 until the spawn
 // stands, as Meta_asrc's; the miner lays the site itself) and is the point
 // `spawnsrc`. targetid() = the source. Ramparts over the spawn and tower from
-// RCL4. Traffic: origin -> beside the spot (the access tile), swamp tiles a
-// level early.
+// RCL4. Traffic: a root at the spot (roads come to beside it: the access
+// tile), swamp tiles a level early.
 @registerMeta
 export class Meta_spawnsrc extends MetaStructure {
+    // Every layout around `source`, with the spawn on `fixed` when given.
+    static layouts(man: MetaManager, self: string, source: RoomPosition, storep: RoomPosition, fixed: RoomPosition | null): SpawnsrcLayout[] {
+        const roomName = man.name;
+        const taken = new Set(plannedTiles(man, false, self));
+        const open = (p: RoomPosition) => !taken.has(toXY(p));
+        const cm = man.getMatrix([self]);
+        const out: SpawnsrcLayout[] = [];
+        for (const spot of freeNeighbours(roomName, source.x, source.y).filter(open)) {
+            if (fixed && (!spot.isNearTo(fixed) || spot.isEqualTo(fixed))) continue;
+            const around = freeNeighbours(roomName, spot.x, spot.y).filter(open);
+            const ret = man.path(cm, spot, [{ pos: storep, range: 1 }]);
+            if (ret.incomplete || !ret.path.length) continue;
+            // The access tile: the path's first step when it is a free
+            // neighbour of the spot (and not the fixed spawn), else the
+            // neighbour nearest the storage.
+            const first = ret.path[0];
+            const candidates = around.filter(p => !fixed || !p.isEqualTo(fixed));
+            if (!candidates.length) continue;
+            const access = _.find(candidates, p => p.isEqualTo(first)) || _.min(candidates, p => p.getRangeTo(storep));
+            const rest = around.filter(p => !p.isEqualTo(access));
+            if (!rest.length) continue;
+            // The spawn: the tile with the most tiles to hatch onto besides
+            // the spot (free, unplanned, and not one this meta fills).
+            const filled = new Set(rest.map(toXY));
+            const hatch = (p: RoomPosition) => freeNeighbours(roomName, p.x, p.y)
+                .filter(q => open(q) && !q.isEqualTo(spot) && !filled.has(toXY(q))).length;
+            const byHatch = _.sortBy(rest, p => -hatch(p) * 100 + p.getRangeTo(access));
+            const spawn = fixed ? _.find(rest, p => p.isEqualTo(fixed)) : byHatch[0];
+            if (!spawn || !hatch(spawn)) continue;
+            // The tower takes the tile worst for hatching; extensions the rest.
+            const others = byHatch.filter(p => !p.isEqualTo(spawn));
+            const tower = others.length ? _.last(others) : null;
+            out.push({
+                source, spot, access, spawn, tower,
+                extensions: others.slice(0, -1),
+                score: -around.length * 100000 + Math.min(ret.cost, 99999),
+            });
+        }
+        return out;
+    }
+
     static plan(f: FlagExtra, man: MetaManager) {
         const storep = storageOrParent(f, man);
         if (!storep) return null;
-        const roomName = man.name;
-        const taken = new Set(plannedTiles(man, false, f.self));
-        const open = (p: RoomPosition) => !taken.has(toXY(p));
-        const cm = man.getMatrix([f.self]);
-
-        // Candidate spots, best first.
-        const cands = freeNeighbours(roomName, f.pos.x, f.pos.y).filter(open).map(pos => {
-            const around = freeNeighbours(roomName, pos.x, pos.y).filter(open);
-            const ret = man.path(cm, pos, [{ pos: storep, range: 1 }]);
-            return { pos, around, cost: ret.incomplete ? Infinity : ret.cost, path: ret.path };
-        }).filter(c => c.around.length >= 2 && c.path.length > 0);
-        if (!cands.length) {
-            f.log("spawnsrc: no tile beside the source with room for an access tile and a spawn");
+        const sources = sourcePositions(man.name);
+        const under = _.find(sources, p => p.isEqualTo(f.pos));
+        // On a source: every layout around it. Anywhere else the flag is
+        // the spawn: the layouts that put the spawn there, around whichever
+        // source is near enough.
+        const layouts = under
+            ? Meta_spawnsrc.layouts(man, f.self, under, storep, null)
+            : _.flatten(sources.filter(p => p.inRangeTo(f.pos, 2))
+                .map(src => Meta_spawnsrc.layouts(man, f.self, src, storep, f.pos)));
+        if (!layouts.length) {
+            f.log(under ? "spawnsrc: no tile beside the source with room for an access tile and a spawn"
+                : "spawnsrc: the flag is not on a source, and no free tile beside it touches one (the miner's spot)");
             return null;
         }
-        const sorted = _.sortBy(cands, c => -c.around.length * 100000 + Math.min(c.cost, 99999));
+        const sorted = _.sortBy(layouts, l => l.score);
         let rank = 0;
         if (f.secondaryColor === COLOR_RED) rank = 1;
         if (f.secondaryColor === COLOR_PURPLE) rank = 2;
         const pick = sorted[Math.min(rank, sorted.length - 1)];
-        const spot = pick.pos;
-
-        // The access tile: the path's first step when it is one of the
-        // spot's neighbours, else the neighbour nearest the storage.
-        const first = pick.path[0];
-        const access = _.find(pick.around, p => p.isEqualTo(first)) || _.min(pick.around, p => p.getRangeTo(storep));
-        const rest = pick.around.filter(p => !p.isEqualTo(access));
-
-        // The spawn: the tile with the most tiles to hatch onto besides the
-        // spot (free, unplanned, and not one of the tiles this meta fills).
-        const filled = new Set(rest.map(toXY));
-        const hatch = (p: RoomPosition) => freeNeighbours(roomName, p.x, p.y)
-            .filter(q => open(q) && !q.isEqualTo(spot) && !filled.has(toXY(q))).length;
-        const bySpawn = _.sortBy(rest, p => -hatch(p) * 100 + p.getRangeTo(access));
-        const spawn = bySpawn[0];
-        if (!hatch(spawn)) {
-            f.log("spawnsrc: the spawn at", spawn, "would have no tile to hatch onto");
-            return null;
-        }
-        // The tower takes the tile worst for hatching; extensions the rest.
-        const tower = bySpawn.length > 1 ? _.last(bySpawn) : null;
 
         const mem = MetaStructure.makeMem(f);
         mem.priority = kSpawnsrcPriority;
-        mem.points[calcRole(mem.name)] = toXY(spot);
-        addMemStruct(mem, STRUCTURE_CONTAINER, kSpawnContainerLevel, toXY(spot));
-        addMemStruct(mem, STRUCTURE_ROAD, kAllLvls, toXY(access));
-        addMemStruct(mem, STRUCTURE_SPAWN, kSpawnLevel, toXY(spawn));
-        addMemStruct(mem, STRUCTURE_RAMPART, kSpawnRampartLevel, toXY(spawn));
-        if (tower) {
-            addMemStruct(mem, STRUCTURE_TOWER, kSpawnTowerLevel, toXY(tower));
-            addMemStruct(mem, STRUCTURE_RAMPART, kSpawnRampartLevel, toXY(tower));
+        mem.xy = toXY(pick.spawn);
+        mem.src = toXY(pick.source);
+        mem.points[calcRole(mem.name)] = toXY(pick.spot);
+        addMemStruct(mem, STRUCTURE_CONTAINER, kSpawnContainerLevel, toXY(pick.spot));
+        addMemStruct(mem, STRUCTURE_ROAD, kAllLvls, toXY(pick.access));
+        addMemStruct(mem, STRUCTURE_SPAWN, kSpawnLevel, toXY(pick.spawn));
+        addMemStruct(mem, STRUCTURE_RAMPART, kSpawnRampartLevel, toXY(pick.spawn));
+        if (pick.tower) {
+            addMemStruct(mem, STRUCTURE_TOWER, kSpawnTowerLevel, toXY(pick.tower));
+            addMemStruct(mem, STRUCTURE_RAMPART, kSpawnRampartLevel, toXY(pick.tower));
         }
-        for (const p of bySpawn.slice(1, -1)) addMemStruct(mem, STRUCTURE_EXTENSION, kSpawnExtensionLevel, toXY(p));
-        f.log("spawnsrc: spot", spot, "access", access, "spawn", spawn, "tower", tower, "extensions", Math.max(0, bySpawn.length - 2));
+        for (const p of pick.extensions) addMemStruct(mem, STRUCTURE_EXTENSION, kSpawnExtensionLevel, toXY(p));
+        f.log("spawnsrc: source", pick.source, "spot", pick.spot, "access", pick.access, "spawn", pick.spawn,
+            "tower", pick.tower, "extensions", pick.extensions.length);
+        // The flag belongs on the spawn: from a source it moves there (it
+        // is there next tick, and check() then matches mem.xy).
+        if (!f.pos.isEqualTo(pick.spawn)) {
+            f.log("spawnsrc: moving the flag from the source to the spawn tile", pick.spawn, f.setPosition(pick.spawn));
+        }
         return new this(mem, man);
+    }
+
+    // Metas saved while the flag stood on the source (their first days):
+    // the anchor becomes the spawn tile, the source goes to mem.src and the
+    // flag follows.
+    migrate(): boolean {
+        if (this.mem.src !== undefined) return false;
+        const spawn = this.getSite(STRUCTURE_SPAWN);
+        if (spawn === null) return false;
+        this.mem.src = this.mem.xy;
+        this.mem.xy = spawn;
+        this.pos = fromXY(spawn, this.manager.name);
+        moveMetaFlag(this, this.pos);
+        return true;
     }
 
     // The container waits for the spawn below RCL3 (Meta_asrc's rule: the
@@ -252,16 +332,17 @@ export class Meta_spawnsrc extends MetaStructure {
         return dirs.length ? dirs : undefined;
     }
 
-    traffic(): TrafficMem[] {
+    // A root at the miner's spot: roads come to beside it, which is the
+    // access tile, everything else around it being built on.
+    trafficRoots(): TrafficNode[] {
         const spot = this.myspot;
-        if (!spot) return [];
-        return [{ src: kOrigin, dest: spot, range: 1, rcl: kTrafficLevel, swamp: kSwampLevel }];
+        return spot ? [{ xy: spot, range: 1, swamp: kSwampLevel }] : [];
     }
 
     targetid<S extends AnyStructure>(): Id<S> {
         const room = this.room;
         if (!room) return super.targetid<S>();
-        const [x, y] = coordsFromXY(this.mem.xy);
+        const [x, y] = coordsFromXY(this.mem.src ?? this.mem.xy);
         const src = _.first(room.lookForAt(LOOK_SOURCES, x, y));
         if (!src) return super.targetid<S>();
         return src.id as unknown as Id<S>;
@@ -279,8 +360,8 @@ export class Meta_spawnsrc extends MetaStructure {
 
 // ---- dumper
 
-// The storage keeps this far from the controller: one tile out of upgrade
-// range, so the tiles between are the upgrade spots.
+// With its flag on the controller the storage is put this far from it: one
+// tile out of upgrade range, so the tiles between are the upgrade spots.
 const kDumperRange = 4;
 // ... and this far from terrain walls: one clear tile on every side, so
 // carriers reach it from anywhere and it plugs no corridor.
@@ -300,67 +381,105 @@ const kMaxCtrlSpots = 4;
 
 // The dumping ground of a room fed from outside (fedexes, a remote's
 // truckers): a storage as near the controller as upgraders can share with
-// it. Flag on the controller. One flee search (fleePath) from the
-// controller to the nearest tile kDumperRange (4) from it with a clear tile
-// between it and every terrain wall: that tile is the storage (RCL4). The
-// third tile of the path, in upgrade range and (when the path is the usual
-// four tiles) beside the storage, is the `ctrl` spot of the Ctrl job
-// (job.ctrl.ts), which draws from the storage and upgrades without a step.
-// The other tiles beside the storage within upgrade range are spots
-// `ctrl2`, `ctrl3`, ... for more Ctrl creeps (MetaManager.getSpots), as
-// long as creeps standing on all of them still leave a way from the
-// controller to the storage (child flag RED: all of them regardless).
+// it. The flag stands on the STORAGE (the meta's anchor, RCL4).
+//
+// Placing it: put the child flag on the controller. The planner then picks
+// the storage tile by itself and moves the flag there: one flee search
+// (fleePath) from the controller to the nearest tile kDumperRange (4) from
+// it with a clear tile between it and every terrain wall. Moving the flag
+// afterwards replans around the flag's tile, wherever it is.
+//
+// From the storage a path is walked to the controller. Its first tile
+// within upgrade range (3) is the `ctrl` spot of the Ctrl job (job.ctrl.ts)
+// and holds the second container; with the storage 4 from the controller
+// that is the tile beside the storage, and the creep draws from the storage
+// and upgrades without a step. The other tiles beside the storage within
+// upgrade range are spots `ctrl2`, `ctrl3`, ... for more Ctrl creeps
+// (MetaManager.getSpots), as long as creeps standing on all of them still
+// leave a way from the controller to the storage (child flag RED: all of
+// them regardless).
 //
 // Below RCL4 a container on the storage tile (no longer offered from RCL4;
-// the upkeep destroys it for the storage site, see early()) and one on the
-// `ctrl` spot (retired at RCL5) take what is carried in. The storage is the room's
-// traffic origin, so every other meta's road starts here; this meta's own
-// entry is the spot's.
+// the upkeep destroys it for the storage site, see early()) and the one on
+// the `ctrl` spot (retired at RCL5 when it is beside the storage; kept for
+// good when the flag was put further out) take what is carried in. Traffic:
+// a root at the storage, which is also the room's traffic origin, and an
+// entry to beside the spot.
 @registerMeta
 export class Meta_dumper extends MetaStructure {
-    // The path the plan is cut from, or null: from the controller (the
-    // room's, else intel's, else `at`) to the storage tile.
-    static site(man: MetaManager, at: RoomPosition, except = ""): { ctrl: RoomPosition, path: RoomPosition[] } | null {
-        const ctrl = Game.rooms[man.name]?.controller?.pos || RoomIntel.get(man.name)?.ctrlPos || at;
+    // The controller's tile: the room's, else (blind) intel's.
+    static ctrlPos(man: MetaManager): RoomPosition | null {
+        return Game.rooms[man.name]?.controller?.pos || RoomIntel.get(man.name)?.ctrlPos || null;
+    }
+
+    // The storage tile the planner picks by itself: the end of a flee path
+    // from the controller. Null when none is found.
+    static site(man: MetaManager, except = ""): RoomPosition | null {
+        const ctrl = Meta_dumper.ctrlPos(man);
+        if (!ctrl) return null;
         const ret = fleePath(man.name, ctrl, {
             from: kDumperRange, wall: kDumperWall, exit: kDumperExit, radius: kDumperRadius,
             avoid: [], avoidRange: 0, block: plannedTiles(man, false, except),
         });
-        if (ret.incomplete || ret.path.length < 3) {
+        if (ret.incomplete || !ret.path.length) {
             debug.log(man.name, "dumper: no site", kDumperRange, "from", ctrl, "path", ret.path.length, ret.incomplete ? "incomplete" : "");
             return null;
         }
-        return { ctrl, path: ret.path };
+        return _.last(ret.path);
     }
 
     static plan(f: FlagExtra, man: MetaManager) {
-        const site = Meta_dumper.site(man, f.pos, f.self);
-        if (!site) return null;
-        const { ctrl, path } = site;
-        const storage = _.last(path);
-        const spot = path[2];
+        const ctrl = Meta_dumper.ctrlPos(man);
+        if (!ctrl) {
+            f.log("dumper: no controller known in", man.name);
+            return null;
+        }
+        // On the controller: pick the storage tile and move the flag to it
+        // (it is there next tick, and check() then matches mem.xy).
+        let storage: RoomPosition = f.pos;
+        if (f.pos.isEqualTo(ctrl)) {
+            const site = Meta_dumper.site(man, f.self);
+            if (!site) return null;
+            storage = site;
+            f.log("dumper: moving the flag from the controller to the storage tile", storage, f.setPosition(storage));
+        }
+        if (Game.map.getRoomTerrain(man.name).get(storage.x, storage.y) & TERRAIN_MASK_WALL) {
+            f.log("dumper: the flag is on a wall");
+            return null;
+        }
+
+        // The walk from the storage to the controller: its first tile in
+        // upgrade range is the spot.
+        const ret = man.path(man.getMatrix([f.self]), storage, [{ pos: ctrl, range: 1 }]);
+        const spot = ret.incomplete ? undefined : _.find(ret.path, p => p.inRangeTo(ctrl, 3));
+        if (!spot) {
+            f.log("dumper: no walk from the storage", storage, "into upgrade range of", ctrl, "steps", ret.path.length, ret.incomplete ? "incomplete" : "");
+            return null;
+        }
+        const beside = spot.isNearTo(storage);
         const mem = MetaStructure.makeMem(f);
+        mem.xy = toXY(storage);
         addMemStruct(mem, STRUCTURE_STORAGE, kStorageLevel, toXY(storage));
         addMemStruct(mem, STRUCTURE_CONTAINER, kDumperContainerLevel, toXY(storage));
         addMemStruct(mem, STRUCTURE_CONTAINER, kDumperContainerLevel, toXY(spot));
-        addMemRetire(mem, toXY(spot), kDumperRetire);
+        if (beside) addMemRetire(mem, toXY(spot), kDumperRetire);
+        else f.log("dumper: the ctrl spot", spot, "is not beside the storage", storage, "- its container stays");
         mem.points["ctrl"] = toXY(spot);
-        if (!spot.isNearTo(storage)) f.log("dumper: ctrl spot", spot, "is not beside the storage", storage);
 
         // More upgrade spots beside the storage, nearest the controller
         // first, each kept only while a walker can still get from the
-        // controller's side to the storage past every spot taken.
+        // controller's side to the storage past every spot taken. Child
+        // flag RED: every such tile is a spot, even when creeps on all of
+        // them wall the storage off (a walker then has to bump one aside).
+        const pack = f.secondaryColor === COLOR_RED;
         const extra = _.sortBy(freeNeighbours(man.name, storage.x, storage.y)
             .filter(p => p.inRangeTo(ctrl, 3) && !p.isEqualTo(spot)), p => p.getRangeTo(ctrl));
         const spots = [spot];
         const blocked = plannedTiles(man, false, f.self);
-        // Child flag RED: every such tile is a spot, even when creeps on all
-        // of them wall the storage off from the controller's side (a walker
-        // then has to bump one aside).
-        const pack = f.secondaryColor === COLOR_RED;
+        const far = _.last(ret.path);
         for (const p of extra) {
             if (spots.length >= kMaxCtrlSpots) break;
-            if (!pack && !Meta_dumper.passable(man.name, path[0], storage, [...spots, p], blocked)) continue;
+            if (!pack && !Meta_dumper.passable(man.name, far, storage, [...spots, p], blocked)) continue;
             spots.push(p);
             mem.points["ctrl" + spots.length] = toXY(p);
         }
@@ -417,14 +536,32 @@ export class Meta_dumper extends MetaStructure {
         return [STRUCTURE_CONTAINER];
     }
 
-    // Plans of the first day retired the storage tile (and so the storage).
+    // Plans of the first days: the storage tile was retired (and so the
+    // storage), and the anchor and flag stood on the controller.
     migrate(): boolean {
         const xy = this.getSite(STRUCTURE_STORAGE);
-        if (xy === null || this.mem.retire?.[xy] === undefined) return false;
-        delete this.mem.retire[xy];
-        return true;
+        if (xy === null) return false;
+        let changed = false;
+        if (this.mem.retire?.[xy] !== undefined) {
+            delete this.mem.retire[xy];
+            changed = true;
+        }
+        if (this.mem.xy !== xy) {
+            this.mem.xy = xy;
+            this.pos = fromXY(xy, this.manager.name);
+            moveMetaFlag(this, this.pos);
+            changed = true;
+        }
+        return changed;
     }
 
+    // A root at the storage (also the room's traffic origin).
+    trafficRoots(): TrafficNode[] {
+        const xy = this.getSite(STRUCTURE_STORAGE);
+        return xy === null ? [] : [{ xy, range: 1, swamp: kSwampLevel }];
+    }
+
+    // To beside the first ctrl spot.
     traffic(): TrafficMem[] {
         const spot = this.mem.points["ctrl"];
         if (!spot) return [];
@@ -492,8 +629,9 @@ export function placeExtns(genesis: string, n = 1, role = "extna"): string {
 
 // Console: the flags of a boot layout in `roomName`, vision or not: the
 // genesis flag `genesis` on the dumper's storage tile (so the source metas
-// plan toward it in the same YELLOW pass), dumper_ on the controller,
-// spawnsrc_ on the source at x,y and bsrc_ on the room's other source.
+// plan toward it in the same YELLOW pass), dumper_ on the controller and
+// spawnsrc_ on the source at x,y (the YELLOW pass moves those two onto the
+// storage and spawn tiles it picks), and bsrc_ on the room's other source.
 // Sources and controller come from the room, else from intel.
 //
 //   layoutBoot('W5N1', 'Calm', 24, 39)   (console global)
@@ -506,9 +644,8 @@ export function layoutBoot(roomName: string, genesis: string, x: number, y: numb
     if (!ctrl) return `no controller known in ${roomName}`;
     const src = _.find(srcs, p => p.x === x && p.y === y);
     if (!src) return `no source at ${x},${y}; sources: ${srcs.map(p => p.x + "," + p.y).join(" ")}`;
-    const site = Meta_dumper.site(getMetaManager(roomName), ctrl);
-    if (!site) return `no dumper site in ${roomName}`;
-    const storage = _.last(site.path);
+    const storage = Meta_dumper.site(getMetaManager(roomName));
+    if (!storage) return `no dumper site in ${roomName}`;
     const out: string[] = [];
     const make = (name: string, pos: RoomPosition, c1: ColorConstant, c2: ColorConstant) => {
         const err = createFlagAt(roomName, pos.x, pos.y, name, c1, c2);
