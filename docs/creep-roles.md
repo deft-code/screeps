@@ -193,3 +193,33 @@ and `aux` are all spot-parked roles.
 mission room centre, so legacy code that does `this.moveRoom(this.team)` or
 `this.atTeam` keeps working without real flags. `creep.home` is
 `memory.home` (set by the spawner) or the team room.
+
+## Swamp hop (`MyCreep.idleSwampHop`, Nov 2026)
+
+The engine runs a tick's `drop` before it charges the tick's step with
+fatigue, so a creep that drops its load and steps takes the step with empty
+CARRY parts, and picks the pile up from one tile on the next tick (a pickup
+and a step in one tick is charged for the full load, so that tick stands
+still). `idleSwampHop()` is called from a job's `after()`, once the tick's
+move is decided, ahead of any nom (`this.idleSwampHop() || c.idleNom()`): if
+the step goes onto a swamp tile it drops the energy aboard (with an armed
+hostile in the room the largest stack, whatever it is) and records the tile
+in `memory.hop`; `MyCreep.run()` starts the next tick with `hopRetrieve()`,
+which picks the pile up and skips the job's logic for that tick, so no job
+ever sees the empty store.
+
+Guards: the hop must beat the loaded step (`loaded > max(2, empty)` ticks
+for the body; a 1:1 CARRY/MOVE body on swamp gains, a road never does); not
+onto an exit tile or a built road, not from a container's tile, not on a
+tick the creep transfers, withdraws or works, not within 5 of an armed
+hostile; after a hop whose step was blocked (the pile is under the creep) no
+hop for 5 ticks, so the Rewalker's stuck handling sees the creep trying.
+
+Used by `fedex`, `pioneer` (its `start()` runs the role, then the hop, then
+the role's `after()` only when it did not hop), `skvulture`, `sktrucker`
+(and `looter`, which inherits it) and `prospector`. Measured on the first
+day: a 6 WORK 7 CARRY 7 MOVE pioneer with 340 energy crossed consecutive
+swamp tiles at one per 5 ticks (its WORK parts still weigh) where the loaded
+step costs 10, losing 1 energy per hop to decay. A CARRY, CARRY, MOVE fedex
+should go from 10 ticks a swamp tile to 2; not yet measured.
+

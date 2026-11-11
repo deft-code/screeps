@@ -4,6 +4,7 @@ import { isStoreStruct, isSType } from "guards";
 import { TaskRet } from "Tasker";
 import { injecter } from "roomobj";
 import { Mode } from "struct.link";
+import { idleSite } from "metastruct";
 
 declare global {
     interface CreepMemory {
@@ -16,8 +17,10 @@ declare global {
 @injecter(Creep)
 class SrcerExtra extends CreepRepair {
     afterBsrc() { this.afterAsrc(); }
+    // Build, else repair, else (on a full container, with no site of ours in
+    // reach) ask the room's manager for a site to build (metastruct idleSite).
     afterAsrc() {
-        this.idleBuild() || this.idleRepairAny()
+        this.idleBuild() || this.idleRepairAny() || idleSite(this)
     }
 
     roleBsrc(): TaskRet { return this.roleAsrc(); }

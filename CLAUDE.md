@@ -177,7 +177,7 @@ Chemist that empties that container).
 
 Mission jobs (`job.*.ts`, no `roleXxx` method): `harvester`, `trucker`,
 `reserver` (`Remote`; the harvester lays its own container site); `paver`
-(`PaveAll`); `claimer`, `pioneer`, `fedex` (`Startup`, `Xfer`, `XferStartup`;
+(`PaveAll`); `claimer`, `pioneer` (the largest body the home room builds), `fedex` (`Startup`, `Xfer`, `XferStartup`;
 a fedex in a room with no container hands its load to the creeps that take it,
 `donate`); `scout`, `guard`, `mini`, `wolf` wherever a mission wants vision or
 a fight; `micro` and `pup` (`suppress.ts`) against unarmed enemies in farms and
@@ -212,6 +212,17 @@ else with a `roleXxx` method is loaded but no job spawns it.
   `lib.merge(Klass, Mixin)`, or direct `Klass.prototype.x =`. Later merges win.
 - Registries by decorator: `@register`/`@registerAs` (jobs, missions), `@daemon`,
   `@registerMeta`. Mission module must be `ms.<lowercase>.ts`.
+- Swamp hop (`MyCreep.idleSwampHop`, call it in `after()` ahead of any
+  nom: `this.idleSwampHop() || c.idleNom()`): about to step onto swamp, the
+  creep drops its load (energy; the largest stack with an armed hostile in
+  the room) so the step is weightless, and `MyCreep.run()` gives the next
+  tick to picking it up (`hopRetrieve`; the job logic does not run that
+  tick). Only when it beats the loaded step, never onto exits or roads or
+  from a container tile, never within 5 of an armed hostile. Used by fedex,
+  pioneer, skvulture, sktrucker (and looter), prospector.
+- A one-tile miner idle on a full container asks for work:
+  `idleSite(creep)` -> `MetaManager.requestSite` places the nearest planned
+  site in build range (srcers, Harvester, Spawnminer; docs/metastruct.md).
 - `obj.tick` (per tick) and `obj.cache` (tens of ticks) on Room/RoomObject;
   `Memory` only for what must survive a global reset.
 - Bare module names (`import 'strat'`, `require('role.x')`); every `src/`

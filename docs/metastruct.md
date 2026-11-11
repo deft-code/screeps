@@ -343,6 +343,21 @@ Source Keepers (`hostileHold`), `makeSite` places only rampart and tower sites
 Road sites additionally wait for every enemy creep, armed or not, to leave,
 since any hostile creep stepping onto a site removes it.
 
+**Sites on request** (Nov 2026). A miner that cannot leave its tile has
+WORK parts and, once its container is full, nothing to spend them on, while
+the upkeep above places two sites at a time in the room's order, usually
+somewhere else. `idleSite(creep, range = 3)` (metastruct.ts) is called by
+the srcers (`role.src.ts` `afterAsrc`), `Harvester.after()` and the
+`Spawnminer` when they have nothing to build or repair: if the creep stands
+on a completely full container and none of our sites is within `range`, it
+calls `MetaManager.requestSite(pos, range)`, which places a site for the
+nearest planned, unbuilt structure within range that the room may build now
+(types in the upkeep's order, roads last, never ramparts or walls; levels up
+to the room's and the optional ones in a room of ours, level-0 containers
+and roads up to the prebuild level in a room nobody owns). It ignores the
+two-site gate but serves one request a room per 10 ticks and none while the
+room holds 6 of our sites, purges nothing, and logs `site on request: ...`.
+The creep's own idle build finds the site the next tick.
 ## Retiring structures
 
 `MetaMem.retire` maps a tile to the RCL from which whatever the meta plans

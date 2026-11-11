@@ -1,7 +1,7 @@
 import { JobRole } from "job.role";
 import { register, Task2Ret } from "mycreep";
 import { CreepRepair } from "creep.repair";
-import { getMetaManager, MetaStructure } from "metastruct";
+import { getMetaManager, idleSite, MetaStructure } from "metastruct";
 import type { Mission } from "mission";
 import { findSpawns } from "spawnold";
 import { fromXY } from "Rewalker";
@@ -218,6 +218,8 @@ export class Harvester extends JobRole {
     after() {
         if (this.pos.roomName !== this.mission.roomName) return;
         const c = this.cc;
-        c.idleNom() || c.idleBuild() || c.idleRepairAny();
+        // With nothing to build or repair on a full container: ask the room's
+        // manager for a site in reach (metastruct idleSite).
+        c.idleNom() || c.idleBuild() || c.idleRepairAny() || idleSite(c);
     }
 }

@@ -482,6 +482,16 @@ type MetaStructs = {
 
 type blocker = Structure | ConstructionSite | null;
 
+// requestSite: ticks between requests served in one room, the most sites of
+// ours the room may hold for one to be served, and the structure types a
+// request may place, in the upkeep's order. Ramparts and walls are left to
+// the upkeep: a rampart built on request and not kept up is gone in a day.
+const kRequestPace = 10;
+const kRequestSites = 6;
+const kRequestTypes: BuildableStructureConstant[] = [
+    STRUCTURE_SPAWN, STRUCTURE_TOWER, STRUCTURE_EXTENSION, STRUCTURE_STORAGE, STRUCTURE_TERMINAL,
+    STRUCTURE_LINK, STRUCTURE_CONTAINER, STRUCTURE_EXTRACTOR, STRUCTURE_LAB, STRUCTURE_ROAD,
+];
 // MetaManager.run places a meta's urgent sites while the room has at most
 // this many sites.
 const kUrgentSites = 4;
@@ -1102,6 +1112,62 @@ export class MetaManager {
         return pos.createConstructionSite(stype);
     }
 
+    // A creep with WORK and nothing to do asks for something to build:
+    // place a site for the first planned, unbuilt structure within `range`
+    // of `pos` that the room may build now (idleSite, below: a miner on a
+    // full container). It goes past the upkeep's order and its two-site
+    // gate, which exist to keep the room's few builders on one thing at a
+    // time; a miner that cannot leave its tile is not one of them. One
+    // request a room per kRequestPace ticks, none with kRequestSites sites
+    // already standing. Levels as the upkeep's: up to the room's level and
+    // the optional ones in a room of ours; in a room nobody owns containers
+    // at level 0 and roads up to the prebuild level. Never ramparts or
+    // walls, and nothing is purged or destroyed to make room. True when a
+    // site was placed.
+    nextRequest = 0;
+    requestSite(pos: RoomPosition, range = 3): boolean {
+        const room = this.room;
+        if (!room || pos.roomName !== this.name || Game.time < this.nextRequest) return false;
+        this.nextRequest = Game.time + kRequestPace;
+        const ctrl = room.controller;
+        const owned = !!ctrl?.my;
+        if (!owned && ctrl?.owner) return false;
+        if (room.find(FIND_MY_CONSTRUCTION_SITES).length >= kRequestSites) return false;
+        const rcl = Number(roomLevel(room));
+        for (const stype of kRequestTypes) {
+            if (!owned && stype !== STRUCTURE_ROAD && stype !== STRUCTURE_CONTAINER) continue;
+            if (stype === STRUCTURE_ROAD && this.trafficStale) continue;
+            if (this.hostileHold(room, stype)) continue;
+            const maxLvl = owned ? rcl : (stype === STRUCTURE_ROAD ? this.unownedLevel : 0);
+            const xys: number[] = [];
+            for (const meta of this.planned()) {
+                _.forEach(meta.mem.structs[stype]!, (tiles, lvlKey) => {
+                    const lvl = Number(lvlKey);
+                    if (lvl === kAllLvls ? !owned : lvl > maxLvl) return;
+                    for (const xy of tiles!) {
+                        if (meta.isRetired(xy, rcl)) continue;
+                        // A meta's own say on what it still plans (Meta_dumper
+                        // drops its first container at the storage's level).
+                        if (owned && !meta.has(stype, rcl, xy)) continue;
+                        if (fromXY(xy, this.name).inRangeTo(pos, range)) xys.push(xy);
+                    }
+                });
+            }
+            for (const xy of _.sortBy(_.uniq(xys), t => fromXY(t, this.name).getRangeTo(pos))) {
+                const [free] = checkSitePos(fromXY(xy, this.name), stype);
+                if (!free) continue;
+                const ret = this.createSite(free, stype);
+                if (ret === OK) {
+                    room.log("site on request:", stype, "at", free.x, free.y, "for an idle creep at", pos.x, pos.y);
+                    return true;
+                }
+                // Over the room's allowance for this type: try the next one.
+                if (ret === ERR_RCL_NOT_ENOUGH || ret === ERR_FULL) break;
+            }
+        }
+        return false;
+    }
+
     // While armed hostiles (not Source Keepers, which never leave) are in the
     // room only defences get sites: a site elsewhere would be trampled or
     // draw builders into the fight. Roads wait for any enemy creep, armed or
@@ -1391,6 +1457,20 @@ export class MetaManager {
         }
         return Mode.pause;
     }
+}
+
+// For a miner that works one tile (the srcers, role.src.ts; Harvester;
+// Spawnminer): call when it has nothing left to do. If it stands on a
+// container that is completely full, so mining on only spills, and none of
+// our sites is within `range` to spend the energy on, ask the room's
+// manager for one (MetaManager.requestSite). True when a site was placed;
+// the creep's own idle build finds it next tick.
+export function idleSite(creep: Creep, range = 3): boolean {
+    const cont = _.find(creep.pos.lookFor(LOOK_STRUCTURES), s => s.structureType === STRUCTURE_CONTAINER) as StructureContainer | undefined;
+    if (!cont || cont.store.getFreeCapacity() > 0) return false;
+    if (!creep.getActiveBodyparts(WORK)) return false;
+    if (creep.pos.findInRange(FIND_MY_CONSTRUCTION_SITES, range).length) return false;
+    return creep.room.meta.requestSite(creep.pos, range);
 }
 
 export function roomLevel(room: Room): PlanLevel {

@@ -2,6 +2,7 @@ import { JobCreep } from "job.creep";
 import { register, Task2Ret } from "mycreep";
 import type { Mission } from "mission";
 import type { Meta_spawnsrc } from "metaboot";
+import { idleSite } from "metastruct";
 
 // The miner of a Meta_spawnsrc (metaboot.ts): WORK and CARRY only, no MOVE.
 // Its spawn hatches it straight onto the meta's spot (spawnDirections), a
@@ -17,8 +18,9 @@ import type { Meta_spawnsrc } from "metaboot";
 //     container under it, for the haulers (drop mining, as a srcer);
 //   - build and repair with what is left once nothing needs filling: the
 //     container on its own tile first (it lays the site), then our sites
-//     beside it (the meta's extensions, tower, road), then the container's
-//     upkeep.
+//     within build range (3), nearest first, then the container's upkeep;
+//     full on a full container with no site in reach it asks the room's
+//     manager for one (metastruct idleSite).
 //
 // Hub (ms.hub.ts) calls Spawnminer.keep(mission, room) every tick in a room
 // with a spawnsrc meta: an egg whenever there is no miner, and one more
@@ -148,7 +150,7 @@ export class Spawnminer extends JobCreep {
 
         const here = c.pos.lookFor(LOOK_STRUCTURES);
         const cont = _.find(here, s => s.structureType === STRUCTURE_CONTAINER) as StructureContainer | undefined;
-        const sites = c.pos.findInRange(FIND_MY_CONSTRUCTION_SITES, 1);
+        const sites = _.sortBy(c.pos.findInRange(FIND_MY_CONSTRUCTION_SITES, 3), st => c.pos.getRangeTo(st));
         const contSite = _.find(sites, s => s.structureType === STRUCTURE_CONTAINER && s.pos.isEqualTo(c.pos));
         if (onSpot && !cont && !contSite && spawn) {
             const err = c.pos.createConstructionSite(STRUCTURE_CONTAINER);
@@ -177,6 +179,9 @@ export class Spawnminer extends JobCreep {
             this.harvest(src!);
         } else if (cont && !target && energy >= work && cont.hits <= cont.hitsMax - work * REPAIR_POWER) {
             this.repair(cont);
+        } else if (full && contFull && !site && !target) {
+            // Nothing to fill, build or mine into: ask for a site in reach.
+            idleSite(c);
         }
         return "wait";
     }
