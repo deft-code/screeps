@@ -237,7 +237,9 @@ export function runSpawns() {
     const energyAvailable = spawn.room.energyAvailable - used;
     if (cost <= energyAvailable) {
       const opts: SpawnOptions = { energyStructures: spawn.room.strat.spawnEnergy() };
-      const dirs = (mycreep as Directed).spawnDirections?.(spawn);
+      // The egg's own say first, else the say of the meta that plans the
+      // spawn (Meta_spawnsrc keeps its miner's tile free).
+      const dirs = (mycreep as Directed).spawnDirections?.(spawn) || spawn.room.meta.spawnDirections(spawn);
       if (dirs) opts.directions = dirs;
       const err = spawn.spawnCreep(body, mycreep.name, opts);
       if (err !== OK) {

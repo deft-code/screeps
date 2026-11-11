@@ -24,7 +24,7 @@ declare global {
     }
 }
 
-function calcRole(name: string): string {
+export function calcRole(name: string): string {
     return _.words(name)[0].toLowerCase();
 }
 
@@ -49,6 +49,9 @@ const kTrafficVersion = 2;
 const kTrafficRetry = 50;
 // Structures planTraffic rings with roads.
 const kRingTypes: BuildableStructureConstant[] = [STRUCTURE_STORAGE, STRUCTURE_TERMINAL, STRUCTURE_SPAWN];
+// Roles of the metas whose anchor is a source of the room (the flag stands on
+// it): what a Harvester may claim and what sourceTiles() reads.
+export const kSourceRoles = ["asrc", "bsrc", "spawnsrc"];
 // Game.time of the last traffic plan in any room: one room plans per tick.
 let trafficTick = -1;
 // Rooms whose metas stopped declaring traffic in a save(), and when. Their
@@ -693,6 +696,33 @@ export class MetaManager {
         return null;
     }
 
+    // Every standing spot named `prefix` or `prefix` + digits ("ctrl",
+    // "ctrl2", "ctrl3": Meta_dumper's upgrade spots), in name order, so the
+    // bare name comes first.
+    getSpots(prefix: string): RoomPosition[] {
+        const found: [string, number][] = [];
+        const re = new RegExp("^" + prefix + "[0-9]*$");
+        for (const meta of this.metas) {
+            _.forEach(meta.mem.points, (xy, name) => {
+                if (re.test(name!)) found.push([name!, xy]);
+            });
+        }
+        return _.sortBy(found, f => f[0]).map(f => fromXY(f[1], this.name));
+    }
+
+    // The directions `spawn` may hatch a creep in, when the meta that plans
+    // the spawn has a say (Meta_spawnsrc keeps its miner's tile free);
+    // undefined = any. The SpawnDaemon passes it for every egg that names
+    // no directions of its own.
+    spawnDirections(spawn: StructureSpawn): DirectionConstant[] | undefined {
+        const xy = toXY(spawn.pos);
+        for (const meta of this.metas) {
+            if (!meta.hasAny(STRUCTURE_SPAWN, xy)) continue;
+            return meta.spawnDirections(spawn);
+        }
+        return undefined;
+    }
+
     getSite(stype: BuildableStructureConstant): RoomPosition | null {
         for (const meta of this.metas) {
             const xy = meta.getSite(stype);
@@ -889,7 +919,7 @@ export class MetaManager {
     // The room's source tiles: the asrc/bsrc metas' tiles (known without
     // vision), else the sources in view.
     sourceTiles(): number[] {
-        const metas = this.metas.filter(m => m.role === "asrc" || m.role === "bsrc").map(m => m.mem.xy);
+        const metas = this.metas.filter(m => _.contains(kSourceRoles, m.role)).map(m => m.mem.xy);
         if (metas.length) return metas;
         return (Game.rooms[this.name]?.find(FIND_SOURCES) || []).map(s => toXY(s.pos));
     }
@@ -1619,6 +1649,12 @@ export class MetaStructure {
     getLinkMode(xy: number) {
         return Mode.pause;
     }
+
+    // The directions a spawn this meta plans may hatch in; undefined = any
+    // (MetaManager.spawnDirections).
+    spawnDirections(spawn: StructureSpawn): DirectionConstant[] | undefined {
+        return undefined;
+    }
 }
 
 // Structure types the game lets stand on one tile, ramparts aside.
@@ -1693,7 +1729,7 @@ function planMeta(f: Flag) {
 // parent (genesis) flag, so a fresh room plans in one YELLOW pass with the
 // genesis flag standing in for the storage. MetaManager.trafficOrigin is the
 // same rule for the traffic.
-function storageOrParent(f: FlagExtra, man: MetaManager): RoomPosition | null {
+export function storageOrParent(f: FlagExtra, man: MetaManager): RoomPosition | null {
     const storep = man.getSite(STRUCTURE_STORAGE);
     if (storep) return storep;
     const parent = f.parent;
@@ -1925,7 +1961,7 @@ class Meta_extnc extends Meta_extn {
 
 // Prefers tiles with open neighbors
 // Returns weights of 10-20 so prefer scaled by number of open neighbors.
-function calcWeight(x: number, y: number, t: RoomTerrain): number {
+export function calcWeight(x: number, y: number, t: RoomTerrain): number {
     // TODO add weight to avoid paths near Exits but allow edges to be still safe.
     let count = 0;
     for (let dx = -1; dx <= 1; dx++) {

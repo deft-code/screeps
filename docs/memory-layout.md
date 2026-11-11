@@ -40,6 +40,11 @@ thorium to (`setThoriumRoom`; W25S7 when unset). The pre-27 Oct 2026
 service manages (created, repriced and extended by `bidEnergy()`); an order of
 ours already standing for the room is adopted when the id is missing or stale.
 
+### `Memory.energybuy` (`energybuy.ts`)
+
+`{ [roomName]: { bid?: orderId, last?: string, bought?: n, spent?: credits } }`:
+the energy buy order `buyEnergy()` keeps for a room held over an energy floor
+(Startup's home room), its last action, and the totals bought by deals.
 ### `Memory.scheduler` (`process.ts`)
 ```
 { services: ["GlobalRespawn", ...],   // command strings replayed by Service.boot()
@@ -47,6 +52,7 @@ ours already standing for the room is adopted when the id is missing or stale.
 ```
 
 ### `Memory.missions` (`mission.ts`)
+Mission knobs kept here: `Hub`: `ctrls` (fixed Ctrl head count in a room with several ctrl spots); `Startup`: `fedexes` (fixed fedex head count), `homeFloor` (home energy floor kept by buying, default 200k, 0 = never), `razed` (leftover structures destroyed since the claim).
 ```
 { "GlobalRespawn": { eggs: ["startup2"], hatch: ["hauler0"], creeps: ["startup0", "asrc0", ...],
                      parent?: "<command>",  // a child mission: winds down when that mission winds down or is no longer live (Mission.setParent/watchParent; evolve() re-points it)
@@ -68,6 +74,7 @@ ours already standing for the room is adopted when the id is missing or stale.
 ```
 
 ### `Memory.creeps[name]` (`mission.ts`, `spawn.ts`, roles)
+`ctrlspot`: index of the ctrl spot a `Ctrl` creep holds where the room has several (`Meta_dumper`).
 `rsrc`: name of the rsrc meta a Harvester works (`job.harvester.ts`).
 
 New-system creeps start as eggs:

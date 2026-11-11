@@ -65,6 +65,10 @@ global.statusServices = () => liveServices().map(svc => svc.toString());
 // Spawn telemetry table (spawnload.ts): load short/long and creeps per 1500
 // ticks short/long, for everything, each room and each spawn.
 global.spawnLoads = () => require('spawnload').report();
+// Boot layouts (metaboot.ts): the genesis, dumper, spawnsrc and bsrc flags
+// of a new room, and extension fields placed by flee.
+global.layoutBoot = (room: string, genesis: string, x: number, y: number) => require('metaboot').layoutBoot(room, genesis, x, y);
+global.placeExtns = (genesis: string, n?: number, role?: string) => require('metaboot').placeExtns(genesis, n, role);
 global.createFlagAt = (...args: any[]) => require('flag').createFlagAt(...args);
 
 // Market console (docs/market-design.md): the price tracker table, the stock
@@ -140,6 +144,7 @@ import "job.skharvester";
 import "job.sktrucker";
 import "job.prospector";
 import "job.hubminer";
+import "job.spawnminer";
 import "job.hubminecart";
 import "job.harvester";
 import "job.trucker";
@@ -163,6 +168,7 @@ import 'Visual';
 
 import 'metastruct';
 import 'metabubble';
+import 'metaboot';
 import 'mission';
 import 'matrix';
 import 'flag';

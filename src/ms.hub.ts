@@ -9,6 +9,7 @@ import { CtrlHauler } from "job.ctrlhauler";
 import { Chemist } from "job.chemist";
 import { Hubminer } from "job.hubminer";
 import { Hubminecart } from "job.hubminecart";
+import { Spawnminer } from "job.spawnminer";
 import { suppressMicro, suppressPup } from "suppress";
 import { defaultRewalker, toXY } from "Rewalker";
 import * as debug from "debug";
@@ -38,7 +39,14 @@ interface SrcDist {
     at: number   // Game.time measured
 }
 
+// Energy beside the first ctrl spot per extra Ctrl creep (nCtrls): with a
+// storage, and before it (two containers, 4000 at most).
+const kCtrlStock = 15000;
+const kCtrlStockEarly = 1500;
+
 interface HubMemory extends MissionMemory {
+    // Fixed Ctrl head count (ctrls = n); unset = by stock (nCtrls).
+    ctrls?: number
     // role (asrc/bsrc) -> Rewalker-costed walk from the nearest spawn.
     srcDist?: { [role: string]: SrcDist }
 }
@@ -100,14 +108,20 @@ export class Hub extends Mission {
             this.nJobs(Reboot, 1);
         }
 
-        // A bsrc only where a Meta_bsrc is planned: single-source rooms have none.
+        // A source with a Meta_spawnsrc has its own miner (job.spawnminer.ts),
+        // hatched onto its spot by the meta's spawn at any capacity.
+        Spawnminer.keep(this, room);
+
+        // A srcer only where its meta is planned: single-source rooms have
+        // no bsrc, a room booted around a spawnsrc may have no asrc.
         const bsrc = !!room.meta.getMeta('bsrc');
+        const asrc = !!room.meta.getMeta('asrc');
         ecap >= 550 && ((bsrc && this.nCreeps('bsrc', this.nSrcers(room, 'bsrc'))) ||
-            this.nCreeps('asrc', this.nSrcers(room, 'asrc'))) ||
+            (asrc && this.nCreeps('asrc', this.nSrcers(room, 'asrc')))) ||
             this.nCreeps('hauler', this.nHaulers(room));
 
         this.nJobs(Worker, 1);
-        this.nJobs(Ctrl, 1);
+        this.nJobs(Ctrl, this.nCtrls(room));
 
         room.storage && this.nJobs(HubJob, 1);
         this.nJobs(Upgrader, this.nUpgraders(room));
@@ -167,6 +181,33 @@ export class Hub extends Mission {
         return Math.max(Upgrader.want(room), this.pileUpgraders(room));
     }
 
+    // Ctrl creeps wanted: one, and in a room whose metas give more than one
+    // ctrl spot (Meta_dumper: ctrl, ctrl2, ...) one more per kCtrlStock
+    // energy (kCtrlStockEarly before the storage stands) held by the stores
+    // beside the first spot, up to the number of spots. `ctrls = n` (console,
+    // persisted) fixes the count instead; null clears it.
+    nCtrls(room: Room): number {
+        const spots = room.meta.getSpots("ctrl");
+        if (spots.length <= 1) return 1;
+        const fixed = this.memory.ctrls;
+        if (fixed !== undefined) return Math.max(0, Math.min(fixed, spots.length));
+        const stock = _.sum(room.lookForAtArea(LOOK_STRUCTURES, spots[0].y - 1, spots[0].x - 1, spots[0].y + 1, spots[0].x + 1, true)
+            .map(l => l.structure)
+            .filter(s => s.structureType === STRUCTURE_STORAGE || s.structureType === STRUCTURE_CONTAINER),
+            s => (s as StructureStorage | StructureContainer).store.energy);
+        const per = room.storage?.my ? kCtrlStock : kCtrlStockEarly;
+        return Math.min(spots.length, 1 + Math.floor(stock / per));
+    }
+
+    get ctrls(): number | null {
+        return this.memory.ctrls ?? null;
+    }
+
+    set ctrls(n: number | null) {
+        if (n === null || n === undefined) delete this.memory.ctrls;
+        else this.memory.ctrls = n;
+    }
+
     // CtrlHaulers wanted: CtrlHauler.want (storage surplus, empty ctrl
     // container). Subclasses (Thorhub) override to lay none.
     nCtrlHaulers(): number {
@@ -200,7 +241,8 @@ export class Hub extends Mission {
         if (room?.controller?.my && !room.findStructs(STRUCTURE_SPAWN).length) {
             return super.status() + ` rcl:${lvl} no-spawn`;
         }
-        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}` : "";
+        const ctrls = room && room.meta.getSpots("ctrl").length > 1 ? ` ctrls:${this.nCtrls(room)}/${room.meta.getSpots("ctrl").length}` : "";
+        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}` : "";
         return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}` + haul;
     }
 }

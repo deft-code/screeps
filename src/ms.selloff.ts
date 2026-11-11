@@ -60,7 +60,7 @@ const orderCache = new Map<string, OrderCache>();
 
 // Open orders of one type for `res`, best price for us first (highest buy,
 // lowest sell); cached per type and resource.
-function marketOrders(type: ORDER_BUY | ORDER_SELL, res: ResourceConstant, maxAge = kOrderCacheTicks): Order[] {
+export function marketOrders(type: ORDER_BUY | ORDER_SELL, res: ResourceConstant, maxAge = kOrderCacheTicks): Order[] {
     const key = type + res;
     const hit = orderCache.get(key);
     if (hit && Game.time - hit.tick < maxAge) return hit.orders;
@@ -77,7 +77,7 @@ function transferRate(roomA: string, roomB: string): number {
 }
 
 // Largest amount, at most `amount`, whose transfer energy this terminal can pay.
-function affordable(term: StructureTerminal, amount: number, otherRoom: string): number {
+export function affordable(term: StructureTerminal, amount: number, otherRoom: string): number {
     const room = term.room.name;
     const rate = transferRate(room, otherRoom);
     if (rate > 0) amount = Math.min(amount, Math.floor(term.store.energy / rate));
@@ -91,7 +91,7 @@ function affordable(term: StructureTerminal, amount: number, otherRoom: string):
 // 1 - rate is gained and the real price is price / (1 - rate). Sorted once per
 // cached order list.
 const byNetPrice = new WeakMap<Order[], Order[]>();
-function energySellers(room: string): Order[] {
+export function energySellers(room: string): Order[] {
     const orders = marketOrders(ORDER_SELL, RESOURCE_ENERGY);
     let sorted = byNetPrice.get(orders);
     if (!sorted) {
@@ -101,7 +101,7 @@ function energySellers(room: string): Order[] {
     return sorted;
 }
 
-function netPrice(order: Order, room: string): number {
+export function netPrice(order: Order, room: string): number {
     const rate = transferRate(room, order.roomName!);
     return rate < 1 ? order.price / (1 - rate) : Infinity;
 }

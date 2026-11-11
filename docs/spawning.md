@@ -29,6 +29,11 @@ Two spawners exist. Only the first is live.
    code).
 5. Success: `nest = spawn.name`, `home = room.name`.
 
+Hatch directions: an egg may name them (`spawnDirections(spawn)`: Wicktwo
+toward its boost lab, Spawnminer onto its spot); for every other egg the
+daemon asks the meta that plans the spawn (`MetaManager.spawnDirections`),
+and `Meta_spawnsrc` answers every free tile around its spawn but the miner's
+spot and the tiles it plans structures on.
 ## Body definitions
 
 ### `energyDef({ move, base?, per, energy, max? })` (both spawn.ts and spawnold.ts)

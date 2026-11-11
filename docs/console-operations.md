@@ -85,6 +85,16 @@ with `delete Memory.creeps.X.task2`.
 
 ## Metastructures
 
+Boot layout of a new room (`metaboot.ts`, works blind; details in metastruct.md):
+
+```js
+layoutBoot('W5N1', 'Dawn', 24, 39)        // genesis + dumper_/spawnsrc_/bsrc_ child flags; then YELLOW, GREEN
+placeExtns('Dawn', 7)                     // extna child flags by flee from the spawnminer; then YELLOW, GREEN
+getService('Hub W5N1').ctrls = 2          // fixed Ctrl head count where the dumper gives several spots (null = by stock)
+getService('Startup W5N1 W3N4').fedexes = 6     // fixed fedex head count (null = feedRoom's own)
+getService('Startup W5N1 W3N4').homeFloor = 0   // home energy floor kept by buying (default 200000; 0 = never buy)
+```
+
 ```js
 Game.rooms.W5N8.meta                          // MetaManager
 Game.rooms.W5N8.meta.metas.map(m => [m.name, m.priority])

@@ -11,7 +11,9 @@ import { Fedex } from "job.fedex";
 import { kHomeFloor, kDefaultCount } from "ms.xfer";
 import { whoami } from "Rewalker";
 import { getSpots } from "spots";
-import { getMetaManager, MetaStructure } from "metastruct";
+import { getMetaManager, MetaStructure, kSourceRoles } from "metastruct";
+import type { Meta_spawnsrc } from "metaboot";
+import { buyEnergy, energyBuyStatus, roomEnergy } from "energybuy";
 import { Meta_rroad } from "metaremote";
 import { pathTraffic, FarTarget, kTrafficLevel } from "metatraffic";
 import { RoadPlanner } from "roadplan";
@@ -56,6 +58,14 @@ const kCorePace = 1500;
 // a CLAIM lifetime (Farm.reserverRate).
 const kReserverLife = CREEP_CLAIM_LIFE_TIME;
 
+// The home room's storage and terminal are kept at this much energy by
+// buying (energybuy.ts) while the mission draws on it.
+const kHomeEnergyFloor = 200000;
+// Ticks between sweeps for another player's leftover structures.
+const kLeftoverPace = 20;
+// Leftovers destroyed per sweep.
+const kLeftoverBatch = 10;
+
 const kRoadStyle: PolyStyle = { stroke: "yellow", lineStyle: "dashed", strokeWidth: 0.15, opacity: 0.5 };
 
 export interface StartupMemory extends MissionMemory {
@@ -66,6 +76,12 @@ export interface StartupMemory extends MissionMemory {
     roadIncomplete?: boolean
     // room -> names of the road metas planned there.
     roadMetas?: { [room: string]: string[] }
+    // Fedex head count per lifetime in place of feedRoom's own (fedexes = n).
+    fedexes?: number
+    // Home energy floor kept by buying (homeFloor = n; 0 = never buy).
+    homeFloor?: number
+    // Leftover structures destroyed since the claim.
+    razed?: number
 }
 
 
@@ -152,11 +168,15 @@ export class Startup extends Mission implements HarvestMission {
         return this.args[1];
     }
 
-    // The genesis source metas (asrc/bsrc) of the mission room: what the
-    // Harvesters claim (job.harvester). None until the room's genesis flag
-    // has planned.
+    // The genesis source metas (asrc/bsrc/spawnsrc) of the mission room:
+    // what the Harvesters claim (job.harvester). None until the room's
+    // genesis flag has planned. A spawnsrc leaves the list once its spawn
+    // stands: from then on its spot belongs to the Spawnminer (the
+    // harvester already there mines on until the miner hatches and the
+    // spawn recycles it, Spawnminer.clearSpot).
     sourceMetas(): MetaStructure[] {
-        return getMetaManager(this.roomName).metas.filter(m => m.role === "asrc" || m.role === "bsrc");
+        return getMetaManager(this.roomName).metas.filter(m => _.contains(kSourceRoles, m.role)
+            && !(m.role === "spawnsrc" && (m as Meta_spawnsrc).spawn));
     }
 
     get smem(): StartupMemory {
@@ -207,6 +227,7 @@ export class Startup extends Mission implements HarvestMission {
             this.windDown();
         } else {
             this.setPrebuild(false);
+            this.clearLeftovers(room);
             if (controller.level < kDoneRCL) {
                 this.paceNJobs(Pioneer, kPioneers);
                 if (controller.level < kHarvesterRCL) this.nJobs(Harvester, this.sourceMetas().length);
@@ -215,9 +236,60 @@ export class Startup extends Mission implements HarvestMission {
             if (!room.findStructs(STRUCTURE_TOWER).length) this.nJobs(Guard, 1);
         }
         if (this.building()) this.drawRoad();
+        this.keepHomeEnergy();
 
         super.run();
         return "normal";
+    }
+
+    // The claim made the room ours, and whatever its last owner left
+    // standing is in the way: their extensions, towers, links and extractor
+    // cannot be used and sit on tiles our metas plan (and on the mineral).
+    // Every kLeftoverPace ticks destroy up to kLeftoverBatch structures
+    // owned by someone else; what they held stays in the ruins for our
+    // creeps. Unowned structures (roads, containers, walls) stay, and so
+    // does an invader core (it cannot be destroyed, only killed).
+    clearLeftovers(room: Room) {
+        if (Game.time % kLeftoverPace !== 0) return;
+        const left = room.find(FIND_HOSTILE_STRUCTURES, {
+            filter: s => s.structureType !== STRUCTURE_INVADER_CORE && s.structureType !== STRUCTURE_KEEPER_LAIR
+                && s.structureType !== STRUCTURE_CONTROLLER,
+        });
+        for (const s of left.slice(0, kLeftoverBatch)) {
+            const err = s.destroy();
+            debug.log(this.name, "destroying leftover", s.structureType, "of", s.owner?.username, "at", s.pos.x, s.pos.y, err);
+            if (err === OK) this.smem.razed = (this.smem.razed || 0) + 1;
+        }
+    }
+
+    // While the mission draws on the home room (fedexes), keep that room's
+    // energy over the floor by buying (energybuy.ts buyEnergy: a standing
+    // bid, and deals with cheap sell orders). `homeFloor = n` changes the
+    // floor (persisted; 0 never buys).
+    keepHomeEnergy() {
+        const floor = this.homeFloor;
+        if (floor <= 0) return null;
+        const home = this.getRoom("home");
+        if (!home?.controller?.my) return null;
+        return buyEnergy(home, floor);
+    }
+
+    get homeFloor(): number {
+        return this.smem.homeFloor ?? kHomeEnergyFloor;
+    }
+
+    set homeFloor(n: number) {
+        this.smem.homeFloor = n;
+    }
+
+    // Fedex head count per lifetime in place of feedRoom's own; null clears.
+    get fedexes(): number | null {
+        return this.smem.fedexes ?? null;
+    }
+
+    set fedexes(n: number | null) {
+        if (n === null || n === undefined) delete this.smem.fedexes;
+        else this.smem.fedexes = n;
     }
 
     // The mission room's prebuild level: kPrebuildLevel while `on`, else
@@ -288,13 +360,14 @@ export class Startup extends Mission implements HarvestMission {
         const storage = this.getRoom("home")?.storage;
         if (!storage) return null;
         const dest = room.storage;
+        const fixed = this.smem.fedexes;
         if (dest?.my) {
             if (storage.store.energy <= dest.store.energy) return null;
-            return this.paceNJobs(Fedex, kDefaultCount);
+            return this.paceNJobs(Fedex, fixed ?? kDefaultCount);
         }
         if (storage.store.energy < kHomeFloor) return null;
         const n = this.fillConts().length ? this.hungryConts().length : this.pioneersHere();
-        return this.paceNJobs(Fedex, n);
+        return this.paceNJobs(Fedex, fixed ?? n);
     }
 
     get ownedRooms(): number {
@@ -514,7 +587,11 @@ export class Startup extends Mission implements HarvestMission {
         const reserved = res ? ` reserved:${res.username}/${res.ticksToEnd}` : "";
         const dest = this.room?.storage;
         const store = dest?.my ? ` storage:${dest.store.energy}/${this.getRoom("home")?.storage?.store.energy ?? "-"}` : "";
-        const feed = ` pioneers:${this.pioneersHere()} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}`;
-        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}`;
+        const fixed = mem.fedexes === undefined ? "" : `/${mem.fedexes}`;
+        const feed = ` pioneers:${this.pioneersHere()} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}${fixed}`;
+        const home = this.getRoom("home");
+        const buy = home ? ` home:${roomEnergy(home)}/${this.homeFloor}${energyBuyStatus(home.name)}` : "";
+        const razed = mem.razed ? ` razed:${mem.razed}` : "";
+        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${buy}`;
     }
 }

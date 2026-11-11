@@ -5,6 +5,13 @@ import { Mission } from "mission";
 import { buildBody, findSpawns } from "spawnold";
 import { isStoreStruct } from "guards";
 
+declare global {
+    interface CreepMemory {
+        // Ctrl: index of the ctrl spot it holds (Ctrl.spot).
+        ctrlspot?: number
+    }
+}
+
 // Room energy at which a ctrl may spawn even if the room holds more.
 const kFullEnough = 5000;
 
@@ -80,7 +87,7 @@ export class Ctrl extends JobCreep {
             this.dlog("no controller of ours in", c.room.name);
             return "wait";
         }
-        const spot = c.room.getSpot(this.role);
+        const spot = this.spot();
         if (spot) {
             if (!this.pos.isEqualTo(spot)) {
                 this.walkTo(spot, 0);
@@ -93,6 +100,31 @@ export class Ctrl extends JobCreep {
         this.fill();
         if (c.carry.energy) this.upgradeController(ctrl);
         return "wait";
+    }
+
+    // The spot this creep stands on: the room's `ctrl` spot, or, where the
+    // metas give several (Meta_dumper: ctrl, ctrl2, ...), the first that no
+    // other ctrl creep of the mission holds; kept in memory.ctrlspot (its
+    // index) while it exists. null in a room without one.
+    spot(): RoomPosition | null {
+        const c = this.c;
+        const spots = c.room.meta.getSpots(this.role);
+        // One spot or none: the room's own lookup (Room.getSpot), which a
+        // legacy spot in room memory still overrides.
+        if (spots.length <= 1) return c.room.getSpot(this.role);
+        const mem = this.memory;
+        const held = new Set<number>();
+        for (const other of this.mission.roleCreeps(this.role)) {
+            if (other.name === this.name || !other.c) continue;
+            const i = Memory.creeps[other.name]?.ctrlspot;
+            if (i !== undefined) held.add(i);
+        }
+        if (mem.ctrlspot === undefined || mem.ctrlspot >= spots.length || held.has(mem.ctrlspot)) {
+            const free = _.find(_.range(spots.length), i => !held.has(i));
+            if (free === undefined) return null;
+            mem.ctrlspot = free;
+        }
+        return spots[mem.ctrlspot];
     }
 
     // Top up for a full-power upgrade (see the header).

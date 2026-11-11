@@ -75,11 +75,11 @@ per-room strats start themselves. What each process does:
 | process | does |
 |---|---|
 | `GlobalRespawn` | the room bootstrap: in `Game.spawns.Home`'s room (else the first spawn's) lays `max(1, 6-rcl)` startups and a fixed 2 haulers on top of the Hub loop below. Schedule by hand after a respawn; `evolve('Hub <room>')` once the room stands. Throws every tick with no spawns at all |
-| `Hub <room>` | an owned room's economy from its own spawns: asrc/bsrc, hauler (1-3 by dropped energy), worker, ctrl, hub, upgrader, ctrlhauler, chemist, plus one hubminer while the `min` meta's extractor stands on a non-thorium mineral with minerals left and storage + terminal hold under 100k of it, and one hubminecart while that mineral container holds anything (two past half full) | (an old `min` meta without an extractor entry: the mineral beside its spot)
+| `Hub <room>` | an owned room's economy from its own spawns: asrc/bsrc (each only where its meta is planned), the spawnminer of a `spawnsrc` meta (`Spawnminer.keep`), hauler (1-3 by dropped energy), worker, ctrl (one; in a room whose `dumper` meta gives several ctrl spots one more per 15k energy in the stores beside the first spot, 1.5k before the storage, up to the spots; `ctrls = n` fixes it), hub, upgrader, ctrlhauler, chemist, plus one hubminer while the `min` meta's extractor stands on a non-thorium mineral with minerals left and storage + terminal hold under 100k of it, and one hubminecart while that mineral container holds anything (two past half full) | (an old `min` meta without an extractor entry: the mineral beside its spot)
 | `Thorhub <room>` | `Hub` for a temporary thorium room (Season 11): full-size ctrl to RCL5, then an RCL2-sized ctrl and no upgraders or ctrlhaulers; puts the room on the `thorclaimed` strat (`strat.thor.ts`, ramparts capped at 100k). `getService('Thorhub X').evolve('Hub X')` then `require('strat').setRoomStrat('X', null)` makes it a full room (`evolve` kills without `windDown`, so the strat is not reset by itself) |
 | `Remote <farm> <home> [spawn]` | remote sources: harvester, trucker (once a container there holds over 500 energy), reserver (once a harvester of the mission stands in the room), scout, plus guard/mini/wolf against hostiles and invader cores; asks `PaveAll` for pavers in the road rooms |
 | `Farm <farm> <home>`, `GrowFarm` | the older remote-source missions, command or purple flag only; `GrowFarm` evolves into `Remote` at 800 home energy capacity (1300 if the farm controller has a free tile) |
-| `Startup <room> [home]` | claiming another room: scout, claimer, pioneers below RCL4, fedexes from the home storage (while it holds 50k+: one per pioneer standing in the room while it has only source containers, handing the load over; one per non-source container under 500 energy once it has one; two per lifetime while home holds more energy than the room's storage), one harvester per asrc/bsrc meta while owned below RCL3, guard until the room has a tower. With GCL full it plans a road from the controller to the home spawn instead of laying a claimer (only the tiles within 3 of the controller become an `rroad_<room>_startup` traffic entry), sends pavers, prebuilds planned roads to level 3 and holds the reservation with reservers. Winds down at RCL4 once the room has a terminal |
+| `Startup <room> [home]` | claiming another room: scout, claimer, pioneers below RCL4, fedexes from the home storage (while it holds 50k+: one per pioneer standing in the room while it has only source containers, handing the load over; one per non-source container under 500 energy once it has one; two per lifetime while home holds more energy than the room's storage), one harvester per asrc/bsrc/spawnsrc meta while owned below RCL3 (a spawnsrc only until its spawn stands), guard until the room has a tower. Once ours it destroys the last owner's leftover structures (10 per 20 ticks; unowned roads, containers and walls stay), `fedexes = n` fixes the fedex head count, and it keeps the home room's storage + terminal at 200k energy by buying (`energybuy.ts`: a standing 50k bid one step over the best other bid, and deals within 25% of it, anything up to 150 a unit under half the floor; `homeFloor = n`, 0 = never). With GCL full it plans a road from the controller to the home spawn instead of laying a claimer (only the tiles within 3 of the controller become an `rroad_<room>_startup` traffic entry), sends pavers, prebuilds planned roads to level 3 and holds the reservation with reservers. Winds down at RCL4 once the room has a terminal |
 | `XferStartup <to> <from> [n]`, `Xfer <to> <from> [n]` | fedex energy hauls storage to storage; `Xfer` ends at 50k left at home or the target storage 75% full, `XferStartup` lays fedexes only while the target has a storage holding less than home's and ends once it has a terminal |
 | `SkFarm <room> <home>` | Source Keeper farm from `home`: scout while out of sight, then one skhunter, one skvulture, three skharvesters (none while an armed non-keeper enemy is there), one sktrucker per source container holding 500+, one prospector while a keeper tombstone lies within 5 of the mineral and home holds under 50k of it, all paced per 1450 ticks; two wolves against a healing Invader, one guard against any armed non-keeper. Picks a harvest spot per source and mineral (furthest tile from the nearest lair) and keeps an `rsrc` meta per spot. `harvesting = false` stops the harvester/trucker eggs; `invaderless = true` background-radars the sector's eight keeper rooms and lays no skharvesters while a core in any of them is deployed or deploys within 3000 ticks. A core in the farm room itself holds every role but the scout |
 | `CoreMiner <room> <home>` | mines a sector centre room's mineral (`ms.coreminer.ts`): a scout for vision every 1400 ticks, one prospector per 1450 ticks from `home` while the mineral has amount, home holds under 50k of it, and the room holds no hostile creep of anyone's and no invader core |
@@ -136,6 +136,7 @@ main.ts
  │   role.*.ts (@injecter(Creep)) add roleXxx/afterXxx; the 2017 ones extend the creep.work -> creep.heal chain and are imported last, so they win a collision
  ├─ strat.ts        NullStrat/ClaimedStrat per room (also processes); registerStrat/setRoomStrat override via Memory.rooms[x].strat (strat.thor.ts: ThorStrat)
  ├─ metastruct.ts   base templates + flag-driven planning + construction upkeep + maxHits + spot lookup
+ │   ├─ metaboot.ts     boot layout of a room without a hub: Meta_spawnsrc (spawn, tower, extensions around a no-MOVE miner's spot), Meta_dumper (storage 4 from the controller by flee, ctrl spots beside it), fleePath, placeExtns, layoutBoot
  │   ├─ metabubble.ts   Meta_bubble: the rampart shell around a base, planned by a generator 1 CPU a tick (MetaCtor.resume); the bubble child flag's secondary colour is the planning state (GREY idle, WHITE planning)
  │   ├─ entrances.ts    roomEntrances(room): the runs of adjacent exit tiles per edge, entranceTiles/entranceMiddle/roomExitTiles/edgeRange
  │   ├─ metatraffic.ts  road planner: metas declare traffic() src/dest entries, MetaManager plans the room's roads; the shared road weights (2:3:6)
@@ -145,6 +146,7 @@ main.ts
  ├─ staging.ts / heal.ts / suppress.ts / labplan.ts   shared mission helpers
  ├─ cache.ts / debug.ts / roomobj.ts / lib.ts / shed.ts   infrastructure
  ├─ reactor.ts      Season 11 helpers: sectorCore, findReactors, thoriumMineral; defines the season globals as undefined off-season (main.ts imports it first)
+ ├─ energybuy.ts    buyEnergy(room, floor): a room's energy kept over a floor by a standing bid and deals (Startup's home room)
  ├─ market.ts       prices and their tracking (MarketTracker daemon); marketcfg.ts the shared blacklist/suspect state; stockrules.ts the per-resource thresholds
  │   ├─ marketwatch.ts   MarketWatch daemon: pump suspects from the daily history, outlier-order watch, blacklist resolution
  │   └─ ms.trader.ts     Trader service: the dry-run paper trader with its scenarios
@@ -165,7 +167,10 @@ the `job.role.ts` bridge): `startup`/`reboot` (`role.bootstrap.ts`), `worker`
 (`job.ctrl.ts`: ctrl spot, fill to one upgrade's worth then upgrade, the
 `carry` nudge when empty), `upgrader`
 (`job.upgrader.ts`, only while RCL < 8 and storage >= 100k energy),
-`ctrlhauler` (`job.ctrlhauler.ts`), `hubminer` (`job.hubminer.ts`, drop-mines
+`ctrlhauler` (`job.ctrlhauler.ts`), `spawnminer` (`job.spawnminer.ts`: the WORK/CARRY miner of a `spawnsrc`
+meta, hatched onto its spot by the spawn beside it, renews itself, fills
+spawn, extensions and tower, drop-mines into its container; a bigger one
+replaces it as the room's capacity grows), `hubminer` (`job.hubminer.ts`, drop-mines
 the `min` meta's mineral, never thorium), `hubminecart` (`job.hubminecart.ts`, a
 Chemist that empties that container).
 
@@ -362,6 +367,8 @@ getService('Trader').status()          // per room and ruled resource: stock, ba
 require('intel').RoomIntel.get('W24S8').centerPos     // room centre (findRoomCenter), cached in intel.center; recenter() redoes it
 getService('Swipe W6N2 W3N4').resume()   // undo windDown() before the mission has killed itself
 getService('Capture W5N6').setParent('InvaderCoreThree W5N6 W3N4')   // any mission: wind down when that mission winds down or is gone (status() shows parent:[...]); setParent(null) clears
+layoutBoot('W5N1', 'Dawn', 24, 39); placeExtns('Dawn', 7)   // boot layout: genesis + dumper_/spawnsrc_/bsrc_ flags (YELLOW, GREEN), then extna fields by flee from the spawnminer (YELLOW, GREEN again)
+getService('Hub W5N1').ctrls = 2; getService('Startup W5N1 W3N4').fedexes = 6; getService('Startup W5N1 W3N4').homeFloor = 0   // Ctrl head count on a dumper's spots (null = by stock); fedex head count (null = own rule); home energy floor kept by buying (0 = never)
 createFlagAt('W3N4', 25, 25, 'bubble_Play', COLOR_GREY, COLOR_GREY); Game.flags.Play.setColor(COLOR_ORANGE, COLOR_YELLOW)   // bubble: GREY child + YELLOW genesis starts it (WHITE while planning, saves itself, GREY when done); BLUE replans
 require('metabubble').Meta_bubble.status('bubble_Play')   // what the bubble planner is doing
 (rw => [rw.getRoute('W3N4', 'W6N2'), rw._getRoomCost('W5N3')])(require('Rewalker').defaultRewalker())   // defaultRewalker is a function; route and cost of a room (Memory.Rewalker.rooms[x].cost holds blind costs); rw._routes.clear() + delete Memory.creeps.x._walk re-plans after a cost change
@@ -404,7 +411,8 @@ links, labs, spots, containers}`, `Memory.intel`, `Memory.flags[genesis].newer`,
 `Memory.spawns[name]` (spawn telemetry, `spawnload.ts`; read it with
 `spawnLoads()`), `Memory.Rewalker.rooms[x].{sk, cost}` (what blind walks know of
 keeper tiles and route costs, written by `Rewalker.gatherIntel` from `strat.init`),
-`Memory.labplan[room]`, `Memory.balance`, `Memory.market` (prices),
+`Memory.labplan[room]`, `Memory.balance`, `Memory.energybuy[room]`
+(the buy order and totals of a room held over an energy floor), `Memory.market` (prices),
 `Memory.marketcfg` (rule overrides, suspects, blacklist), `Memory.trader`
 (paper ledgers), `Memory.debug`. Shapes in
 [docs/memory-layout.md](docs/memory-layout.md).
@@ -422,6 +430,9 @@ keeper tiles and route costs, written by `Rewalker.gatherIntel` from `strat.init
   degrade silently.
 - Hardcoded MMO rooms (`W29N11`, `W21N15`, ...) and username `deft-code`
   remain in dead code and `routes.isHostile`/`controller.reservable`.
+- `MetaMem.retire` is per tile, not per structure: a meta that plans two
+  structures on one tile in turn (the dumper's container, then its storage)
+  cannot retire the first; `Meta_dumper.findSite` stops offering it instead.
 - `MetaManager.purge(STRUCTURE_EXTRACTOR)` destroys a built extractor no meta
   claims, the first time a meta's extractor site hits `ERR_RCL_NOT_ENOUGH`.
   Plan `min`/`reactor` on the tile the extractor already occupies.
