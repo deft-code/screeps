@@ -15,7 +15,7 @@ import * as debug from "debug";
 import { NullStrat } from "strat";
 import { TCreep } from "tcreep";
 import { IntentLog, issue, issueWork, MyBaseCreep, walkRoom, walkTo } from "mybasecreep";
-import { WalkOptions, WalkReturnCode } from "Rewalker";
+import { defaultRewalker, WalkOptions, WalkReturnCode } from "Rewalker";
 import { Intents } from "intents";
 
 interface Task2Memory {
@@ -138,15 +138,21 @@ function register_inner(klass: typeof MyCreep, name: string) {
 // transfer, withdraw, pickup, ... run first; movement.execute reads the
 // store afterwards), so a creep that drops its load and steps in the same
 // tick takes the step with empty CARRY parts, and picks the pile up from
-// one tile on the tick after. A pickup and a step in one tick is charged
-// for the full load, so the pickup tick stands still: one tile per two
-// ticks whatever the terrain, where a loaded CARRY, CARRY, MOVE body needs
-// ten per swamp tile.
+// one tile on the tick after.
 //
-// A hop's pile is forgotten when it is this many ticks old.
-const kHopKeep = 3;
-// No hop with an armed hostile this near: the pickup tick stands still, and
-// a creep in reach of a keeper or a chaser should be walking (or fleeing).
+// The pickup is MyCreep.before(): it runs ahead of the job's tick, and it
+// shows the job the load as already aboard (fakeStore), so no state machine
+// ever reads the empty store of the tick in between and turns round to
+// reload. The job then runs as on any tick. What the pickup tick cannot do
+// is hop again: a drop only takes what the creep held when the tick began,
+// and a pickup and a step in one tick is charged for the full load. So a
+// step onto more swamp is cancelled on that tick (the creep stands, and
+// hops on the next: one swamp tile per two ticks, where a loaded CARRY,
+// CARRY, MOVE body needs ten), while a step onto plain ground or a road
+// goes ahead loaded and costs what it always does.
+
+// No hop with an armed hostile this near: a creep in reach of a keeper or
+// a chaser should be walking (or fleeing), not standing to pick up.
 const kHopClear = 5;
 // After a hop whose step did not happen (another creep on the tile) the
 // creep walks loaded for this many ticks: dropping and picking up behind a
@@ -154,24 +160,35 @@ const kHopClear = 5;
 // it keeps trying to step (pioneer1 hopped in place for ten ticks behind a
 // creep resting in a swamp, Nov 2026).
 const kHopBlocked = 5;
-// Fatigue a part adds per swamp step, and a MOVE part removes per tick.
+// Fatigue a part adds per swamp step, and an unboosted MOVE part removes
+// per tick.
 const kSwampFatigue = 10;
 const kMoveFatigue = 2;
+// dx, dy by direction constant (1 = TOP, clockwise).
+const kDirX = [0, 0, 1, 1, 1, 0, -1, -1, -1];
+const kDirY = [0, -1, -1, 0, 1, 1, 1, 0, -1];
 
 declare global {
     interface CreepMemory {
-        // The tile the creep dropped its load on to hop a swamp tile
-        // (idleSwampHop), until it is picked up again.
-        hop?: { x: number, y: number, room: string, at: number }
+        // The tile the creep dropped `res` on to hop a swamp tile
+        // (idleSwampHop), until before() has picked it up again.
+        hop?: { x: number, y: number, room: string, res: ResourceConstant }
         // No hop before this tick: the last one's step was blocked.
         hopwait?: number
     }
 }
 
-// Ticks a swamp step costs a creep with `heavy` weighing parts and `moves`
-// active MOVE parts: the step and the rest after it.
-function swampTicks(heavy: number, moves: number): number {
-    return Math.max(1, Math.ceil(heavy * kSwampFatigue / (moves * kMoveFatigue)));
+// Ticks a swamp step costs a creep of `heavy` weighing parts whose MOVE
+// parts remove `power` fatigue a tick: the step and the rest after it.
+function swampTicks(heavy: number, power: number): number {
+    return Math.max(1, Math.ceil(heavy * kSwampFatigue / power));
+}
+
+// A boost's multiplier on a part (BOOSTS[part][boost][effect]), 1 unboosted.
+function boostOf(part: BodyPartDefinition, effect: string): number {
+    if (!part.boost) return 1;
+    const table = BOOSTS as unknown as { [type: string]: { [boost: string]: { [effect: string]: number } } };
+    return table[part.type]?.[part.boost as string]?.[effect] || 1;
 }
 
 export class MyCreep extends TCreep implements MyBaseCreep {
@@ -410,77 +427,135 @@ export class MyCreep extends TCreep implements MyBaseCreep {
 
     // --- the swamp hop ---------------------------------------------------------------
 
-    // Call after the tick's move is decided (a job's after()): when the
-    // creep is about to step onto a swamp tile, drop what it carries so the
-    // step is weightless; hopRetrieve() picks the pile up next tick (run()
-    // gives that tick to it). Energy only, unless an armed hostile is in
-    // the room: then the largest stack aboard, whatever it is (one drop a
-    // tick). True when it dropped, so `idleSwampHop() || idleNom()` keeps
-    // the nom from picking something else up into the hop.
+    // The tick the creep last picked its hop pile back up (hopRetrieve).
+    private hopTick = -1;
+
+    // What a hop would drop for a step in direction `dir`, or null when the
+    // step is not one to hop: not onto swamp, onto an exit tile (the creep
+    // is in the next room a tick later and the pile is not) or a built
+    // road; from an exit tile (a blocked step there carries the creep to
+    // the next room without its pile) or a container's tile (the drop
+    // lands in the container); the walk's last step (it stops there, and
+    // fatigue costs a standing creep nothing); with an armed hostile
+    // within kHopClear; or when the load is not what slows the creep: the
+    // hop must beat the loaded step, and costs the lighter step's ticks,
+    // two at least. Energy, or with an armed hostile in the room the
+    // largest stack aboard, whatever it is (one drop a tick).
+    private hopPlan(dir: DirectionConstant): ResourceConstant | null {
+        const c = this.c;
+        const pos = c.pos;
+        const used = c.store.getUsedCapacity();
+        if (!used) return null;
+        if (pos.x <= 0 || pos.x >= 49 || pos.y <= 0 || pos.y >= 49) return null;
+        const x = pos.x + kDirX[dir];
+        const y = pos.y + kDirY[dir];
+        if (x <= 0 || x >= 49 || y <= 0 || y >= 49) return null;
+        if (!(c.room.getTerrain().get(x, y) & TERRAIN_MASK_SWAMP)) return null;
+        const hostiles = c.room.hostiles || [];
+        if (_.any(hostiles, h => pos.inRangeTo(h, kHopClear))) return null;
+        if (defaultRewalker().walkSteps(c) <= 1) return null;
+        if (_.any(c.room.lookForAt(LOOK_STRUCTURES, x, y), st => st.structureType === STRUCTURE_ROAD)) return null;
+        if (_.any(pos.lookFor(LOOK_STRUCTURES), st => st.structureType === STRUCTURE_CONTAINER)) return null;
+
+        let res: ResourceConstant = RESOURCE_ENERGY;
+        if (hostiles.length) res = _.max(Object.keys(c.store) as ResourceConstant[], r => c.store[r]);
+        const amount = c.store[res] || 0;
+        if (amount <= 0) return null;
+
+        // Parts that weigh: everything but MOVE and empty CARRY. Boosts
+        // count: a boosted MOVE removes more, a boosted CARRY holds more.
+        const live = c.body.filter(part => part.hits > 0);
+        const power = _.sum(live, part => part.type === MOVE ? kMoveFatigue * boostOf(part, "fatigue") : 0);
+        if (!power) return null;
+        const carries = live.filter(part => part.type === CARRY);
+        const perCarry = _.sum(carries, part => CARRY_CAPACITY * boostOf(part, "capacity")) / (carries.length || 1);
+        const heavy = c.body.filter(part => part.type !== MOVE && part.type !== CARRY).length;
+        const loaded = swampTicks(heavy + Math.ceil(used / perCarry), power);
+        const hopped = Math.max(2, swampTicks(heavy + Math.ceil((used - amount) / perCarry), power));
+        return loaded > hopped ? res : null;
+    }
+
+    // Call after the tick's move is decided (a job's after()), ahead of any
+    // nom: `this.idleSwampHop() || c.idleNom()`. When the creep is about to
+    // step onto a swamp tile with a load that slows it (hopPlan), drop the
+    // load so the step is weightless; before() picks it up next tick. True
+    // when the hop used the tick's drop or pickup, so the nom neither picks
+    // something else up into the hop nor replaces the hop's own pickup.
     //
-    // Not when the load is not what slows it: the hop must beat the loaded
-    // step (it costs the empty step's ticks, two at least). Never onto an
-    // exit tile (the creep is in the next room next tick and the pile is
-    // not), onto a built road, from a container's tile (the drop lands in
-    // the container), on a tick the creep hands energy over, loads or
-    // works, or with an armed hostile within kHopClear.
+    // On the tick the pile came back (hopRetrieve) nothing can be dropped:
+    // a step onto swamp that would be worth a hop is cancelled instead, so
+    // the creep stands this tick and hops the next.
     idleSwampHop(): boolean {
         const c = this.c;
         const intents = this.intents;
+        const mem = this.memory;
+        if (mem.hopwait !== undefined && mem.hopwait <= Game.time) delete mem.hopwait;
+        const retrieved = this.hopTick === Game.time;
         const dir = intents.move;
-        if (!dir || c.fatigue > 0 || !intents.canDrop() || !intents.canTransfer() || !intents.canWithdraw()
-            || !intents.canWork()) return false;
-        if ((this.memory.hopwait || 0) > Game.time) return false;
-        const used = c.store.getUsedCapacity();
-        if (!used) return false;
-        const pos = c.pos;
-        const hostiles = c.room.hostiles || [];
-        if (_.any(hostiles, h => pos.inRangeTo(h, kHopClear))) return false;
-        const x = pos.x + [0, 0, 1, 1, 1, 0, -1, -1, -1][dir];
-        const y = pos.y + [0, -1, -1, 0, 1, 1, 1, 0, -1][dir];
-        if (x <= 0 || x >= 49 || y <= 0 || y >= 49) return false;
-        if (!(c.room.getTerrain().get(x, y) & TERRAIN_MASK_SWAMP)) return false;
-        if (_.any(c.room.lookForAt(LOOK_STRUCTURES, x, y), st => st.structureType === STRUCTURE_ROAD)) return false;
-        if (_.any(pos.lookFor(LOOK_STRUCTURES), st => st.structureType === STRUCTURE_CONTAINER)) return false;
-
-        // What to drop: energy, or with a hostile about the largest stack.
-        let res: ResourceConstant = RESOURCE_ENERGY;
-        if (hostiles.length) {
-            res = _.max(Object.keys(c.store) as ResourceConstant[], r => c.store[r]);
+        // A tick that hands energy over, loads or works is not a walking tick.
+        const walking = !!dir && c.fatigue <= 0 && intents.canTransfer() && intents.canWork()
+            && (retrieved || intents.canWithdraw()) && mem.hopwait === undefined;
+        if (!walking) return retrieved;
+        const res = this.hopPlan(dir!);
+        if (retrieved) {
+            if (res && c.cancelOrder("move") === OK) intents.move = undefined;
+            return true;
         }
-        const amount = c.store[res] || 0;
-        if (amount <= 0) return false;
-
-        // Worth it? Parts that weigh: everything but MOVE and empty CARRY.
-        const moves = c.getActiveBodyparts(MOVE);
-        if (!moves) return false;
-        const heavy = c.body.filter(part => part.type !== MOVE && part.type !== CARRY).length;
-        const loaded = swampTicks(heavy + Math.ceil(used / CARRY_CAPACITY), moves);
-        const hopped = Math.max(2, swampTicks(heavy + Math.ceil((used - amount) / CARRY_CAPACITY), moves));
-        if (loaded <= hopped) return false;
-
+        if (!res || !intents.canDrop()) return false;
         if (this.drop(res) !== OK) return false;
-        this.memory.hop = { x: pos.x, y: pos.y, room: pos.roomName, at: Game.time };
+        mem.hop = { x: c.pos.x, y: c.pos.y, room: c.pos.roomName, res };
         return true;
     }
 
-    // The tick after idleSwampHop: pick the pile up from the tile it was
-    // dropped on (beside the creep now, or under it when the step failed)
-    // and do nothing else. True when it did. The pile is given up when it
-    // is gone, out of reach or stale, or when the creep has no room.
+    // before(): pick the hop's pile up from the tile it was dropped on
+    // (beside the creep now, or under it when the step was blocked) and
+    // show the job the load as aboard (fakeStore). True when it did. The
+    // pile is given up only when it is gone or out of reach; however many
+    // ticks the creep was not run, it is picked up on the first tick it is.
     hopRetrieve(): boolean {
         const hop = this.memory.hop;
         if (!hop) return false;
         delete this.memory.hop;
         const c = this.c;
-        if (hop.room !== c.pos.roomName || Game.time - hop.at > kHopKeep || !c.pos.inRangeTo(hop.x, hop.y, 1)) return false;
-        if (!c.store.getFreeCapacity()) return false;
+        const pos = c.pos;
+        if (hop.room !== pos.roomName || !pos.inRangeTo(hop.x, hop.y, 1)) return false;
         // Still on the tile: the step was blocked.
-        if (c.pos.x === hop.x && c.pos.y === hop.y) this.memory.hopwait = Game.time + kHopBlocked;
-        else delete this.memory.hopwait;
-        const pile = _.max(c.room.lookForAt(LOOK_RESOURCES, hop.x, hop.y), r => r.amount);
-        if (!pile || (pile as unknown) === -Infinity) return false;
-        return this.pickup(pile) === OK;
+        if (pos.x === hop.x && pos.y === hop.y) this.memory.hopwait = Game.time + kHopBlocked;
+        const free = c.store.getFreeCapacity();
+        if (free <= 0) return false;
+        const pile = _.find(c.room.lookForAt(LOOK_RESOURCES, hop.x, hop.y), r => r.resourceType === hop.res);
+        if (!pile) return false;
+        if (this.pickup(pile) !== OK) return false;
+        this.fakeStore(hop.res, Math.min(pile.amount, free));
+        this.hopTick = Game.time;
+        return true;
+    }
+
+    // Show `add` more of `res` in the creep's store for the rest of this
+    // tick: what a pickup issued this tick will have put there by the next.
+    // The engine's Store answers getUsedCapacity and getFreeCapacity from
+    // the server's data, whatever is written to the object, so the creep's
+    // `store` and `carry` are shadowed with a stand-in that answers from
+    // the faked contents (the Creep object lasts one tick; nothing is put
+    // back). The API's own checks still see the real store: a transfer
+    // issued on this tick is refused or dropped by the engine, a build,
+    // repair or upgrade runs after the pickup and goes through.
+    fakeStore(res: ResourceConstant, add: number) {
+        const c = this.c;
+        const real = c.store;
+        const contents: { [res: string]: number } = {};
+        for (const r of Object.keys(real) as ResourceConstant[]) contents[r] = real[r];
+        contents[res] = (contents[res] || 0) + add;
+        const capacity = real.getCapacity() || 0;
+        const total = _.sum(contents);
+        const fake: { [key: string]: unknown } = { ...contents };
+        Object.defineProperties(fake, {
+            getCapacity: { value: () => capacity },
+            getUsedCapacity: { value: (r?: ResourceConstant) => r ? (contents[r] || 0) : total },
+            getFreeCapacity: { value: () => capacity - total },
+        });
+        Object.defineProperty(c, "store", { value: fake, configurable: true });
+        Object.defineProperty(c, "carry", { value: fake, configurable: true });
     }
 
     // --- the lifecycle ------------------------------------------------------------
@@ -511,6 +586,14 @@ export class MyCreep extends TCreep implements MyBaseCreep {
     // locked on healing when an armed enemy walks in, a crow whose capture
     // flipped mode). Not for a flee: a fled task should resume once the
     // danger is gone (Warboy's fleeing flag), not be forgotten.
+    // Ahead of everything else each tick (run() calls it first): put the
+    // creep's view of itself right before the job reads it. Here, a hop
+    // pile dropped last tick is picked up and shown as aboard
+    // (hopRetrieve), so the job never acts on the empty store in between.
+    before() {
+        this.hopRetrieve();
+    }
+
     init(): boolean { return true }
     start(): Task2Ret {
         this.c.run();
@@ -538,9 +621,7 @@ export class MyCreep extends TCreep implements MyBaseCreep {
         if (!this.c) {
             return false;
         }
-        // The tick after a swamp hop belongs to the pickup: the job would
-        // read an empty store and decide on that.
-        if (this.hopRetrieve()) return true;
+        this.before();
 
         // Only an explicit false: an init() that forgets to return must not
         // quietly switch persistence off for its job.

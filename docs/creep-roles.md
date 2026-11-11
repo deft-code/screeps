@@ -197,29 +197,48 @@ mission room centre, so legacy code that does `this.moveRoom(this.team)` or
 ## Swamp hop (`MyCreep.idleSwampHop`, Nov 2026)
 
 The engine runs a tick's `drop` before it charges the tick's step with
-fatigue, so a creep that drops its load and steps takes the step with empty
-CARRY parts, and picks the pile up from one tile on the next tick (a pickup
-and a step in one tick is charged for the full load, so that tick stands
-still). `idleSwampHop()` is called from a job's `after()`, once the tick's
-move is decided, ahead of any nom (`this.idleSwampHop() || c.idleNom()`): if
-the step goes onto a swamp tile it drops the energy aboard (with an armed
-hostile in the room the largest stack, whatever it is) and records the tile
-in `memory.hop`; `MyCreep.run()` starts the next tick with `hopRetrieve()`,
-which picks the pile up and skips the job's logic for that tick, so no job
-ever sees the empty store.
+fatigue (`processor/intents/creeps/intents.js`: drop, transfer, withdraw,
+pickup, ...; `movement.execute` reads the store afterwards), so a creep that
+drops its load and steps takes the step with empty CARRY parts, and picks
+the pile up from one tile on the next tick.
 
-Guards: the hop must beat the loaded step (`loaded > max(2, empty)` ticks
-for the body; a 1:1 CARRY/MOVE body on swamp gains, a road never does); not
-onto an exit tile or a built road, not from a container's tile, not on a
-tick the creep transfers, withdraws or works, not within 5 of an armed
-hostile; after a hop whose step was blocked (the pile is under the creep) no
-hop for 5 ticks, so the Rewalker's stuck handling sees the creep trying.
+- **Drop** (`idleSwampHop()`, called from a job's `after()` once the tick's
+  move is decided, ahead of any nom: `this.idleSwampHop() || c.idleNom()`):
+  if the step goes onto a swamp tile and a hop is worth it (`hopPlan`), drop
+  the energy aboard (with an armed hostile in the room the largest stack,
+  whatever it is) and record the tile and resource in `memory.hop`.
+- **Pickup** (`MyCreep.before()`, the first thing `run()` calls each tick):
+  `hopRetrieve()` picks the pile up and `fakeStore()` shows the job the load
+  as already aboard for the rest of the tick, so no state machine reads the
+  empty store of the tick in between (a fedex would turn round to reload).
+  The engine's `Store` answers `getUsedCapacity`/`getFreeCapacity` from the
+  server's data whatever is written to the object, so `creep.store` and
+  `creep.carry` are shadowed on the instance with a stand-in. The API's own
+  checks still see the real store: a transfer on that tick fails, a build,
+  repair or upgrade (processed after the pickup) goes through.
+- **The pickup tick cannot hop**: a drop only takes what the creep held when
+  the tick began, and a pickup and a step in one tick is charged for the
+  full load. So on that tick `idleSwampHop()` cancels a step onto swamp that
+  would be worth a hop (the creep stands, and hops on the next tick: two
+  ticks per swamp tile) and lets a step onto plain ground or a road go
+  ahead loaded. It returns true on both the drop and the pickup tick, so the
+  chained nom neither picks something else up nor replaces the hop's pickup.
+
+`hopPlan` refuses: a step not onto swamp, onto an exit tile or a built road;
+from an exit tile (a blocked step there carries the creep to the next room
+without its pile) or a container's tile (the drop lands in the container);
+the walk's last step (`Rewalker.walkSteps <= 1`: fatigue costs a standing
+creep nothing); an armed hostile within 5; and a load that is not what slows
+the creep (`loaded > max(2, lighter)` ticks, MOVE and CARRY boosts counted).
+`idleSwampHop` also stands down on a tick the creep transfers, withdraws or
+works, and for 5 ticks after a hop whose step was blocked (`memory.hopwait`;
+the Rewalker only sees a creep as stuck while it keeps trying to step). The
+pile is given up only when it is gone or out of reach, however many ticks
+the creep was not run.
 
 Used by `fedex`, `pioneer` (its `start()` runs the role, then the hop, then
-the role's `after()` only when it did not hop), `skvulture`, `sktrucker`
-(and `looter`, which inherits it) and `prospector`. Measured on the first
-day: a 6 WORK 7 CARRY 7 MOVE pioneer with 340 energy crossed consecutive
-swamp tiles at one per 5 ticks (its WORK parts still weigh) where the loaded
-step costs 10, losing 1 energy per hop to decay. A CARRY, CARRY, MOVE fedex
-should go from 10 ticks a swamp tile to 2; not yet measured.
-
+the role's `after()` only when the hop did not use the tick), `skvulture`,
+`sktrucker` (and `looter`, which inherits it) and `prospector`. Measured on
+the first day: a 6 WORK 7 CARRY 7 MOVE pioneer with 340 energy crossed
+consecutive swamp tiles at one per 5 ticks (its WORK parts still weigh)
+where the loaded step costs 10, losing 1 energy per hop to decay.

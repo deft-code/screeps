@@ -215,11 +215,13 @@ else with a `roleXxx` method is loaded but no job spawns it.
 - Swamp hop (`MyCreep.idleSwampHop`, call it in `after()` ahead of any
   nom: `this.idleSwampHop() || c.idleNom()`): about to step onto swamp, the
   creep drops its load (energy; the largest stack with an armed hostile in
-  the room) so the step is weightless, and `MyCreep.run()` gives the next
-  tick to picking it up (`hopRetrieve`; the job logic does not run that
-  tick). Only when it beats the loaded step, never onto exits or roads or
-  from a container tile, never within 5 of an armed hostile. Used by fedex,
-  pioneer, skvulture, sktrucker (and looter), prospector.
+  the room) so the step is weightless. `MyCreep.before()`, the first thing
+  `run()` calls, picks the pile up next tick and shadows `creep.store` /
+  `creep.carry` with the load already aboard (`fakeStore`), so the job runs
+  every tick and never sees the empty store; a step onto more swamp on that
+  tick is cancelled (two ticks a swamp tile). Guards and measurements in
+  docs/creep-roles.md. Used by fedex, pioneer, skvulture, sktrucker (and
+  looter), prospector.
 - A one-tile miner idle on a full container asks for work:
   `idleSite(creep)` -> `MetaManager.requestSite` places the nearest planned
   site in build range (srcers, Harvester, Spawnminer; docs/metastruct.md).
