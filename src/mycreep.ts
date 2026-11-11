@@ -465,10 +465,16 @@ export class MyCreep extends TCreep implements MyBaseCreep {
         if (!(c.room.getTerrain().get(x, y) & TERRAIN_MASK_SWAMP)) return this.noHop("");
         const hostiles = c.room.hostiles || [];
         if (_.any(hostiles, h => pos.inRangeTo(h, kHopClear))) return this.noHop("hostile");
-        // A creep on the tile blocks the step, and a blocked hop is a tick
-        // and a pickup for nothing (from an exit tile it is worse: the creep
-        // is carried back to the other room and has to return for its pile).
-        if (c.room.lookForAt(LOOK_CREEPS, x, y).length) return this.noHop("blocked");
+        // A creep that will still be on the tile blocks the step, and a
+        // blocked hop is a tick and a pickup for nothing (from an exit tile
+        // it is worse: the creep is carried back to the other room and has
+        // to return for its pile). Someone else's creep, or one of ours
+        // that is resting or spawning, stays; one of ours with no fatigue
+        // is taken to be walking ahead in the same file (a convoy refused
+        // 22 hops in ten minutes while every creep ahead counted), and
+        // hopwait covers the times it is not.
+        const ahead = c.room.lookForAt(LOOK_CREEPS, x, y);
+        if (_.any(ahead, o => !o.my || o.fatigue > 0 || o.spawning)) return this.noHop("blocked");
         if (defaultRewalker().walkSteps(c) <= 1) return this.noHop("laststep");
         if (_.any(c.room.lookForAt(LOOK_STRUCTURES, x, y), st => st.structureType === STRUCTURE_ROAD)) return this.noHop("");
         if (_.any(pos.lookFor(LOOK_STRUCTURES), st => st.structureType === STRUCTURE_CONTAINER)) return this.noHop("container");
