@@ -309,7 +309,7 @@ const kMaxCtrlSpots = 4;
 // The other tiles beside the storage within upgrade range are spots
 // `ctrl2`, `ctrl3`, ... for more Ctrl creeps (MetaManager.getSpots), as
 // long as creeps standing on all of them still leave a way from the
-// controller to the storage.
+// controller to the storage (child flag RED: all of them regardless).
 //
 // Below RCL4 a container on the storage tile (no longer offered from RCL4;
 // the upkeep destroys it for the storage site, see early()) and one on the
@@ -354,9 +354,13 @@ export class Meta_dumper extends MetaStructure {
             .filter(p => p.inRangeTo(ctrl, 3) && !p.isEqualTo(spot)), p => p.getRangeTo(ctrl));
         const spots = [spot];
         const blocked = plannedTiles(man, false, f.self);
+        // Child flag RED: every such tile is a spot, even when creeps on all
+        // of them wall the storage off from the controller's side (a walker
+        // then has to bump one aside).
+        const pack = f.secondaryColor === COLOR_RED;
         for (const p of extra) {
             if (spots.length >= kMaxCtrlSpots) break;
-            if (!Meta_dumper.passable(man.name, path[0], storage, [...spots, p], blocked)) continue;
+            if (!pack && !Meta_dumper.passable(man.name, path[0], storage, [...spots, p], blocked)) continue;
             spots.push(p);
             mem.points["ctrl" + spots.length] = toXY(p);
         }

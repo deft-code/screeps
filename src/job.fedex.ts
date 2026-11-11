@@ -111,6 +111,16 @@ export class Fedex extends Trucker {
             delete mem.tripStart;
         }
 
+        // The mission holds its civilians (a guarded route room with no
+        // decoy in it yet, Startup.hold): in the home room keep loading and
+        // wait beside the storage rather than set out.
+        const hold = (this.mission as unknown as { hold?: string | null }).hold;
+        if (inSrc && hold && !stop) {
+            this.dlog("route held:", hold, "- waiting at the storage");
+            if (c.store.getFreeCapacity()) return this.load();
+            return "wait";
+        }
+
         // Deposit mode: any load outside the home room, a full one inside
         // it, or whatever is aboard once the mission is stopping.
         if (this.unloadLatch(!inSrc || !c.store.getFreeCapacity() || stop)) return this.deliver();

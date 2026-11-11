@@ -9,7 +9,8 @@ import { Reserver, reserveHoldPace } from "job.reserver";
 import { Harvester, HarvestMission } from "job.harvester";
 import { Fedex } from "job.fedex";
 import { kHomeFloor, kDefaultCount } from "ms.xfer";
-import { whoami } from "Rewalker";
+import { whoami, defaultRewalker } from "Rewalker";
+import * as routewatch from "routewatch";
 import { getSpots } from "spots";
 import { getMetaManager, MetaStructure, kSourceRoles } from "metastruct";
 import type { Meta_spawnsrc } from "metaboot";
@@ -197,8 +198,31 @@ export class Startup extends Mission implements HarvestMission {
         return spawn ? spawn.room.name : null;
     }
 
+    // The rooms the mission's creeps walk between home and the mission
+    // room, both ends left out (ours, or about to be).
+    routeRooms(): string[] {
+        const home = this.homeName;
+        if (!home) return [];
+        return defaultRewalker().getRoute(home, this.roomName).slice(1, -1);
+    }
+
+    // What keeps the civilians (pioneers, harvesters, fedexes) at home: an
+    // armed player creep in a route room with no toxic of ours baiting it
+    // yet (routewatch.ts, as Swipe). null = go.
+    get hold(): string | null {
+        return routewatch.hold(this);
+    }
+
     run(): Priority {
         if (this.windingDown) return super.run();
+
+        // The route home runs through rooms other players hold: watch it,
+        // keep a decoy in every guarded room, and lay no civilian while a
+        // guard stands unbaited (Fedex waits at the home storage too).
+        routewatch.watchRoute(this, this.routeRooms());
+        const guarded = routewatch.guardedRooms(this);
+        if (guarded.length) routewatch.toxic(this, guarded);
+        const held = !!this.hold;
 
         const room = this.room;
         const controller = room?.controller;
@@ -220,7 +244,7 @@ export class Startup extends Mission implements HarvestMission {
             }
             this.setPrebuild(this.gclFull && this.isFree(controller));
             if (this.prebuilding) this.holdReservation(room);
-            if (this.canPioneerEarly(controller)) {
+            if (!held && this.canPioneerEarly(controller)) {
                 this.paceNJobs(Pioneer, this.pioneers);
                 this.feedRoom();
             }
@@ -230,11 +254,11 @@ export class Startup extends Mission implements HarvestMission {
         } else {
             this.setPrebuild(false);
             this.clearLeftovers(room);
-            if (controller.level < kDoneRCL) {
+            if (!held && controller.level < kDoneRCL) {
                 this.paceNJobs(Pioneer, this.pioneers);
                 if (controller.level < kHarvesterRCL) this.nJobs(Harvester, this.sourceMetas().length);
             }
-            this.feedRoom();
+            if (!held) this.feedRoom();
             if (!room.findStructs(STRUCTURE_TOWER).length) this.nJobs(Guard, 1);
         }
         if (this.building()) this.drawRoad();
@@ -604,6 +628,8 @@ export class Startup extends Mission implements HarvestMission {
         const home = this.getRoom("home");
         const buy = home ? ` home:${roomEnergy(home)}/${this.homeFloor}${energyBuyStatus(home.name)}` : "";
         const razed = mem.razed ? ` razed:${mem.razed}` : "";
-        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${buy}`;
+        const guardedBy = routewatch.guardedBy(this);
+        const route = ` route:${this.routeRooms().join(">")}${guardedBy ? ` GUARDED:${guardedBy}${routewatch.baited(this) ? " baited" : " holding"}` : ""}`;
+        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${route}${buy}`;
     }
 }

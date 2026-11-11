@@ -9,8 +9,8 @@ import { isRuin, storeOf, swipeTargets, SwipeTarget } from "swipe";
 import { Konmari } from "job.konmari";
 import { Toxic } from "job.toxic";
 import { junkIn, minSwipePrice, Worth, worthSwiping } from "swipeworth";
-import { theRadar } from "radar";
-import { defaultRewalker, kInvaderUser } from "Rewalker";
+import * as routewatch from "routewatch";
+import { defaultRewalker } from "Rewalker";
 
 // Ticks between sparkJoy looks, plus up to kSparkJoyJitter.
 const kSparkJoyPace = 1000;
@@ -26,8 +26,6 @@ const kSwiperLoad = combatCarrier(Infinity).filter(p => p === CARRY).length * CA
 // (one MOVE per CARRY, loaded, on plains), plus loading and unloading.
 const kTilesPerRoom = 50;
 const kTripOverhead = 60;
-// A guard sighting stands this long (ticks) with the room out of sight.
-const kGuardTTL = CREEP_LIFE_TIME;
 
 // Loot a room: "Swipe <target> <home>". A Scout while the target is not
 // visible, then Swipers until the room has nothing left worth taking, then
@@ -133,93 +131,37 @@ export class Swipe extends Mission {
         return defaultRewalker().getRoute(home, this.roomName).slice(1);
     }
 
-    // See the header: memory.guard from the route rooms in sight, the radar
-    // asked for the rest.
+    // Route watching is shared with Startup (routewatch.ts); see the header.
     watchRoute(rooms: string[]) {
-        const guard = this.memory.guard || {};
-        const rewalker = defaultRewalker();
-        const blind: string[] = [];
-        for (const name of rooms) {
-            const room = Game.rooms[name];
-            if (!room) {
-                blind.push(name);
-                continue;
-            }
-            const armed = _.find(room.find(FIND_HOSTILE_CREEPS),
-                c => c.hostile && !c.keeper && c.owner.username !== kInvaderUser && !rewalker.isAllied(c));
-            if (armed) {
-                if (!guard[name]) debug.log(this.name, name, "held by", armed.owner.username, armed.body.map(b => b.type[0]).join(""), "at", armed.pos);
-                guard[name] = [armed.owner.username, Game.time];
-            } else if (guard[name]) {
-                debug.log(this.name, name, "clear of", guard[name][0]);
-                delete guard[name];
-            }
-        }
-        for (const name of Object.keys(guard)) {
-            if (!_.contains(rooms, name) || guard[name][1] + kGuardTTL < Game.time) delete guard[name];
-        }
-        if (blind.length) theRadar.observeBackground(...blind);
-        if (_.isEmpty(guard)) delete this.memory.guard;
-        else this.memory.guard = guard;
+        routewatch.watchRoute(this, rooms);
     }
 
     // The route rooms held by an armed player creep.
     get guardedRooms(): string[] {
-        return Object.keys(this.memory.guard || {});
+        return routewatch.guardedRooms(this);
     }
 
     // "<room> by <player>, ..." for them, else null.
     get guardedBy(): string | null {
-        const guard = this.memory.guard;
-        const rooms = this.guardedRooms;
-        return rooms.length ? rooms.map(n => `${n} by ${guard![n][0]}`).join(", ") : null;
-    }
-
-    // The mission's toxics and toxic eggs.
-    get toxics() {
-        const role = Toxic.name.toLowerCase();
-        return [...this.roleCreeps(role), ...this.roleEggs(role)];
+        return routewatch.guardedBy(this);
     }
 
     // Whether every guarded room has a toxic of the mission standing in it,
     // drawing its guard.
     get baited(): boolean {
-        const rooms = this.guardedRooms;
-        if (!rooms.length) return false;
-        const standing = this.toxics.map(t => t.c?.pos.roomName);
-        return rooms.every(r => _.contains(standing, r));
+        return routewatch.baited(this);
     }
 
     // What keeps the swipers at home (read by Swiper): the guards, until a
     // toxic stands in each of their rooms; null winding down, when the
     // swipers left are to run until they die rather than sit at home.
     get hold(): string | null {
-        if (this.windingDown || this.baited) return null;
-        return this.guardedBy;
+        return routewatch.hold(this);
     }
 
-    // One Toxic per guarded room (memory.troom on the egg), laid one egg at a
-    // time as soon as one is short, so a decoy is on its way the tick a guard
-    // is seen and a dead one is replaced at once. A toxic or egg aimed at a
-    // room no longer guarded is re-aimed at one that lacks its own.
+    // One Toxic per guarded room (routewatch.toxic).
     toxic(rooms: string[]) {
-        const role = Toxic.name.toLowerCase();
-        const all = this.toxics;
-        if (all.length < rooms.length && !this.hasEgg(role)) all.push(this.layEgg(role));
-        const taken = new Set<string>();
-        const loose = [];
-        for (const t of all) {
-            const r = t.memory.troom;
-            if (r && _.contains(rooms, r) && !taken.has(r)) taken.add(r);
-            else loose.push(t);
-        }
-        for (const r of rooms) {
-            if (taken.has(r)) continue;
-            const t = loose.shift();
-            if (!t) break;
-            t.memory.troom = r;
-            taken.add(r);
-        }
+        routewatch.toxic(this, rooms);
     }
 
     get roomName() {
