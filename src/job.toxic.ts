@@ -25,6 +25,8 @@ import type { WalkOptions } from "Rewalker";
 //           hits or chases the bait; at 10 the held range drops to 4, at 20
 //           to 3. Damage, a flee or the hostile moving resets it. Stepping in
 //           by itself does not, or it would step straight back out.
+//           Closing in it never steps onto swamp without a road
+//           (noSwampStep): it waits on firm ground.
 //   trap    stand on the tile just inside the nearest exit (trapSpot: one
 //           step in from the border tile, never on it, where a step back
 //           crosses the room line) and shoot what comes into range. Back to
@@ -59,6 +61,10 @@ const kExitFlee = 5;
 // read that as out of position (travel) and walked it back toward the
 // room's middle, and the next approach took it out again (W5N3, Nov 2026).
 const kToxicWalk: Readonly<WalkOptions> = Object.freeze({ ...fighterWalk, stayInRoom: true });
+
+// dx, dy by direction constant (1 = TOP, clockwise).
+const kDirX = [0, 0, 1, 1, 1, 0, -1, -1, -1];
+const kDirY = [0, -1, -1, 0, 1, 1, 1, 0, -1];
 
 type ToxicMode = "travel" | "bait" | "trap" | "heal" | "harass";
 
@@ -169,8 +175,27 @@ export class Toxic extends Guard {
             c.idleFlee(hostiles, kBaitRange);
         } else if (range > hold) {
             this.moveTarget(near, hold);
+            this.noSwampStep();
         }
         return "wait";
+    }
+
+    // Closing in on a hostile, never onto a swamp tile without a road: the
+    // step in costs five ticks and so does the step back out, while a guard
+    // on the room owner's roads comes on at full speed (toxic0 waded twenty
+    // tiles into W5N3's southern swamp toward psy372's ranger and was shot
+    // down standing in it, Nov 2026). It waits on firm ground for the
+    // hostile to come to it.
+    noSwampStep() {
+        const dir = this.intents.move;
+        if (!dir) return;
+        const x = this.pos.x + kDirX[dir];
+        const y = this.pos.y + kDirY[dir];
+        if (x < 0 || x > 49 || y < 0 || y > 49) return;
+        const room = this.c.room;
+        if (!(room.getTerrain().get(x, y) & TERRAIN_MASK_SWAMP)) return;
+        if (_.any(room.lookForAt(LOOK_STRUCTURES, x, y), st => st.structureType === STRUCTURE_ROAD)) return;
+        if (this.c.cancelOrder("move") === OK) this.intents.move = undefined;
     }
 
     trap(): Task2Ret {
@@ -249,14 +274,5 @@ export class Toxic extends Guard {
         if (threats.length && c.idleFlee(threats as Creep[], kExitFlee) !== false) return "wait";
         this.stepOffEdge();
         return "wait";
-    }
-
-    // An exit tile bounces the creep back across the border next tick.
-    stepOffEdge() {
-        const { x, y } = this.pos;
-        if (x === 0) this.walkDir(RIGHT);
-        else if (x === 49) this.walkDir(LEFT);
-        else if (y === 0) this.walkDir(BOTTOM);
-        else if (y === 49) this.walkDir(TOP);
     }
 }

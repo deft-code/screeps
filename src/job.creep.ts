@@ -56,15 +56,7 @@ export class JobCreep extends MyCreep {
         const x = this.pos.x;
         const y = this.pos.y;
         if (target.pos.roomName === this.pos.roomName) {
-            if (x === 0) {
-                this.walkDir(RIGHT);
-            } else if (x === 49) {
-                this.walkDir(LEFT);
-            } else if (y === 0) {
-                this.walkDir(BOTTOM);
-            } else if (y === 49) {
-                this.walkDir(TOP);
-            }
+            this.stepOffEdge();
             this.dlog('moveRoom done');
             return "start";
         }
@@ -73,6 +65,34 @@ export class JobCreep extends MyCreep {
         const oy = target.pos.y;
         const range = Math.max(1, Math.min(ox, oy, 49 - ox, 49 - oy) - 1);
         return this.moveTarget(target, range);
+    }
+
+    // On an exit tile, step into the room: a creep left standing there is
+    // carried across the border next tick. True when it stepped.
+    stepOffEdge(): boolean {
+        const { x, y } = this.pos;
+        if (x === 0) this.walkDir(RIGHT);
+        else if (x === 49) this.walkDir(LEFT);
+        else if (y === 0) this.walkDir(BOTTOM);
+        else if (y === 49) this.walkDir(TOP);
+        else return false;
+        return true;
+    }
+
+    // The room a creep on its way to room `dest` must not enter yet, or
+    // null: the mission's route watch (Mission.gated, routewatch.gated) saw
+    // an armed player creep in the next room on the way. The job then waits
+    // where it stands with gateWait(); a mission without a route watch
+    // gates nothing.
+    gate(dest: string): string | null {
+        return this.mission ? this.mission.gated(this.pos, dest) : null;
+    }
+
+    // Wait out a gate: stand still, off the border tile.
+    gateWait(room: string): Task2Ret {
+        this.dlog("gated: armed creep seen in", room);
+        this.stepOffEdge();
+        return "wait";
     }
 
     // One step as a Task2 answer: "wait" while the step went through (or

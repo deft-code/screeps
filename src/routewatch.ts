@@ -24,9 +24,23 @@ import * as debug from "debug";
 //   hold(m)  guardedBy until baited (and never while winding down): what
 //       keeps the mission's civilians at home. The decoy does not beat a
 //       healing guard, it only draws it while the others run past.
+//   gated(m, pos, dest)  for a civilian already on the road to room `dest`:
+//       the next room on its way when an armed player creep was seen there
+//       within kGateFresh ticks, baited or not (null otherwise, and in a
+//       held room itself: there it keeps running). The job waits where it
+//       stands (JobCreep.gateWait) and the radar is asked for that room
+//       ahead of the background rooms, so the gate opens soon after the
+//       guard has gone. hold() only keeps creeps from setting out: the ones
+//       on the road walked on into W5N3 and its ranger, which killed a
+//       fedex and crippled two pioneers there in one afternoon (Nov 2026),
+//       one of them while a toxic stood at the room's other end.
 
 // A guard sighting stands this long (ticks) with the room out of sight.
 const kGuardTTL = CREEP_LIFE_TIME;
+// A sighting older than this no longer gates a creep on the road: nothing
+// of ours and no observer has seen the room since, and waiting on it would
+// be waiting for good.
+const kGateFresh = 100;
 
 export function watchRoute(m: Mission, rooms: string[]) {
     const guard = m.memory.guard || {};
@@ -83,6 +97,17 @@ export function baited(m: Mission): boolean {
 export function hold(m: Mission): string | null {
     if (m.windingDown || baited(m)) return null;
     return guardedBy(m);
+}
+
+export function gated(m: Mission, pos: RoomPosition, dest: string): string | null {
+    const guard = m.memory.guard;
+    const here = pos.roomName;
+    if (!guard || here === dest || guard[here]) return null;
+    const next = defaultRewalker().getRoute(here, dest)[1];
+    const seen = next ? guard[next] : undefined;
+    if (!seen) return null;
+    if (!Game.rooms[next]) theRadar.observe(next);
+    return seen[1] + kGateFresh >= Game.time ? next : null;
 }
 
 export function toxic(m: Mission, rooms: string[]) {

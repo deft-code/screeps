@@ -220,6 +220,14 @@ export abstract class Mission extends Service {
         return super.run();
     }
 
+    // For a creep of the mission at `pos` on its way to room `dest`: the
+    // next room on that way when it must not be entered yet, else null.
+    // The base mission gates nothing; one that watches its route (Startup,
+    // routewatch.gated) answers with the room an armed player creep holds.
+    gated(_pos: RoomPosition, _dest: string): string | null {
+        return null;
+    }
+
     get windingDown(): boolean {
         return !!this.memory?.windDown;
     }

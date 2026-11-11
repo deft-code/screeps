@@ -223,6 +223,12 @@ export class Startup extends Mission implements HarvestMission {
         return routewatch.hold(this);
     }
 
+    // The civilians already on the road stop short of a route room an armed
+    // player creep was just seen in (Mission.gated, routewatch.gated).
+    gated(pos: RoomPosition, dest: string): string | null {
+        return routewatch.gated(this, pos, dest);
+    }
+
     run(): Priority {
         if (this.windingDown) return super.run();
 

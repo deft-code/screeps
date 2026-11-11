@@ -14,6 +14,9 @@ import { findSpawns } from "spawnold";
 //   than a small pioneer can spend);
 // - hops swamp tiles (MyCreep.idleSwampHop) ahead of the role's after(),
 //   which noms;
+// - on the way to the mission room waits in the room before a route room
+//   where the mission's route watch has just seen an armed player creep
+//   (JobCreep.gate), and walks on once that room is seen clear;
 // - homed on the mission room every tick, since the SpawnDaemon sets
 //   memory.home to the spawning room and roleBootstrap works in `home`.
 @register
@@ -38,6 +41,10 @@ export class Pioneer extends Startup {
     // whose idleNom would pick something up into the hop.
     start(): Task2Ret {
         if (!this.c.getActiveBodyparts(WORK)) return this.crippled();
+        // On the way out: stop short of a route room an armed player creep
+        // was just seen in (JobCreep.gate).
+        const gate = this.gate(this.mission.roomName);
+        if (gate) return this.gateWait(gate);
         this.c.run();
         if (!this.idleSwampHop()) this.c.after();
         return "wait";

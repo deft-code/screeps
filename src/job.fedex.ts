@@ -28,6 +28,10 @@ import { Harvester } from "job.harvester";
 //   - Empty in the mission room with too little life left for another round
 //     trip (twice the last measured storage-to-mission-room walk plus kTripBuffer)
 //     it recycles at the nearest spawn there, or suicides with none.
+//   - On the road in either direction it waits in the room before a route
+//     room where the mission's route watch has just seen an armed player
+//     creep (JobCreep.gate, routewatch.gated), and walks on once that room
+//     is seen clear.
 //   - While the mission winds down nothing more is loaded: what is aboard is
 //     delivered, then the creep recycles in whichever of the two rooms it is in.
 
@@ -120,6 +124,13 @@ export class Fedex extends Trucker {
             if (c.store.getFreeCapacity()) return this.load();
             return "wait";
         }
+
+        // On the road, loaded toward the mission room or empty toward the
+        // storage: stop short of a route room an armed player creep was
+        // just seen in (JobCreep.gate) rather than walk in under its guns.
+        const loaded = !!c.store.getUsedCapacity() && (!inSrc || !c.store.getFreeCapacity());
+        const gate = stop ? null : this.gate(loaded ? this.homeName : this.srcName);
+        if (gate) return this.gateWait(gate);
 
         // Deposit mode: any load outside the home room, a full one inside
         // it, or whatever is aboard once the mission is stopping.
