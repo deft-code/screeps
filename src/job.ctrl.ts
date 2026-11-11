@@ -25,7 +25,8 @@ const kFullEnough = 5000;
 //   2. fill: when the creep holds less energy than one full-power upgrade
 //      uses (WORK parts, 15 at RCL8), withdraw from an adjacent store, the
 //      storage first, else the store it drew from last (kept on the heap,
-//      never in memory), else the fullest adjacent one. The engine
+//      never in memory), else the fullest adjacent one, else an energy
+//      pile within reach. The engine
 //      processes a withdraw before an upgrade, so the energy counts this
 //      tick, but the API refuses an upgrade while the creep's `carry` view
 //      shows none: an empty creep that withdrew nudges `carry.energy` so
@@ -132,7 +133,14 @@ export class Ctrl extends JobCreep {
         const c = this.c;
         if (c.store.energy >= this.power) return;
         const src = this.pickSource();
-        if (!src) return;
+        if (!src) {
+            // No store beside the spot holds energy: take from a pile within
+            // reach (a room booted around a dumper gets loads dropped at the
+            // spot before its containers stand).
+            const pile = c.pos.findInRange(FIND_DROPPED_RESOURCES, 1, { filter: r => r.resourceType === RESOURCE_ENERGY })[0];
+            if (pile && c.store.getFreeCapacity(RESOURCE_ENERGY) > 0) this.pickup(pile);
+            return;
+        }
         const amount = Math.min(c.store.getFreeCapacity(RESOURCE_ENERGY), src.store.energy);
         if (amount <= 0) return;
         if (this.withdraw(src, RESOURCE_ENERGY, amount) !== OK) {

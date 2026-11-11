@@ -18,8 +18,9 @@ import { getMyCreep } from "mycreep";
 //     destRoom: its storage or terminal with room, else the container with
 //     the most free space (never a source container), as swipe.unloadStore;
 //     with no store, the creep of ours nearest that takes a hand-out
-//     (MyCreep.donatable: a working creep's free capacity), and with nobody
-//     to take it a pile within kDropRange of the controller.
+//     (MyCreep.donatable: a working creep's free capacity, kMinHandout or
+//     more), and with nobody to take it a pile beside the room's ctrl spot
+//     (within kDropRange of the controller in a room without one).
 //   - opts.hold (a guarded route, Startup.hold): a creep in srcRoom loads
 //     and then waits beside the storage instead of setting out.
 //
@@ -27,8 +28,10 @@ import { getMyCreep } from "mycreep";
 // running totals (trips, energy delivered).
 
 const kDropRange = 3;
-// The least a creep must take for the courier to walk to it.
-const kMinHandout = 50;
+// The least a creep must take for the courier to walk to it: a load is
+// thousands, and chasing a one-CARRY creep around the room for 50 at a
+// time (Furiosa's first trip, Nov 2026) costs more than the pile below.
+const kMinHandout = 100;
 
 export interface FedexQuestMemory {
     // Delivering until the energy aboard is gone.
@@ -128,12 +131,17 @@ function deliver(me: MyBaseCreep, mem: FedexQuestMemory, destRoom: string): stri
         give(me, mem, creep, getMyCreep(creep.name).donatable());
         return `handing to ${creep.name}`;
     }
+    // A pile: beside the room's ctrl spot when its metas plan one (the
+    // Ctrl creep standing there picks it up, job.ctrl.ts), else within
+    // kDropRange of the controller.
+    const spot = room.meta.getSpot("ctrl");
     const ctrl = room.controller;
-    if (!ctrl) return "stuck: nowhere to deliver";
-    if (me.walkTo(ctrl.pos, kDropRange) !== OK) return "to controller";
+    if (!spot && !ctrl) return "stuck: nowhere to deliver";
+    const arrived = spot ? me.walkTo(spot, 1) : me.walkTo(ctrl!.pos, kDropRange);
+    if (arrived !== OK) return spot ? "to the ctrl spot" : "to controller";
     const amount = energyOf(me);
     if (me.drop(RESOURCE_ENERGY, amount) === OK) mem.hauled = (mem.hauled || 0) + amount;
-    return "dropping at the controller";
+    return spot ? "dropping at the ctrl spot" : "dropping at the controller";
 }
 
 export function questFedex(me: MyBaseCreep, destRoom: string, srcRoom: string, opts: FedexQuestOpts = {}): string {

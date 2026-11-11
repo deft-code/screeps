@@ -199,8 +199,9 @@ export class Hub extends Mission {
             .map(l => l.structure)
             .filter(s => s.structureType === STRUCTURE_STORAGE || s.structureType === STRUCTURE_CONTAINER),
             s => (s as StructureStorage | StructureContainer).store.energy);
+        const piles = _.sum(spots[0].findInRange(FIND_DROPPED_RESOURCES, 1, { filter: r => r.resourceType === RESOURCE_ENERGY }), r => r.amount);
         const per = room.storage?.my ? kCtrlStock : kCtrlStockEarly;
-        return Math.min(spots.length, 1 + Math.floor(stock / per));
+        return Math.min(spots.length, 1 + Math.floor((stock + piles) / per));
     }
 
     get ctrls(): number | null {
