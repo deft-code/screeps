@@ -53,6 +53,7 @@ the energy buy order `buyEnergy()` keeps for a room held over an energy floor
 
 ### `Memory.missions` (`mission.ts`)
 Mission knobs kept here: `Hub`: `ctrls` (fixed Ctrl head count in a room with several ctrl spots); `Startup`: `fedexes` (fixed fedex head count), `homeFloor` (home energy floor kept by buying, default 200k, 0 = never), `razed` (leftover structures destroyed since the claim).
+`Startup` also keeps `recruit` (name of the power creep it drives as a fedex) and `pioneers`; `guard` (route rooms held by an armed player creep, `routewatch.ts`) is shared with `Swipe`. `Memory.powerCreeps[name]`: `recruit: {by, at}` (the mission driving it, stale after 3 ticks), `fedexq` (the fedex quest's latch, container and `trips`/`hauled` totals), `shields`.
 ```
 { "GlobalRespawn": { eggs: ["startup2"], hatch: ["hauler0"], creeps: ["startup0", "asrc0", ...],
                      parent?: "<command>",  // a child mission: winds down when that mission winds down or is no longer live (Mission.setParent/watchParent; evolve() re-points it)

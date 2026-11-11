@@ -11,6 +11,7 @@ import { Fedex } from "job.fedex";
 import { kHomeFloor, kDefaultCount } from "ms.xfer";
 import { whoami, defaultRewalker } from "Rewalker";
 import * as routewatch from "routewatch";
+import { getPowerCreep } from "powercreep";
 import { getSpots } from "spots";
 import { getMetaManager, MetaStructure, kSourceRoles } from "metastruct";
 import type { Meta_spawnsrc } from "metaboot";
@@ -59,6 +60,11 @@ const kCorePace = 1500;
 // a CLAIM lifetime (Farm.reserverRate).
 const kReserverLife = CREEP_CLAIM_LIFE_TIME;
 
+// A recruited power creep (recruit = name) goes to renew below this many
+// ticks to live while in the home room, or anywhere below kRecruitLast: a
+// round trip is some 600 ticks and it dies for good at zero.
+const kRecruitRenew = 1500;
+const kRecruitLast = 300;
 // The home room's storage and terminal are kept at this much energy by
 // buying (energybuy.ts) while the mission draws on it.
 const kHomeEnergyFloor = 200000;
@@ -77,6 +83,8 @@ export interface StartupMemory extends MissionMemory {
     roadIncomplete?: boolean
     // room -> names of the road metas planned there.
     roadMetas?: { [room: string]: string[] }
+    // Name of a power creep recruited as a fedex (recruit = 'Furiosa').
+    recruit?: string
     // Pioneers per lifetime in place of kPioneers (pioneers = n).
     pioneers?: number
     // Fedex head count per lifetime in place of feedRoom's own (fedexes = n).
@@ -263,6 +271,7 @@ export class Startup extends Mission implements HarvestMission {
         }
         if (this.building()) this.drawRoad();
         this.keepHomeEnergy();
+        this.runRecruit(controller);
 
         super.run();
         return "normal";
@@ -285,6 +294,53 @@ export class Startup extends Mission implements HarvestMission {
             const err = s.destroy();
             debug.log(this.name, "destroying leftover", s.structureType, "of", s.owner?.username, "at", s.pos.x, s.pos.y, err);
             if (err === OK) this.smem.razed = (this.smem.razed || 0) + 1;
+        }
+    }
+
+    // `recruit = 'Furiosa'` (persisted; null releases): a named power creep
+    // of ours carries energy from the home storage to the mission room with
+    // the fedex quest (MyPowerCreep.questFedex, fedexquest.ts) while the
+    // room is ours and the home storage holds Xfer's kHomeFloor or more.
+    // The mission drives it every tick and stamps it (MyPowerCreep.recruit),
+    // so the service that otherwise runs it (ms.furiosa.ts) stands back;
+    // when the mission stops stamping (released, winding down, the room
+    // lost) the stamp lapses and the service has it again. It goes home to
+    // renew under kRecruitRenew ticks to live while in the home room, under
+    // kRecruitLast anywhere. With the route held (hold) it waits loaded at
+    // the home storage. An unspawned creep is left to its own service.
+    get recruit(): string | null {
+        return this.smem.recruit ?? null;
+    }
+
+    set recruit(name: string | null) {
+        if (name) this.smem.recruit = name;
+        else delete this.smem.recruit;
+    }
+
+    recruitStatus = "";
+
+    runRecruit(controller: StructureController | undefined | null) {
+        const name = this.smem.recruit;
+        if (!name) {
+            this.recruitStatus = "";
+            return;
+        }
+        const pc = getPowerCreep(name);
+        const home = this.homeName;
+        const storage = home ? Game.rooms[home]?.storage : undefined;
+        if (!pc.exists) this.recruitStatus = "no such power creep";
+        else if (!pc.spawned) this.recruitStatus = "not spawned";
+        else if (!home || !controller?.my) this.recruitStatus = "waiting for the room";
+        else if (!storage || (storage.store.energy < kHomeFloor && !pc.store?.energy)) this.recruitStatus = "home storage low";
+        else if (!pc.recruit(this.name)) this.recruitStatus = `taken by ${pc.recruitedBy}`;
+        else {
+            const pcHome = pc.homeName || home;
+            const atHome = pc.room?.name === pcHome;
+            if (pc.ticksToLive < kRecruitLast || (atHome && pc.ticksToLive < kRecruitRenew)) {
+                this.recruitStatus = pc.runRenew(pcHome);
+            } else {
+                this.recruitStatus = pc.questFedex(this.roomName, home, { hold: this.hold });
+            }
         }
     }
 
@@ -628,8 +684,10 @@ export class Startup extends Mission implements HarvestMission {
         const home = this.getRoom("home");
         const buy = home ? ` home:${roomEnergy(home)}/${this.homeFloor}${energyBuyStatus(home.name)}` : "";
         const razed = mem.razed ? ` razed:${mem.razed}` : "";
+        const pcq = mem.recruit ? Memory.powerCreeps[mem.recruit]?.fedexq : undefined;
+        const recruit = mem.recruit ? ` recruit:${mem.recruit}[${this.recruitStatus}${pcq ? `; trips:${pcq.trips || 0} hauled:${pcq.hauled || 0}` : ""}]` : "";
         const guardedBy = routewatch.guardedBy(this);
         const route = ` route:${this.routeRooms().join(">")}${guardedBy ? ` GUARDED:${guardedBy}${routewatch.baited(this) ? " baited" : " holding"}` : ""}`;
-        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${route}${buy}`;
+        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${route}${buy}`;
     }
 }

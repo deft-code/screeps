@@ -23,6 +23,7 @@ import { CreepKind, TAnyCreep } from "tanycreep";
 import { IntentLog, issue, MyBaseCreep, walkRoom, walkTo } from "mybasecreep";
 import { Intents } from "intents";
 import * as swipe from "swipe";
+import { FedexQuestOpts, questFedex } from "fedexquest";
 import { minSwipePrice, swipeWorth, unitValue } from "swipeworth";
 
 declare global {
@@ -33,8 +34,24 @@ declare global {
         // Room the creep works for; set by a service, else the birth room.
         // Before Nov 2026 spawn() wrote the birth room here.
         home?: string
+        // The mission driving this creep and the tick it last said so
+        // (MyPowerCreep.recruit); stale after kRecruitTTL ticks.
+        recruit?: { by: string, at: number }
+        // Consecutive shields cast with a hostile in range (questFedex).
+        shields?: number
     }
 }
+
+// A recruit stamp (MyPowerCreep.recruit) counts this many ticks: the
+// recruiting mission renews it every tick it runs, and a tick or two missed
+// to the CPU gate must not hand the creep back to its own service mid-walk.
+const kRecruitTTL = 3;
+// PWR_SHIELD spends energy from the creep's own store, not ops
+// (POWER_INFO[PWR_SHIELD].energy; not in the typings).
+const kShieldEnergy = 100;
+// questFedex stands in its shield while a hostile is in range, for at most
+// this many shields in a row; then it walks on and takes the fire.
+const kMaxShields = 3;
 
 export abstract class TPowerCreep extends TAnyCreep<PowerCreep> {
     readonly kind: CreepKind = "powerCreep";
@@ -362,6 +379,92 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
 
     say(message: string, toPublic = false): ScreepsReturnCode {
         return issue(this, "say", () => this.tryc.say(message, toPublic), message);
+    }
+
+    // --- shield -----------------------------------------------------------------
+
+    // Our own rampart on the creep's tile (a shield still standing), or null.
+    get shieldHere(): StructureRampart | null {
+        const pos = this.pos;
+        if (!pos || !this.room) return null;
+        const r = _.find(pos.lookFor(LOOK_STRUCTURES), s => s.structureType === STRUCTURE_RAMPART) as StructureRampart | undefined;
+        return r?.my ? r : null;
+    }
+
+    // Armed hostile creeps (room.hostiles: keepers and invaders included)
+    // within `range` of the creep.
+    hostilesNear(range = 3): Creep[] {
+        const pos = this.pos;
+        const room = this.room;
+        if (!pos || !room) return [];
+        return (room.hostiles || []).filter(h => pos.inRangeTo(h, range));
+    }
+
+    // Raise PWR_SHIELD (a rampart of 5,000 hits a level on the creep's own
+    // tile for 50 ticks, 100 energy from its store, 20 ticks of cooldown)
+    // when an armed hostile creep is within `range`. No movement, and the
+    // shield only covers the tile: the caller decides whether to stay on
+    // it. True when it went up this tick. It cannot go up over a rampart
+    // already there, without the power or the energy, with the tick's power
+    // intent spent, or in a room whose controller has no power enabled
+    // (rooms without a controller, keeper rooms and highways, always allow
+    // powers).
+    idleShield(range = 3): boolean {
+        if (!this.hostilesNear(range).length) return false;
+        if (this.intents.has("power") || !this.powerReady(PWR_SHIELD)) return false;
+        if ((this.store?.energy || 0) < kShieldEnergy) return false;
+        const ctrl = this.room!.controller;
+        if (ctrl && !ctrl.isPowerEnabled) return false;
+        if (_.any(this.pos!.lookFor(LOOK_STRUCTURES), s => s.structureType === STRUCTURE_RAMPART)) return false;
+        const err = this.shield();
+        if (err !== OK) this.dlog("shield failed", err);
+        return err === OK;
+    }
+
+    // --- recruiting ---------------------------------------------------------------
+
+    // A mission takes the creep over for a quest by stamping it every tick
+    // it drives it (memory.recruit); the service that otherwise runs the
+    // creep (ms.furiosa.ts) stands back while the stamp is fresh. False
+    // when another mission holds a fresh stamp.
+    recruit(by: string): boolean {
+        const other = this.recruitedBy;
+        if (other && other !== by) return false;
+        this.memory.recruit = { by, at: Game.time };
+        return true;
+    }
+
+    // The mission whose recruit stamp is fresh, or null.
+    get recruitedBy(): string | null {
+        const r = this.memory.recruit;
+        if (!r) return null;
+        if (r.at + kRecruitTTL < Game.time) {
+            delete this.memory.recruit;
+            return null;
+        }
+        return r.by;
+    }
+
+    // --- fedex: carry energy from one room's storage to another (fedexquest.ts) ---
+
+    // The shared fedex quest with a power creep's extras: renew at any own
+    // power spawn passed, raise the shield when an armed hostile other than
+    // a Source Keeper comes within 3, and stand in a shield of ours while
+    // one stays in range (kMaxShields shields in a row at most; once the
+    // last has run out it walks on). A status string.
+    questFedex(destRoom: string, srcRoom: string, opts: FedexQuestOpts = {}): string {
+        this.idleRenew();
+        // Source Keepers do not count: they never follow, so walking on is
+        // the way out of their reach.
+        const threatened = _.any(this.hostilesNear(), h => !h.keeper);
+        const mem = this.memory;
+        if (!threatened) {
+            delete mem.shields;
+        } else {
+            if ((mem.shields || 0) < kMaxShields && this.idleShield()) mem.shields = (mem.shields || 0) + 1;
+            if (this.shieldHere) return `shielded (${mem.shields || 0}/${kMaxShields})`;
+        }
+        return questFedex(this, destRoom, srcRoom, opts);
     }
 
     // --- renew ------------------------------------------------------------------

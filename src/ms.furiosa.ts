@@ -45,6 +45,9 @@ declare global {
 //   swipe   MyPowerCreep.questSwipe(child room, Furiosa flag room); the child flag
 //           is removed once questSwipe reports the room empty (false)
 // With no usable child flag she walks to within kIdleRange of the Furiosa flag.
+// While a mission's recruit stamp on her is fresh (MyPowerCreep.recruit:
+// Startup's `recruit = 'Furiosa'`, the fedex quest) this service only spawns
+// her and otherwise stands back; the mission drives her and renews her.
 // Below kRenewBelow ticks to live she instead goes to the home power spawn to
 // renew (MyPowerCreep.runRenew); questSwipe also renews in passing (idleRenew).
 @register
@@ -76,6 +79,14 @@ export class Furiosa extends Service {
         if (!pc.exists) return "low";
         if (!pc.spawned) {
             this.spawnCreep(pc);
+            return "low";
+        }
+        // A mission has taken her for a quest (MyPowerCreep.recruit; Startup's
+        // fedex quest): it drives her, renewing included, until its stamp
+        // goes stale.
+        const boss = pc.recruitedBy;
+        if (boss) {
+            this.lastStatus = `recruited by ${boss}`;
             return "low";
         }
         const home = this.homeName || pc.homeName;
