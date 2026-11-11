@@ -428,11 +428,21 @@ export interface WalkOptions {
     // chasing psy372's ranger in W5N3 followed its trail instead of cutting
     // it off (7 Nov 2026).
     chaseRepath?: number
+    // A walk whose start and goals all lie in one room is searched in that
+    // room alone. By default any room within reach may be searched, and a
+    // path to a tile a few steps away leaves through an exit and comes back
+    // when the room's own tiles are dear (the danger zone round an armed
+    // creep). A toxic baiting psy372's ranger in W5N3 stepped out that way,
+    // took itself for out of position and walked back to the room's middle,
+    // over and over (Nov 2026). Not the default: a pocket behind an exit is
+    // only reached through the next room.
+    stayInRoom?: boolean
 }
 
 export const kDefaultWalkOptions: Readonly<Required<WalkOptions>> = Object.freeze({
     ignoreSK: false,
     chaseRepath: 0,
+    stayInRoom: false,
 })
 
 // `opts` filled out with the defaults; the defaults themselves for null.
@@ -441,6 +451,7 @@ export function walkOptions(opts?: WalkOptions | null): Required<WalkOptions> {
     return {
         ignoreSK: opts.ignoreSK ?? kDefaultWalkOptions.ignoreSK,
         chaseRepath: opts.chaseRepath ?? kDefaultWalkOptions.chaseRepath,
+        stayInRoom: opts.stayInRoom ?? kDefaultWalkOptions.stayInRoom,
     }
 }
 
@@ -1215,12 +1226,17 @@ export class Rewalker {
     // costs, an ops budget scaled by the route to goals[0] (the true
     // destination; any others lie nearer), and the route-restricted rooms.
     // `goals` must already be clean.
-    _search(from: RoomPosition, goals: Goal[], terrain: MoveTerrain, maxCost?: number, ignoreSK = false): PlanResult {
+    // With `stayInRoom` (WalkOptions) and every goal in the start room, that
+    // room is the only one searched.
+    _search(from: RoomPosition, goals: Goal[], terrain: MoveTerrain, maxCost?: number, ignoreSK = false, stayInRoom = false): PlanResult {
         const [plainCost, swampCost] = kTerrainCosts[terrain]
         const rooms = this.getRouteDist(from.roomName, goals[0].pos.roomName)
         const maxOps = Math.min(kMaxOps, kOpsPerRoom * rooms)
+        const oneRoom = stayInRoom && _.all(goals, g => g.pos.roomName === from.roomName)
         let ret = PathFinder.search(from, goals, {
-            roomCallback: this.restrictedRoomCallback(from, goals, ignoreSK),
+            roomCallback: oneRoom
+                ? roomName => roomName === from.roomName ? this.getMatrix(roomName, ignoreSK) : false
+                : this.restrictedRoomCallback(from, goals, ignoreSK),
             plainCost,
             swampCost,
             maxCost,
@@ -1594,7 +1610,7 @@ class Step {
     // Whether the creep can arrive in time is the job's call, not the
     // walk's.
     planSteps(pos: RoomPosition, goals: Array<Goal>, maxCost: number): [number, Path] {
-        const ret = this.rewalker._search(pos, goals, moveTerrain(this.creep), maxCost, this.opts.ignoreSK)
+        const ret = this.rewalker._search(pos, goals, moveTerrain(this.creep), maxCost, this.opts.ignoreSK, this.opts.stayInRoom)
         this.incomplete = ret.incomplete
 
         // A walk that starts and ends in one room should stay in it. Leaving

@@ -223,3 +223,18 @@ and construction sites alike, so callers must not special-case the target's
 type: a walkable target is stepped onto (`Paver.shield` on a road or
 container site), a blocking one keeps the creep pressed against it
 (`Wolf.attack` on an invader core).
+
+## Walk options: `stayInRoom` (Nov 2026)
+
+`WalkOptions.stayInRoom` (default false): a walk whose start and goals all
+lie in one room is searched in that room alone. By default a walk of four
+rooms or less may search any room, and a path to a tile a few steps away
+leaves through an exit and comes back when the room's own tiles are dear
+(the danger zone the matrix puts round an armed creep); `Step.planSteps`
+logs `Rewalker intra-room walk leaves ...` when that happens. `Toxic` sets
+it (`kToxicWalk`): baiting psy372's ranger in W5N3 its approach stepped out
+of the room, `decide()` read that as out of position and walked it back
+toward the room's middle, and the next approach took it out again. Not the
+default, because a pocket behind an exit is only reached through the next
+room (W3N4's west edge at y 39).
+

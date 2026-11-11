@@ -224,9 +224,9 @@ the pile up from one tile on the next tick.
   ahead loaded. It returns true on both the drop and the pickup tick, so the
   chained nom neither picks something else up nor replaces the hop's pickup.
 
-`hopPlan` refuses: a step not onto swamp, onto an exit tile or a built road;
-from an exit tile (a blocked step there carries the creep to the next room
-without its pile) or a container's tile (the drop lands in the container);
+`hopPlan` refuses: a step not onto swamp, onto an exit tile, a built road or
+a tile a creep stands on (a blocked hop is a tick and a pickup for nothing);
+from a container's tile (the drop lands in the container);
 the walk's last step (`Rewalker.walkSteps <= 1`: fatigue costs a standing
 creep nothing); an armed hostile within 5; and a load that is not what slows
 the creep (`loaded > max(2, lighter)` ticks, MOVE and CARRY boosts counted).
@@ -241,4 +241,12 @@ the role's `after()` only when the hop did not use the tick), `skvulture`,
 `sktrucker` (and `looter`, which inherits it) and `prospector`. Measured on
 the first day: a 6 WORK 7 CARRY 7 MOVE pioneer with 340 energy crossed
 consecutive swamp tiles at one per 5 ticks (its WORK parts still weigh)
-where the loaded step costs 10, losing 1 energy per hop to decay.
+where the loaded step costs 10, losing 1 energy per hop to decay. A CARRY,
+CARRY, MOVE fedex with 1,650 energy crossed five consecutive swamp tiles in
+W5N3 at one per 2 ticks; the one swamp tile it entered loaded (from the
+room's exit tile, where the hop was then switched off) held it for 10. A hop
+off an exit tile is allowed since: should its step lose the tile to another
+creep the border carries the creep back, and `memory.hop` is kept 3 ticks so
+the pile is picked up when the walk returns it to that tile. While the hop
+is being watched `memory.hopno` holds `<tick>:<why>` of the last loaded step
+onto swamp it stood down for.

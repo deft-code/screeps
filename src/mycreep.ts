@@ -160,6 +160,9 @@ const kHopClear = 5;
 // it keeps trying to step (pioneer1 hopped in place for ten ticks behind a
 // creep resting in a swamp, Nov 2026).
 const kHopBlocked = 5;
+// A pile left on an exit tile by a hop that lost its step is kept in mind
+// this many ticks while the creep is in the room next door.
+const kHopReturn = 3;
 // Fatigue a part adds per swamp step, and an unboosted MOVE part removes
 // per tick.
 const kSwampFatigue = 10;
@@ -172,9 +175,12 @@ declare global {
     interface CreepMemory {
         // The tile the creep dropped `res` on to hop a swamp tile
         // (idleSwampHop), until before() has picked it up again.
-        hop?: { x: number, y: number, room: string, res: ResourceConstant }
+        hop?: { x: number, y: number, room: string, res: ResourceConstant, at: number }
         // No hop before this tick: the last one's step was blocked.
         hopwait?: number
+        // "<tick>:<why>" of the last step onto swamp the hop was refused
+        // for (idleSwampHop), for watching it work.
+        hopno?: string
     }
 }
 
@@ -429,12 +435,18 @@ export class MyCreep extends TCreep implements MyBaseCreep {
 
     // The tick the creep last picked its hop pile back up (hopRetrieve).
     private hopTick = -1;
+    // Why hopPlan last refused a step onto swamp ("" for a step that was
+    // never a candidate); idleSwampHop notes it in memory.hopno.
+    private hopWhy = "";
+    private noHop(why: string): null {
+        this.hopWhy = why;
+        return null;
+    }
 
     // What a hop would drop for a step in direction `dir`, or null when the
     // step is not one to hop: not onto swamp, onto an exit tile (the creep
-    // is in the next room a tick later and the pile is not) or a built
-    // road; from an exit tile (a blocked step there carries the creep to
-    // the next room without its pile) or a container's tile (the drop
+    // is in the next room a tick later and the pile is not), a built road
+    // or a tile a creep stands on; from a container's tile (the drop
     // lands in the container); the walk's last step (it stops there, and
     // fatigue costs a standing creep nothing); with an armed hostile
     // within kHopClear; or when the load is not what slows the creep: the
@@ -442,37 +454,41 @@ export class MyCreep extends TCreep implements MyBaseCreep {
     // two at least. Energy, or with an armed hostile in the room the
     // largest stack aboard, whatever it is (one drop a tick).
     private hopPlan(dir: DirectionConstant): ResourceConstant | null {
+        this.hopWhy = "";
         const c = this.c;
         const pos = c.pos;
         const used = c.store.getUsedCapacity();
-        if (!used) return null;
-        if (pos.x <= 0 || pos.x >= 49 || pos.y <= 0 || pos.y >= 49) return null;
+        if (!used) return this.noHop("");
         const x = pos.x + kDirX[dir];
         const y = pos.y + kDirY[dir];
-        if (x <= 0 || x >= 49 || y <= 0 || y >= 49) return null;
-        if (!(c.room.getTerrain().get(x, y) & TERRAIN_MASK_SWAMP)) return null;
+        if (x <= 0 || x >= 49 || y <= 0 || y >= 49) return this.noHop("");
+        if (!(c.room.getTerrain().get(x, y) & TERRAIN_MASK_SWAMP)) return this.noHop("");
         const hostiles = c.room.hostiles || [];
-        if (_.any(hostiles, h => pos.inRangeTo(h, kHopClear))) return null;
-        if (defaultRewalker().walkSteps(c) <= 1) return null;
-        if (_.any(c.room.lookForAt(LOOK_STRUCTURES, x, y), st => st.structureType === STRUCTURE_ROAD)) return null;
-        if (_.any(pos.lookFor(LOOK_STRUCTURES), st => st.structureType === STRUCTURE_CONTAINER)) return null;
+        if (_.any(hostiles, h => pos.inRangeTo(h, kHopClear))) return this.noHop("hostile");
+        // A creep on the tile blocks the step, and a blocked hop is a tick
+        // and a pickup for nothing (from an exit tile it is worse: the creep
+        // is carried back to the other room and has to return for its pile).
+        if (c.room.lookForAt(LOOK_CREEPS, x, y).length) return this.noHop("blocked");
+        if (defaultRewalker().walkSteps(c) <= 1) return this.noHop("laststep");
+        if (_.any(c.room.lookForAt(LOOK_STRUCTURES, x, y), st => st.structureType === STRUCTURE_ROAD)) return this.noHop("");
+        if (_.any(pos.lookFor(LOOK_STRUCTURES), st => st.structureType === STRUCTURE_CONTAINER)) return this.noHop("container");
 
         let res: ResourceConstant = RESOURCE_ENERGY;
         if (hostiles.length) res = _.max(Object.keys(c.store) as ResourceConstant[], r => c.store[r]);
         const amount = c.store[res] || 0;
-        if (amount <= 0) return null;
+        if (amount <= 0) return this.noHop("noenergy");
 
         // Parts that weigh: everything but MOVE and empty CARRY. Boosts
         // count: a boosted MOVE removes more, a boosted CARRY holds more.
         const live = c.body.filter(part => part.hits > 0);
         const power = _.sum(live, part => part.type === MOVE ? kMoveFatigue * boostOf(part, "fatigue") : 0);
-        if (!power) return null;
+        if (!power) return this.noHop("nomove");
         const carries = live.filter(part => part.type === CARRY);
         const perCarry = _.sum(carries, part => CARRY_CAPACITY * boostOf(part, "capacity")) / (carries.length || 1);
         const heavy = c.body.filter(part => part.type !== MOVE && part.type !== CARRY).length;
         const loaded = swampTicks(heavy + Math.ceil(used / perCarry), power);
         const hopped = Math.max(2, swampTicks(heavy + Math.ceil((used - amount) / perCarry), power));
-        return loaded > hopped ? res : null;
+        return loaded > hopped ? res : this.noHop(`light${loaded}/${hopped}`);
     }
 
     // Call after the tick's move is decided (a job's after()), ahead of any
@@ -495,15 +511,23 @@ export class MyCreep extends TCreep implements MyBaseCreep {
         // A tick that hands energy over, loads or works is not a walking tick.
         const walking = !!dir && c.fatigue <= 0 && intents.canTransfer() && intents.canWork()
             && (retrieved || intents.canWithdraw()) && mem.hopwait === undefined;
-        if (!walking) return retrieved;
+        if (!walking) {
+            // Worth a note when the step it takes anyway is a loaded one
+            // onto swamp: which guard stood the hop down.
+            if (dir && dir > 0 && !retrieved && c.fatigue <= 0 && this.hopPlan(dir)) {
+                mem.hopno = `${Game.time}:busy T${+intents.canTransfer()}W${+intents.canWork()}D${+intents.canWithdraw()}H${+(mem.hopwait === undefined)}`;
+            }
+            return retrieved;
+        }
         const res = this.hopPlan(dir!);
+        if (!res && this.hopWhy) mem.hopno = `${Game.time}:${this.hopWhy}`;
         if (retrieved) {
             if (res && c.cancelOrder("move") === OK) intents.move = undefined;
             return true;
         }
         if (!res || !intents.canDrop()) return false;
         if (this.drop(res) !== OK) return false;
-        mem.hop = { x: c.pos.x, y: c.pos.y, room: c.pos.roomName, res };
+        mem.hop = { x: c.pos.x, y: c.pos.y, room: c.pos.roomName, res, at: Game.time };
         return true;
     }
 
@@ -511,13 +535,18 @@ export class MyCreep extends TCreep implements MyBaseCreep {
     // (beside the creep now, or under it when the step was blocked) and
     // show the job the load as aboard (fakeStore). True when it did. The
     // pile is given up only when it is gone or out of reach; however many
-    // ticks the creep was not run, it is picked up on the first tick it is.
+    // ticks the creep was not run, it is picked up on the first tick it is
+    // (from the next room, see kHopReturn, on the tick it is back).
     hopRetrieve(): boolean {
         const hop = this.memory.hop;
         if (!hop) return false;
-        delete this.memory.hop;
         const c = this.c;
         const pos = c.pos;
+        // In another room: a hop off an exit tile whose step lost the tile
+        // to another creep, and the border carried the creep back. The
+        // walk returns it onto the pile's tile; keep the note that long.
+        if (hop.room !== pos.roomName && Game.time - hop.at <= kHopReturn) return false;
+        delete this.memory.hop;
         if (hop.room !== pos.roomName || !pos.inRangeTo(hop.x, hop.y, 1)) return false;
         // Still on the tile: the step was blocked.
         if (pos.x === hop.x && pos.y === hop.y) this.memory.hopwait = Game.time + kHopBlocked;

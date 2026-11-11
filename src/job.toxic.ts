@@ -2,6 +2,8 @@ import { register, taskbroken, Task2Ret } from "mycreep";
 import { Guard } from "job.guard";
 import { toXY } from "Rewalker";
 import { edgeRange } from "entrances";
+import { fighterWalk } from "mybasecreep";
+import type { WalkOptions } from "Rewalker";
 
 // A bait-and-trap skirmisher on the fixed 'mini' body [RANGED_ATTACK, MOVE,
 // MOVE, HEAL] (400 energy, spawnold.buildBody), spawned by Once:
@@ -50,6 +52,14 @@ const kCentroidRange = 5;
 // heal mode, outside the mission room: keep this far from exits and hostiles.
 const kExitFlee = 5;
 
+// A fighter's walk that never leaves the room for a target inside it
+// (Rewalker WalkOptions.stayInRoom). The danger zone round the hostile it
+// baits makes the room's own tiles dear, and the default search then found
+// the approach through an exit and back: the toxic stepped out, decide()
+// read that as out of position (travel) and walked it back toward the
+// room's middle, and the next approach took it out again (W5N3, Nov 2026).
+const kToxicWalk: Readonly<WalkOptions> = Object.freeze({ ...fighterWalk, stayInRoom: true });
+
 type ToxicMode = "travel" | "bait" | "trap" | "heal" | "harass";
 
 declare global {
@@ -67,6 +77,10 @@ declare global {
 
 @register
 export class Toxic extends Guard {
+    walkOptions() {
+        return kToxicWalk;
+    }
+
     // As Mini: ahead of the civilian eggs, behind srcers.
     priority = 7;
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {

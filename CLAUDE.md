@@ -143,7 +143,7 @@ main.ts
  │   ├─ metatraffic.ts  road planner: metas declare traffic nodes (trafficRoots/trafficLeaves: a road between every two roots and from every root to every leaf, MetaManager.nodeTraffic) and traffic() src/dest entries, MetaManager plans the room's roads; the shared road weights (2:3:6)
  │   └─ roadplan.ts     room-to-room road planner on those weights (RoadPlanner): Remote legs, Startup's road, the Experiment service
  ├─ struct.link/tower/lab/factory/terminal/container/controller/observer  structure logic and prototype helpers
- ├─ Rewalker.ts     movement engine (matrix.ts is dead); walkTo/planWalk take a WalkOptions (ignoreSK, chaseRepath: the fighters' coin-toss replan while the target is in the room within 25) from MyBaseCreep.walkOptions(); planBetween for a walk between two points, walkDest/walkSteps/walkingTo to read a creep's stored walk
+ ├─ Rewalker.ts     movement engine (matrix.ts is dead); walkTo/planWalk take a WalkOptions (ignoreSK, chaseRepath: the fighters' coin-toss replan while the target is in the room within 25, stayInRoom: a walk inside one room is searched in that room alone, set by Toxic) from MyBaseCreep.walkOptions(); planBetween for a walk between two points, walkDest/walkSteps/walkingTo to read a creep's stored walk
  ├─ staging.ts / heal.ts / suppress.ts / labplan.ts / routewatch.ts   shared mission helpers (routewatch: guarded route rooms, hold, toxic decoys; Swipe and Startup)
  ├─ cache.ts / debug.ts / roomobj.ts / lib.ts / shed.ts   infrastructure
  ├─ reactor.ts      Season 11 helpers: sectorCore, findReactors, thoriumMineral; defines the season globals as undefined off-season (main.ts imports it first)
