@@ -121,7 +121,7 @@ it badly joined.
 
 Cost: roots x (roots - 1) / 2 + roots x leaves entries (W5N1: 3 roots and 7
 leaves, 24; W3N4: 4 roots and 2 leaves, 14), a search or less each. Measured
-on the first replan: W5N1 78 -> 85 planned tiles with every field as near
+on the first replan: W5N1 79 -> 85 planned tiles with every field as near
 the spawnsrc by road as on foot; W3N4 135 -> 135.
 ### 2.2 The manager's plan
 

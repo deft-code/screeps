@@ -115,7 +115,7 @@ radiate from the storage; with no root on the origin (a genesis flag
 standing in for a storage not planned yet) the origin itself is a root.
 Node entries are planned ahead of the metas' own entries, which coalesce
 onto them. A room whose plan already joins its nodes well keeps its roads:
-W3N4's replan laid the same 135 tiles.
+W3N4's replan came out at the same 135 tiles.
 All base entries start at `kOrigin`. The **origin** (`trafficOrigin()`) is the
 planned storage site, else the genesis flag (`memory.name`) while it is in the
 room: the rule `storageOrParent` applies at plan time, applied at traffic time,
