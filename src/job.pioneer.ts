@@ -37,9 +37,37 @@ export class Pioneer extends Startup {
     // between them: a tick that drops the load to hop skips the after(),
     // whose idleNom would pick something up into the hop.
     start(): Task2Ret {
+        if (!this.c.getActiveBodyparts(WORK)) return this.crippled();
         this.c.run();
         if (!this.idleSwampHop()) this.c.after();
         return "wait";
+    }
+
+    // Shot down to no WORK part (the body leads with them; pioneer0 reached
+    // W5N1 with 12 MOVE of 50 parts, Nov 2026): nothing it can do, and it
+    // holds one of the mission's pioneer slots for the rest of its life.
+    // With a tower of ours in the mission room it waits near it to be
+    // healed, else beside a creep of ours there with a HEAL part (the
+    // room's guard heals whoever is hurt beside it); with only a spawn
+    // there it hands the body back (the refund of a big body with life
+    // left is worth the walk); with none of them it dies and the slot goes
+    // to a whole pioneer.
+    crippled(): Task2Ret {
+        const room = Game.rooms[this.mission.roomName];
+        const mine = room?.controller?.my ? room : null;
+        if (!mine) return this.recycleAt(null);
+        const tower = _.find(mine.findStructs(STRUCTURE_TOWER) as StructureTower[], t => t.my && t.store.energy >= TOWER_ENERGY_COST);
+        if (tower) {
+            if (!this.pos.inRangeTo(tower, 3)) return this.moveTarget(tower, 3);
+            return "wait";
+        }
+        const healers = mine.find(FIND_MY_CREEPS).filter(o => o.name !== this.c.name && o.getActiveBodyparts(HEAL) > 0);
+        const healer = this.pos.roomName === mine.name ? this.pos.findClosestByRange(healers) : _.first(healers);
+        if (healer) {
+            if (!this.pos.isNearTo(healer)) return this.moveTarget(healer, 1);
+            return "wait";
+        }
+        return this.recycleAt(_.first(mine.find(FIND_MY_SPAWNS)) || null);
     }
 
     init(): boolean {
