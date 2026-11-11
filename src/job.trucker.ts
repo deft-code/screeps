@@ -185,9 +185,13 @@ export class Trucker extends JobRole {
 
     // Grab any energy lying next to the path (spilled drop-mining, tombstones),
     // else at home top up whatever structure beside us takes energy, else a
-    // working creep beside us.
+    // working creep beside us. No nom in the home room: with the home stores
+    // full the load is dropped by the controller (dropHome), and a nom on
+    // the way out picked that pile, or another trucker's, straight back up
+    // and brought it round again (five truckers circled W5N1's full
+    // containers that way, Nov 2026).
     after() {
-        this.cc.idleNom() || this.idleFillHome() || this.idleShare();
+        (this.pos.roomName !== this.homeName && this.cc.idleNom()) || this.idleFillHome() || this.idleShare();
     }
 
     // In the home room, transfer energy into an adjacent structure with room
