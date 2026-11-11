@@ -405,6 +405,14 @@ export class Meta_dumper extends MetaStructure {
         return super.maxHits(stype, xy, rcl);
     }
 
+    // The containers are where everything carried in lands, and the room's
+    // site order puts containers after every extension: ask for them as
+    // soon as the room has a spawn, until the storage's level.
+    urgent(room: Room): BuildableStructureConstant[] {
+        if (roomLevel(room) >= kStorageLevel || !room.findStructs(STRUCTURE_SPAWN).length) return [];
+        return [STRUCTURE_CONTAINER];
+    }
+
     // Plans of the first day retired the storage tile (and so the storage).
     migrate(): boolean {
         const xy = this.getSite(STRUCTURE_STORAGE);

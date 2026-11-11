@@ -76,6 +76,8 @@ export interface StartupMemory extends MissionMemory {
     roadIncomplete?: boolean
     // room -> names of the road metas planned there.
     roadMetas?: { [room: string]: string[] }
+    // Pioneers per lifetime in place of kPioneers (pioneers = n).
+    pioneers?: number
     // Fedex head count per lifetime in place of feedRoom's own (fedexes = n).
     fedexes?: number
     // Home energy floor kept by buying (homeFloor = n; 0 = never buy).
@@ -219,7 +221,7 @@ export class Startup extends Mission implements HarvestMission {
             this.setPrebuild(this.gclFull && this.isFree(controller));
             if (this.prebuilding) this.holdReservation(room);
             if (this.canPioneerEarly(controller)) {
-                this.paceNJobs(Pioneer, kPioneers);
+                this.paceNJobs(Pioneer, this.pioneers);
                 this.feedRoom();
             }
         } else if (controller.level >= kDoneRCL && room.terminal?.my) {
@@ -229,7 +231,7 @@ export class Startup extends Mission implements HarvestMission {
             this.setPrebuild(false);
             this.clearLeftovers(room);
             if (controller.level < kDoneRCL) {
-                this.paceNJobs(Pioneer, kPioneers);
+                this.paceNJobs(Pioneer, this.pioneers);
                 if (controller.level < kHarvesterRCL) this.nJobs(Harvester, this.sourceMetas().length);
             }
             this.feedRoom();
@@ -280,6 +282,16 @@ export class Startup extends Mission implements HarvestMission {
 
     set homeFloor(n: number) {
         this.smem.homeFloor = n;
+    }
+
+    // Pioneers per lifetime below kDoneRCL: kPioneers, or `pioneers = n`
+    // (persisted).
+    get pioneers(): number {
+        return this.smem.pioneers ?? kPioneers;
+    }
+
+    set pioneers(n: number) {
+        this.smem.pioneers = n;
     }
 
     // Fedex head count per lifetime in place of feedRoom's own; null clears.
@@ -588,7 +600,7 @@ export class Startup extends Mission implements HarvestMission {
         const dest = this.room?.storage;
         const store = dest?.my ? ` storage:${dest.store.energy}/${this.getRoom("home")?.storage?.store.energy ?? "-"}` : "";
         const fixed = mem.fedexes === undefined ? "" : `/${mem.fedexes}`;
-        const feed = ` pioneers:${this.pioneersHere()} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}${fixed}`;
+        const feed = ` pioneers:${this.pioneersHere()}/${this.pioneers} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}${fixed}`;
         const home = this.getRoom("home");
         const buy = home ? ` home:${roomEnergy(home)}/${this.homeFloor}${energyBuyStatus(home.name)}` : "";
         const razed = mem.razed ? ` razed:${mem.razed}` : "";

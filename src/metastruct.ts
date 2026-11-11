@@ -462,6 +462,9 @@ type MetaStructs = {
 
 type blocker = Structure | ConstructionSite | null;
 
+// MetaManager.run places a meta's urgent sites while the room has at most
+// this many sites.
+const kUrgentSites = 4;
 // Ticks between "meta clash" log lines (MetaManager.protectedBlocker).
 const kClashPace = 100;
 
@@ -578,6 +581,16 @@ export class MetaManager {
         if (Game.time % kRetirePace === 0 && this.retire(room)) return;
 
         const nsites = room.find(FIND_MY_CONSTRUCTION_SITES).length
+        // What a meta cannot wait for (MetaStructure.urgent: the dumper's
+        // containers, which the room's order leaves behind every extension)
+        // goes ahead of that order and past the site gate, up to
+        // kUrgentSites sites.
+        if (nsites <= kUrgentSites) {
+            const urgent = _.uniq(_.flatten(this.metas.map(m => m.urgent(room))));
+            for (const stype of urgent) {
+                if (this.makeSite(stype)) return;
+            }
+        }
         if (nsites > 2) {
             Game.rooms[this.name]?.dlog("Full on sites", nsites);
             return;
@@ -1648,6 +1661,12 @@ export class MetaStructure {
 
     getLinkMode(xy: number) {
         return Mode.pause;
+    }
+
+    // Structure types this meta wants sited now, ahead of the room's order
+    // (MetaManager.run); none by default.
+    urgent(room: Room): BuildableStructureConstant[] {
+        return [];
     }
 
     // The directions a spawn this meta plans may hatch in; undefined = any
