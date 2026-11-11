@@ -98,8 +98,11 @@ export class Skvulture extends JobCreep {
     // Away from home, grab energy within reach each tick (idleNom: an
     // adjacent pile, tombstone or ruin) whatever the main task did; at home
     // it is unloading, and would only pick up what it just put down.
+    // The swamp hop first (MyCreep.idleSwampHop, any room); a tick that
+    // drops the load to hop does not nom.
     after() {
-        if (!this.c || this.pos.roomName === this.homeName) return;
+        if (!this.c || this.idleSwampHop()) return;
+        if (this.pos.roomName === this.homeName) return;
         this.cc.idleNom();
     }
 

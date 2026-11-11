@@ -247,11 +247,14 @@ export class Fedex extends Trucker {
         return "wait";
     }
 
-    // Never nom in the mission room (it would pick its own controller pile
+    // Hop swamp tiles first (MyCreep.idleSwampHop: a loaded CARRY, CARRY,
+    // MOVE body takes ten ticks a swamp tile, a hop two). Never nom in the
+    // mission room (it would pick its own controller pile
     // back up) and never share in the home room (the load is for the trip).
     after() {
         const here = this.pos.roomName;
-        (here !== this.homeName && this.cc.idleNom()) ||
+        this.idleSwampHop() ||
+            (here !== this.homeName && this.cc.idleNom()) ||
             this.idleFillHome() ||
             (here !== this.srcName && this.idleShare());
     }

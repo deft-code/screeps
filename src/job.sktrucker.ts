@@ -156,8 +156,11 @@ export class Sktrucker extends JobCreep {
         return "wait";
     }
 
+    // The swamp hop first (MyCreep.idleSwampHop, any room); a tick that
+    // drops the load to hop does not nom.
     after() {
-        if (!this.c || this.pos.roomName === this.homeName) return;
+        if (!this.c || this.idleSwampHop()) return;
+        if (this.pos.roomName === this.homeName) return;
         this.cc.idleNom();
     }
 }

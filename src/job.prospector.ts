@@ -89,6 +89,11 @@ export class Prospector extends JobCreep {
         ] as BodyPartConstant[];
     }
 
+    // Hop swamp tiles with the load (MyCreep.idleSwampHop).
+    after() {
+        if (this.c) this.idleSwampHop();
+    }
+
     // The home room's spawns only, the body sized to the room's capacity,
     // an idle spawn with the whole cost in hand.
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
