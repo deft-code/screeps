@@ -87,6 +87,8 @@ export interface StartupMemory extends MissionMemory {
     recruit?: string
     // Pioneers per lifetime in place of kPioneers (pioneers = n).
     pioneers?: number
+    // Pioneers are laid below this RCL in place of kDoneRCL (pioneerRCL = n).
+    pioneerRCL?: number
     // Fedex head count per lifetime in place of feedRoom's own (fedexes = n).
     fedexes?: number
     // Home energy floor kept by buying (homeFloor = n; 0 = never buy).
@@ -262,10 +264,8 @@ export class Startup extends Mission implements HarvestMission {
         } else {
             this.setPrebuild(false);
             this.clearLeftovers(room);
-            if (!held && controller.level < kDoneRCL) {
-                this.paceNJobs(Pioneer, this.pioneers);
-                if (controller.level < kHarvesterRCL) this.nJobs(Harvester, this.sourceMetas().length);
-            }
+            if (!held && controller.level < this.pioneerRCL) this.paceNJobs(Pioneer, this.pioneers);
+            if (!held && controller.level < kHarvesterRCL) this.nJobs(Harvester, this.sourceMetas().length);
             if (!held) this.feedRoom();
             if (!room.findStructs(STRUCTURE_TOWER).length) this.nJobs(Guard, 1);
         }
@@ -386,6 +386,20 @@ export class Startup extends Mission implements HarvestMission {
 
     set pioneers(n: number) {
         this.smem.pioneers = n;
+    }
+
+    // The RCL the pioneers stop at: kDoneRCL (4, where the room's own
+    // creeps are big enough to take over), or `pioneerRCL = n` (persisted;
+    // 0 clears) for a room that is to be pushed further by the home
+    // room's 16-WORK pioneers: its own spawn builds nothing near that below
+    // RCL6, and the mission runs on until the room has a terminal anyway.
+    get pioneerRCL(): number {
+        return this.smem.pioneerRCL ?? kDoneRCL;
+    }
+
+    set pioneerRCL(n: number) {
+        if (!n) delete this.smem.pioneerRCL;
+        else this.smem.pioneerRCL = n;
     }
 
     // Fedex head count per lifetime in place of feedRoom's own; null clears.
@@ -702,6 +716,6 @@ export class Startup extends Mission implements HarvestMission {
         const recruit = mem.recruit ? ` recruit:${mem.recruit}[${this.recruitStatus}${pcq ? `; trips:${pcq.trips || 0} hauled:${pcq.hauled || 0}` : ""}]` : "";
         const guardedBy = routewatch.guardedBy(this);
         const route = ` route:${this.routeRooms().join(">")}${guardedBy ? ` GUARDED:${guardedBy}${routewatch.baited(this) ? " baited" : " holding"}` : ""}`;
-        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${route}${buy}`;
+        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${route}${buy}`;
     }
 }
