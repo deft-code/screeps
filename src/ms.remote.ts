@@ -22,6 +22,8 @@ const kTilesPerRoom = 70;
 // Truckers are laid only while a container in the remote holds more energy
 // than this (50 until 27 Oct 2026: a trucker walked out for a handful).
 const kTruckMinEnergy = 500;
+// Egg spacing while the room has fewer harvesters than sources (harvest).
+const kRelayPace = 300;
 
 interface RemoteMemory extends MissionMemory {
     // room -> names of the metas this mission planned there (metaremote.ts).
@@ -159,7 +161,14 @@ export class Remote extends Farm {
         const n = this.rsrcMetas().length;
         if (!n) return null;
         const walk = kTicksPerRoom * dist(this.getRoomName("home")!, this.roomName);
-        return this.paceJobs(Harvester, (CREEP_LIFE_TIME - walk) / n);
+        const rate = (CREEP_LIFE_TIME - walk) / n;
+        // Fewer harvesters than sources (the start, or one that died
+        // early): the next one follows kRelayPace after the last instead of
+        // a full pace later. W4N1's only harvester was gone 200 ticks after
+        // its egg and the source stood full for 1400 ticks (12 Nov 2026).
+        const role = Harvester.name.toLowerCase();
+        const have = this.roleCreeps(role).length + this.roleHatches(role).length + this.roleEggs(role).length;
+        return this.paceJobs(Harvester, have < n ? Math.min(rate, kRelayPace) : rate);
     }
 
     // team.ts trucker(): enough truckers in flight to carry away what the

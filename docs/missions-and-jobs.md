@@ -152,7 +152,10 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               schedulePavers(): PaveAll.request -> "PaveAll <room>" for any tracked unclaimed room with our
                                                               sites in view, unless one is already running.
                                                               harvest(): paceJobs(Harvester, (1500 - 50*route dist) / rsrc metas) while visible, no hostiles,
-                                                              not foreign-reserved (civilians in remotes are paced, never replaced).
+                                                              not foreign-reserved (civilians in remotes are paced, never replaced); while the mission has
+                                                              fewer harvesters (creeps, hatches, eggs) than rsrc metas the pace is min(that, 300)
+                                                              (kRelayPace, 12 Nov 2026: W4N1's one harvester died 200 ticks after its egg and the source
+                                                              stood full for the 1400 ticks left of the pace).
                                                               truck(): paceJobs(Trucker, min(1500, 1500 / (5*min(live harvesters, sources)*avg src cap / (avg carry * 1500 / (2*legSteps+10))))) only while a container in the room (any container) holds more than 500 energy (kTruckMinEnergy; 50 until 27 Oct 2026), so a dry room leaves the spawn queue to its harvesters;
                                                               same gates; 1500 while no trucker or no harvester is alive; legSteps = longest source leg from planning
          │       └─ ClaimedRemote @register (ms.claimedremote.ts) "ClaimedRemote <remote> <home> [spawn]" (Nov 2026): a Remote whose room is
