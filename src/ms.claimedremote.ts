@@ -11,6 +11,10 @@ const kKeepRCL = 2;
 // An upkeep is laid while the controller downgrades within this many ticks
 // (the walk from the spawn room and a first load take a hundred or two).
 const kDowngradeSoon = 500;
+// No upkeep is laid while the controller refuses upgrades for longer than
+// this (upgradeBlocked: 1000 ticks after an attackController on it); the
+// walk there takes about that long.
+const kBlockedWait = 150;
 
 // An evolution of Remote (ms.remote.ts, Nov 2026): the remote room is
 // claimed instead of reserved. Everything else is Remote's: scout,
@@ -76,6 +80,7 @@ export class ClaimedRemote extends Remote {
     upkeep(ctrl: StructureController) {
         if (this.room!.hostiles.length) return null;
         if (!this.needsUpkeep(ctrl)) return null;
+        if ((ctrl.upgradeBlocked || 0) > kBlockedWait) return null;
         return this.nJobs(Upkeep, 1);
     }
 
@@ -95,7 +100,8 @@ export class ClaimedRemote extends Remote {
         let claim = " claim:?";
         if (ctrl) {
             if (ctrl.my) {
-                claim = ` rcl:${ctrl.level} downgrade:${ctrl.ticksToDowngrade}${this.needsUpkeep(ctrl) ? " upkeep" : ""}`;
+                const blocked = ctrl.upgradeBlocked ? ` blocked:${ctrl.upgradeBlocked}` : "";
+                claim = ` rcl:${ctrl.level} downgrade:${ctrl.ticksToDowngrade}${this.needsUpkeep(ctrl) ? " upkeep" : ""}${blocked}`;
             } else if (ctrl.owner) {
                 claim = ` owner:${ctrl.owner.username}`;
             } else {

@@ -61,6 +61,13 @@ export class Reserver extends JobRole {
     // creep.work.js taskReserve
     @taskbroken
     reserve(controller: StructureController): Task2Ret {
+        // Ours already (a ClaimedRemote claimed it while this reserver was
+        // alive): nothing to reserve, and the attack below would land on
+        // our own controller. It did in W5N2 (12 Nov 2026): reserveController
+        // answers ERR_INVALID_TARGET for an owned controller, the engine
+        // lets a creep attack its owner's controller, and one attack took
+        // 300 ticks off the downgrade timer and blocked upgrades for 1000.
+        if (controller.my) return "wait";
         let err = this.c.reserveController(controller);
         if (err === ERR_INVALID_TARGET) {
             err = this.c.attackController(controller);
