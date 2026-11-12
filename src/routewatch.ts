@@ -1,5 +1,6 @@
 import type { Mission } from "mission";
 import { Toxic } from "job.toxic";
+import { getMyCreep } from "mycreep";
 import { theRadar } from "radar";
 import { defaultRewalker, kInvaderUser } from "Rewalker";
 import * as debug from "debug";
@@ -26,11 +27,12 @@ import * as debug from "debug";
 //       healing guard, it only draws it while the others run past.
 //   gated(m, pos, dest)  for a civilian already on the road to room `dest`:
 //       the next room on its way when an armed player creep was seen there
-//       within kGateFresh ticks, baited or not (null otherwise, and in a
-//       held room itself: there it keeps running). The job waits where it
-//       stands (JobCreep.gateWait) and the radar is asked for that room
-//       ahead of the background rooms, so the gate opens soon after the
-//       guard has gone. hold() only keeps creeps from setting out: the ones
+//       within kGateFresh ticks, unless a toxic has every guard there well
+//       away from the crossing (decoyed); null otherwise, and in a room the
+//       guard's player owns or reserves: there it keeps running. The job
+//       waits where it stands (JobCreep.gateWait) and the radar is asked
+//       for that room ahead of the background rooms, so the gate opens soon
+//       after the guard has gone. hold() only keeps creeps from setting out: the ones
 //       on the road walked on into W5N3 and its ranger, which killed a
 //       fedex and crippled two pioneers there in one afternoon (Nov 2026),
 //       one of them while a toxic stood at the room's other end.
@@ -41,10 +43,13 @@ const kGuardTTL = CREEP_LIFE_TIME;
 // of ours and no observer has seen the room since, and waiting on it would
 // be waiting for good.
 const kGateFresh = 100;
+// The gate opens for a decoyed guard (decoyed) this far from the crossing,
+// and this much nearer the toxic than the crossing.
+const kGateClear = 10;
+const kDecoyMargin = 3;
 
 export function watchRoute(m: Mission, rooms: string[]) {
     const guard = m.memory.guard || {};
-    const rewalker = defaultRewalker();
     const blind: string[] = [];
     for (const name of rooms) {
         const room = Game.rooms[name];
@@ -52,8 +57,7 @@ export function watchRoute(m: Mission, rooms: string[]) {
             blind.push(name);
             continue;
         }
-        const armed = _.find(room.find(FIND_HOSTILE_CREEPS),
-            c => c.hostile && !c.keeper && c.owner.username !== kInvaderUser && !rewalker.isAllied(c));
+        const armed = _.find(room.find(FIND_HOSTILE_CREEPS), isGuard);
         if (armed) {
             if (!guard[name]) debug.log(m.name, name, "held by", armed.owner.username, armed.body.map(b => b.type[0]).join(""), "at", armed.pos);
             guard[name] = [armed.owner.username, Game.time];
@@ -99,15 +103,82 @@ export function hold(m: Mission): string | null {
     return guardedBy(m);
 }
 
+// A creep that counts as a guard: armed, a player's, not an ally's.
+function isGuard(c: Creep): boolean {
+    return c.hostile && !c.keeper && c.owner.username !== kInvaderUser && !defaultRewalker().isAllied(c);
+}
+
+// The tiles in `next` a creep walking from `pos` through it toward `after`
+// (or, with no room after, into its middle) is expected to cross, as packed
+// x * 50 + y; from a terrain search, kept per (room, next, after) for the
+// global's life. [] when the search fails.
+const crossings = new Map<string, number[]>();
+export function crossing(pos: RoomPosition, next: string, after: string | undefined): number[] {
+    const key = `${pos.roomName}>${next}>${after || ""}`;
+    let tiles = crossings.get(key);
+    if (tiles) return tiles;
+    const rooms = [pos.roomName, next, after];
+    const goal = after ? { pos: new RoomPosition(25, 25, after), range: 24 } : { pos: new RoomPosition(25, 25, next), range: 10 };
+    const found = PathFinder.search(pos, goal, {
+        maxRooms: 3,
+        maxOps: 8000,
+        roomCallback: name => _.contains(rooms, name) ? new PathFinder.CostMatrix() : false,
+    });
+    tiles = found.path.filter(p => p.roomName === next).map(p => p.x * 50 + p.y);
+    if (tiles.length) crossings.set(key, tiles);
+    return tiles;
+}
+
+// The decoy has the guards of `next`: a toxic of the mission stands in the
+// room, and every guard there is at least kGateClear from the crossing and
+// nearer the toxic than the crossing by kDecoyMargin. That is the one case
+// seen to work: fedex1, pioneer2 and fedex10 crossed W5N3's east side alive
+// while its ranger chased a toxic twenty-five tiles west of them, and
+// pioneer5 was shot down with the toxic at the far end of the room and the
+// ranger on the crossing (Nov 2026).
+function decoyed(m: Mission, next: string, tiles: number[]): boolean {
+    const room = Game.rooms[next];
+    if (!room || !tiles.length) return false;
+    const decoys: Creep[] = [];
+    for (const t of toxics(m)) {
+        const c = t.c;
+        if (c && !c.spawning && c.pos.roomName === next) decoys.push(c);
+    }
+    if (!decoys.length) return false;
+    const guards = room.find(FIND_HOSTILE_CREEPS).filter(isGuard);
+    return guards.every(g => {
+        const toDecoy = Math.min(...decoys.map(d => g.pos.getRangeTo(d)));
+        const toPath = Math.min(...tiles.map(xy => g.pos.getRangeTo(Math.floor(xy / 50), xy % 50)));
+        return toPath >= kGateClear && toDecoy + kDecoyMargin <= toPath;
+    });
+}
+
 export function gated(m: Mission, pos: RoomPosition, dest: string): string | null {
     const guard = m.memory.guard;
     const here = pos.roomName;
-    if (!guard || here === dest || guard[here]) return null;
-    const next = defaultRewalker().getRoute(here, dest)[1];
+    if (!guard || here === dest) return null;
+    const route = defaultRewalker().getRoute(here, dest);
+    const next = route[1];
     const seen = next ? guard[next] : undefined;
     if (!seen) return null;
+    // Never wait on the guard's own ground: in a room its player owns or
+    // reserves the creep keeps running, whatever is ahead.
+    const ctrl = Game.rooms[here]?.controller;
+    if (ctrl && (ctrl.owner?.username === seen[0] || ctrl.reservation?.username === seen[0])) return null;
     if (!Game.rooms[next]) theRadar.observe(next);
-    return seen[1] + kGateFresh >= Game.time ? next : null;
+    if (seen[1] + kGateFresh < Game.time) return null;
+    return decoyed(m, next, crossing(pos, next, route[2])) ? null : next;
+}
+
+// Decoys switched off: drop the mission's toxic eggs and have the living
+// toxics die where they stand (a toxic walking home brings the guard that
+// chases it along).
+export function recall(m: Mission) {
+    const role = Toxic.name.toLowerCase();
+    if (m.hasEgg(role)) m.purgeEggs(_.uniq(m.memory.eggs.map(n => getMyCreep(n).role)).filter(r => r !== role));
+    for (const t of m.roleCreeps(role)) {
+        if (t.c && !t.c.spawning) t.c.suicide();
+    }
 }
 
 export function toxic(m: Mission, rooms: string[]) {

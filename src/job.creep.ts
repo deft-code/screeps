@@ -71,6 +71,7 @@ export class JobCreep extends MyCreep {
     // carried across the border next tick. True when it stepped.
     stepOffEdge(): boolean {
         const { x, y } = this.pos;
+        this.noHopTick = Game.time;
         if (x === 0) this.walkDir(RIGHT);
         else if (x === 49) this.walkDir(LEFT);
         else if (y === 0) this.walkDir(BOTTOM);

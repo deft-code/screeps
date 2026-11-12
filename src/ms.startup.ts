@@ -87,6 +87,8 @@ export interface StartupMemory extends MissionMemory {
     recruit?: string
     // Pioneers per lifetime in place of kPioneers (pioneers = n).
     pioneers?: number
+    // false: no toxic decoys for guarded route rooms (decoys = false).
+    decoys?: boolean
     // Pioneers are laid below this RCL in place of kDoneRCL (pioneerRCL = n).
     pioneerRCL?: number
     // Fedex head count per lifetime in place of feedRoom's own (fedexes = n).
@@ -237,7 +239,11 @@ export class Startup extends Mission implements HarvestMission {
         // guard stands unbaited (Fedex waits at the home storage too).
         routewatch.watchRoute(this, this.routeRooms());
         const guarded = routewatch.guardedRooms(this);
-        if (guarded.length) routewatch.toxic(this, guarded);
+        if (this.decoys) {
+            if (guarded.length) routewatch.toxic(this, guarded);
+        } else {
+            routewatch.recall(this);
+        }
         const held = !!this.hold;
 
         const room = this.room;
@@ -392,6 +398,21 @@ export class Startup extends Mission implements HarvestMission {
 
     set pioneers(n: number) {
         this.smem.pioneers = n;
+    }
+
+    // Toxic decoys for guarded route rooms (routewatch.toxic): on unless
+    // `decoys = false` (persisted). Off, the living toxics and their eggs
+    // are removed (routewatch.recall) and the civilians cross only while no
+    // guard is seen. A guard that follows the decoys home is the reason to
+    // switch them off: psy372's ranger chased two of them out of W5N3 into
+    // our remote W5N2 and shot the truckers there (Nov 2026).
+    get decoys(): boolean {
+        return this.smem.decoys !== false;
+    }
+
+    set decoys(on: boolean) {
+        if (on) delete this.smem.decoys;
+        else this.smem.decoys = false;
     }
 
     // The RCL the pioneers stop at: kDoneRCL (4, where the room's own
@@ -722,6 +743,6 @@ export class Startup extends Mission implements HarvestMission {
         const recruit = mem.recruit ? ` recruit:${mem.recruit}[${this.recruitStatus}${pcq ? `; trips:${pcq.trips || 0} hauled:${pcq.hauled || 0}` : ""}]` : "";
         const guardedBy = routewatch.guardedBy(this);
         const route = ` route:${this.routeRooms().join(">")}${guardedBy ? ` GUARDED:${guardedBy}${routewatch.baited(this) ? " baited" : " holding"}` : ""}`;
-        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${route}${buy}`;
+        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${this.decoys ? "" : " decoys:off"}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${route}${buy}`;
     }
 }
