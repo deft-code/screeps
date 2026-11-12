@@ -317,6 +317,22 @@ because an unowned room's `roomLevel` is 0. The `Startup` mission makes
 `MetaStructure.draw(v)` works for rooms without vision (it then draws every
 planned structure instead of hiding built ones).
 
+### The kraken (`src/metakraken.ts`)
+
+`Meta_kraken` (`kraken_<room>`, priority -1) is planned by the Kraken
+mission from its flag, not by a genesis flag (`static plan = noPlan`): the
+22-row mask of `team.ts` `teamKraken`, one constructed wall per `#`, its
+anchor the mask's top left corner. Walls are at level 2 (RCL1 allows none,
+and a level-0 wall would have `makeSite` hit `ERR_RCL_NOT_ENOUGH` and run
+the purge every tick). `make()` leaves out terrain walls, tiles within 1 of
+the edge, tiles within 1 of a position the mission passes to keep clear
+(sources, minerals, the controller) and tiles any other planned meta
+claims, and returns the counts. `maxHits` answers `MAXHITS.Mid` (1000) for
+its walls at any RCL; `findSite` caches a pass with nothing to place for
+100 ticks and never answers a blocker, so the upkeep destroys nothing for a
+wall (a tile under an unplanned structure stays wall-less, and the
+mission's count of walls left skips it).
+
 ## Upkeep (`MetaManager.run()`, every tick for owned rooms; `runUnowned()` every 10 ticks from `ActiveStrat`)
 
 `runUnowned()` keeps the two-site gate and only calls `makeSite` for

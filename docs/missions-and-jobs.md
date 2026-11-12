@@ -155,6 +155,14 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               not foreign-reserved (civilians in remotes are paced, never replaced).
                                                               truck(): paceJobs(Trucker, min(1500, 1500 / (5*min(live harvesters, sources)*avg src cap / (avg carry * 1500 / (2*legSteps+10))))) only while a container in the room (any container) holds more than 500 energy (kTruckMinEnergy; 50 until 27 Oct 2026), so a dry room leaves the spawn queue to its harvesters;
                                                               same gates; 1500 while no trucker or no harvester is alive; legSteps = longest source leg from planning
+         │       └─ ClaimedRemote @register (ms.claimedremote.ts) "ClaimedRemote <remote> <home> [spawn]" (Nov 2026): a Remote whose room is
+                                                              claimed instead of reserved. Overrides reserve(): controller ours -> upkeep rule; free and GCL has a slot ->
+                                                              nJobs(Claimer, 1, 600) (none while armed hostiles are there, none for a room someone owns); GCL full ->
+                                                              Remote.reserve(). Upkeep rule: nJobs(Upkeep, 1) while level < 2 or ticksToDowngrade < 500 (needsUpkeep).
+                                                              schedulePavers() also requests PaveAll for the claimed room itself while it has a site of ours that is not
+                                                              a wall (Remote skips owned rooms; this one has no worker). The room runs ClaimedStrat, so MetaManager.run()
+                                                              places the level-0 container and road sites. status adds rcl/downgrade or unclaimed gcl:n/m. windDown()
+                                                              removes the metas as Remote and leaves the controller claimed (unclaim by hand).
          ├─ SkFarm           @register  (ms.skfarm.ts)         "SkFarm <room> <home>"; Source Keeper farm (Oct 2026): nJobs(Scout, 1) while the keeper room is out of sight (as Farm); paceNJobs(Skhunter, 1, 1450) `invaderless` (console, persisted): theRadar.observeBackground of the sector's 8 keeper rooms each tick and no Skharvester eggs while coreThreat (an invader core in one of them deployed or deploying within 3000 ticks, by sight else intel coreLvl) names a room; status() shows it. Core hold (any `invaderless`): coreHold = coreWithin([farm room], 1500) naming the farm room lays nothing but scouts (no hunter, vulture, harvester, trucker, prospector, wolf or guard), purges every other unhatched egg, and turns the out-of-sight scout into paceJobs(Scout, 3000); status() shows held:<room> (19 Oct 2026).
          │                                                     paceNJobs(Skvulture, 1, 1450), and while `harvesting` (console toggle, memory.noharvest; status shows `harvesting:off`) paceNJobs(Skharvester, 3, 1450) (not while an armed non-keeper enemy is in the room: `threatened`) and paceNJobs(Sktrucker, n, 1450) with n = source containers holding >= 500 energy (containers()),, and paceNJobs(Prospector, 1, 1450) while the room is visible with no armed non-keeper enemy, a Source Keeper tombstone lies within 5 of the mineral (if the room has lairs) and home holds under 50k of the mineral (prospect()), plus nJobs(Wolf, 2) while an Invader NPC creep with an active HEAL part is in the room (wolves(), healerInvaders()) and nJobs(Guard, 1) while `threatened` (guard()), from the home room: the hunter kills the keeper room's Source
          │                                                     Keepers one at a time (job.skhunter.ts), the vulture hauls the piles and tombstones home (job.skvulture.ts). With vision it picks
@@ -337,6 +345,9 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
      │   └─ Pioneer @register (job.pioneer.ts) startup for another room, laid by the Startup mission: same body table capped at 6
      │                       WORK/CARRY pairs, spawned via the "remote" strategy (nearest spawns outside the mission room), and
      │                       init() sets memory.home to the mission room so roleBootstrap works there (rolePioneer in role.bootstrap.ts)
+     │       └─ Graffiti @register (job.graffiti.ts) the Kraken mission's wall painter: a Pioneer with the fixed body WORK, CARRY, MOVE, MOVE
+     │                       (readySpawn: the mission's home room, else the nearest spawns, with 250 energy on hand); roleGraffiti/afterGraffiti
+     │                       in role.bootstrap.ts are roleBootstrap/afterBootstrap
      ├─ Reboot   @register   priority 10, body from energyAvailable   (job.reboot.ts)
      ├─ Scout    @register   [MOVE] from the "home" room if any, walks to the mission room (job.scout.ts); there, shadows the
      │                       armed hostiles (not keepers): 5 from any with RANGED_ATTACK, 3 from melee-only; idleFlee when
@@ -522,6 +533,9 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 hold within 5 of the room centre (RoomIntel.centerPos, cached in Memory.rooms[x].intel.center). Guard.after() fires
          │                                                 and heals opportunistically in every mode
          ├─ Reserver @register             (job.reserver.ts) port of role.reserver.ts; @task reserve, body 'reserver' via "close"
+         ├─ Upkeep   @register             (job.upkeep.ts) JobCreep, not JobRole: ClaimedRemote's controller keeper, WORK, CARRY, MOVE, MOVE from the
+         │                                                 mission's spawn room, else home, else nearest; harvest until full, upgrade until empty
+         │                                                 (memory.upspend); a dry room: spend what is aboard, else a container, else wait at the source
          ├─ Claimer  @register             (job.claimer.ts) port of role.claimer.ts for Startup; body 'claimer' ([MOVE, CLAIM]) via "remote";
          │                                                 @task claim: claimController, or attackController when someone else owns it; idles once `my`
          ├─ Immortan @register             (job.immortan.ts) Season 11 reactor reserver; body 'immortan' ([MOVE x5, CARRY, CLAIM], full speed on swamps) via "close", walks to the sector core,
@@ -553,6 +567,46 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                and store empty: @task recycle at the nearest spawn in the room (suicide with none); after(): idleNomType(thorium) while it fits
          └─ Srcer   @registerAs("asrc"), @registerAs("bsrc")  priority 8, body 'srcer' (job.srcer.ts)
 ```
+
+## Kraken (`src/ms.kraken.ts`, `src/metakraken.ts`)
+
+`Kraken <room> [home]` builds the figure `team.ts` `teamKraken` only ever
+drew, out of constructed walls. The mission's flag (named `Kraken`, else
+`Kraken1`, ...: `pickFlagName` adopts a flag of that name in the room that
+no other Kraken mission claims, whether its flag exists yet or not; any
+colour but genesis orange, service purple, team blue and child grey, which
+FlagService removes from a flag with no parent) marks the top left corner
+of the 19 x 22 mask.
+
+- `plan()`: the first time, and whenever the flag stands on another tile
+  than the meta's anchor, `Meta_kraken.make` plans a wall (level 2: walls
+  need RCL2) on every mask tile except terrain walls, tiles within 1 of the
+  room's edge, tiles within 1 of a source, mineral or the controller, and
+  tiles another planned meta claims (roads included). Needs the room in
+  view. The old plan's wall tiles the new one does not use go on
+  `memory.raze`.
+- `raze()`: 10 old tiles a tick, our wall site removed and the wall
+  destroyed (the room must be ours and free of hostile creeps, since
+  `destroy()` answers `ERR_BUSY` while one stands there; a tile refused
+  that way is tried again); a tile another meta plans a wall on is
+  skipped.
+- The walls are sited by the room's own upkeep (`MetaManager.run`, three
+  sites at a time, walls ahead of containers and roads in its order) and
+  kept at 1000 hits (`Meta_kraken.maxHits` = `MAXHITS.Mid`). The meta has
+  priority -1, the lowest in the room. `Meta_kraken.findSite` remembers a
+  pass that found nothing to place for 100 ticks, so a finished figure
+  costs no lookups, and never answers a blocker, so the upkeep destroys
+  nothing for a wall.
+- `staff()`: `nJobs(Graffiti, 1)` while the room is ours at RCL2+, holds no
+  armed hostile, and `left()` (planned walls missing or under 1000 hits,
+  counted every 20 ticks; a wall-less tile under another structure, which
+  `findSite` never sites, is not counted) is not zero.
+- A flag removed or taken out of the room changes nothing. `windDown()`
+  removes the meta and its sites; the walls stay. `show = true` (persisted)
+  draws the plan every tick.
+
+`status()`: `flag:Kraken@14,4 walls:192/215 terrain:23 edge:0 kept:0 claimed:0 left:n`,
+plus `raze:n` while clearing and `rcl:1<2` / `room-not-ours` while it waits.
 
 ## Registration and lookup
 

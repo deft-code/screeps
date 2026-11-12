@@ -95,6 +95,8 @@ import 'ms.reactor';
 import 'ms.thormine';
 import 'ms.reactordepot';
 import 'ms.remote';
+import 'ms.claimedremote';
+import 'ms.kraken';
 import 'ms.growfarm';
 import 'ms.once';
 import 'ms.always';

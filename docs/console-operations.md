@@ -26,6 +26,9 @@ getService('Farm W25S8 W26S8').evolve('Farm W25S8 W25S7')   // reschedule under 
 getService('ReactorDepot W25S7').pause()     // Reactor missions only: lay nothing, purge eggs, keep the mission scheduled; resume() undoes it
 lsProcess()                                  // print every live process: daemons, room strats, services; name [status()]
 scheduleService('GlobalRespawn')             // global helper for P.Service.schedule
+scheduleService('ClaimedRemote W4N1 W5N1')   // a Remote that claims its room (GCL slot); upkeep below RCL2 or near a downgrade
+createFlagAt('W4N1', 14, 4, 'Kraken', COLOR_RED, COLOR_RED)   // the kraken's top left corner; then:
+scheduleService('Kraken W4N1 W5N1')          // wall graffiti in a room of ours at RCL2+; move the flag to move it; .show = true draws the plan
 scheduleService('Hub W25S7')                 // GlobalRespawn's loop (no startups) for another owned room, from its own spawns
 Memory.scheduler.services                    // what boot() will replay
 Memory.missions.GlobalRespawn                // { eggs, hatch, creeps }

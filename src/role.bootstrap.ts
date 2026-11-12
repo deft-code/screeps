@@ -3,7 +3,8 @@ import { CreepHeal } from 'creep.heal';
 import { LegacyRet } from 'Tasker';
 
 // The room bootstrap worker: `startup` (GlobalRespawn, job.startup.ts),
-// `pioneer` (Startup, job.pioneer.ts) and `reboot` (role.reboot.ts) all run
+// `pioneer` (Startup, job.pioneer.ts), `graffiti` (Kraken, job.graffiti.ts)
+// and `reboot` (role.reboot.ts) all run
 // roleBootstrap: harvest, fill, build, repair, upgrade. taskRechargeHarvest
 // is also the worker's, paver's and upgrader's recharge.
 
@@ -22,6 +23,9 @@ export class CreepBootstrap extends CreepHeal {
   // Pioneer (job.pioneer.ts): a startup for another room, laid by ms.startup.ts.
   rolePioneer() { return this.roleBootstrap() }
   afterPioneer() { return this.afterBootstrap() }
+  // Graffiti (job.graffiti.ts): a small pioneer for the Kraken's walls.
+  roleGraffiti() { return this.roleBootstrap() }
+  afterGraffiti() { return this.afterBootstrap() }
 
   roleBootstrap() {
     let what = this.idleEmergencyUpgrade() || this.taskTask()
