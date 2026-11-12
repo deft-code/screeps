@@ -53,7 +53,7 @@ Process                      run(): Priority; kill()           (process.ts)
          │                                                     every 100 ticks, only with the target room in view: a blind plan ran through the walls; while a plan is pending (planPending: nothing listed, a new first target or a plan 100+ ticks old) and the room is out of sight, theRadar.observeNow(target) each tick; with nothing listed and vision, seed(): a breach to the nearest hostile spawn, else the controller, lists what blocks it);
          │                                                     paceNJobs(Bulldozer, dozers) (the `dozers` setter, persisted, default 1; one egg per 1500/(dozers+1) ticks while under the count) while the list is not empty; windDown() removes the anchor flag and its children; asks the home labs for XZH2O while a dozer is an egg/hatch
          ├─ Hub              @register  (ms.hub.ts)            "Hub <room>"; GlobalRespawn for any owned room, without the startup creeps:
-                                                              (Nov 2026) asrc and bsrc each only where its meta is planned; Spawnminer.keep() for a room with a Meta_spawnsrc; Ctrl count nCtrls(room): 1 (nJobs), or with several ctrl spots (Meta_dumper) a head count (paceNJobs) of 1 + stock/15k (stock/1.5k before the storage; stock = energy in the storage, containers and piles beside the first spot) up to the spots, `ctrls = n` fixes it (status `ctrls:<n>/<spots>`);
+                                                              (Nov 2026) asrc and bsrc each only where its meta is planned; Spawnminer.keep() for a room with a Meta_spawnsrc; Ctrl count nCtrls(room): 1 (nJobs), or with several ctrl spots (Meta_dumper) a head count (paceNJobs) of 1 + stock/15k (stock/1.5k before the storage; stock = energy in the storage, containers and piles beside the first spot) up to the spots, `ctrls = n` fixes it (status `ctrls:<n>/<spots>`); `reserve = n` (persisted, status `reserve:<n>`): Hub.ctrlCap sizes the ctrls small under n energy in the storage and full from n up, and nUpgraders is storage / n, in place of EnergyReserve (150k) and kEnergyPer (100k), for a room being booted toward its next RCL;
                                                               Reboot while the mission has no creeps, bsrc (only with a Meta_bsrc)/asrc (ecap >= 550; nCreeps 1 + (cached spawn->spot walk + 30)/1500 each) or haulers (1 + one per 2k dropped energy over 1k, max 3), Worker, Ctrl, Hub once storage exists, Upgrader.want(room) upgraders (below RCL8: storage energy / 100k, from 100k, fractional),
                                                               one Hubminer while the Meta_min extractor stands on a non-thorium mineral with minerals left and under 100k of it in storage + terminal (Hubminer.want); Hubminecarts, 1 while its container holds anything, 2 past half full (Hubminecart.want); (a Meta_min planned before it had an extractor entry, W3N4's from 2022, is read as the mineral beside its 'mineral' spot instead, Nov 2026)
                                                               all spawned "local"; idles (paced log) while the room is not ours or has no spawn of its own (status `no-spawn`). Distinct from the `Hub` job class (separate registries).
@@ -600,13 +600,25 @@ of the 19 x 22 mask.
 - `staff()`: `nJobs(Graffiti, 1)` while the room is ours at RCL2+, holds no
   armed hostile, and `left()` (planned walls missing or under 1000 hits,
   counted every 20 ticks; a wall-less tile under another structure, which
-  `findSite` never sites, is not counted) is not zero.
+  `findSite` never sites, is not counted, nor is a sealed wall) is not zero.
+- `seal()`: which planned wall tiles no creep can get within build range
+  (3) of, by a flood from the room's exits over terrain and obstacle
+  structures (`entrances.ts` `walkableFromExits`), redone when the room's
+  structure count changes and every 500 ticks. The figure's inside opens
+  only through the gaps of its top row; in W4N1 the terrain bay above the
+  flag's 14,4 closes those, so once the shell stood 34 walls in the middle
+  of the head were out of reach, 28 of them under 1000 hits (15 at the 1
+  hit a new wall has). The meta is told (`Meta_kraken.setSealed`, on the
+  heap), answers `MAXHITS.Skip` for them so no repairer picks one, and the
+  mission counts them in `sealed`, not `left`. Until this (12 Nov 2026) the
+  graffiti was kept alive for them for good and, the repair pick choosing
+  the worst walls first, never mended the reachable ones either.
 - A flag removed or taken out of the room changes nothing. `windDown()`
   removes the meta and its sites; the walls stay. `show = true` (persisted)
   draws the plan every tick.
 
 `status()`: `flag:Kraken@14,4 walls:192/215 terrain:23 edge:0 kept:0 claimed:0 left:n`,
-plus `raze:n` while clearing and `rcl:1<2` / `room-not-ours` while it waits.
+plus `sealed:n` (walls short of their hits that nobody can reach), `raze:n` while clearing and `rcl:1<2` / `room-not-ours` while it waits.
 
 ## Registration and lookup
 

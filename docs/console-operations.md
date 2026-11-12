@@ -94,6 +94,7 @@ Boot layout of a new room (`metaboot.ts`, works blind; details in metastruct.md)
 layoutBoot('W5N1', 'Dawn', 24, 39)        // genesis + dumper_/spawnsrc_/bsrc_ child flags; then YELLOW, GREEN
 placeExtns('Dawn', 7)                     // extna child flags by flee from the spawnminer; then YELLOW, GREEN
 getService('Hub W5N1').ctrls = 2          // fixed Ctrl head count where the dumper gives several spots (null = by stock)
+getService('Hub W5N1').reserve = 30000    // storage energy banked before the controller gets the rest: full-size ctrls from there, one upgrader per 30k in the storage (null = 150k / 100k)
 getService('Startup W5N1 W3N4').fedexes = 6     // fixed fedex head count (null = feedRoom's own)
 getService('Startup W5N1 W3N4').homeFloor = 0   // home energy floor kept by buying (default 200000; 0 = never buy)
 ```

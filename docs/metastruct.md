@@ -331,7 +331,10 @@ claims, and returns the counts. `maxHits` answers `MAXHITS.Mid` (1000) for
 its walls at any RCL; `findSite` caches a pass with nothing to place for
 100 ticks and never answers a blocker, so the upkeep destroys nothing for a
 wall (a tile under an unplanned structure stays wall-less, and the
-mission's count of walls left skips it).
+mission's count of walls left skips it). `setSealed(xys)` (from
+`Kraken.seal`, kept on the heap) names the wall tiles no creep can get
+within range of any more; `maxHits` answers `MAXHITS.Skip` for those, and
+the mission drops the manager's maxHits cache when the set changes.
 
 ## Upkeep (`MetaManager.run()`, every tick for owned rooms; `runUnowned()` every 10 ticks from `ActiveStrat`)
 

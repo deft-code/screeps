@@ -5,6 +5,8 @@ import { Meta_kraken, kKrakenHits, kKrakenLevel } from "metakraken";
 import { Graffiti } from "job.graffiti";
 import { FlagExtra } from "flag";
 import { coordsFromXY, toXY } from "Rewalker";
+import { walkableFromExits } from "entrances";
+import { buildRange } from "creep.build";
 import * as debug from "debug";
 
 // The mission's flag: Kraken, else Kraken1, Kraken2, ...
@@ -13,6 +15,9 @@ const kFlagName = "Kraken";
 const kLogPace = 100;
 // Ticks between counts of the walls still to build or repair.
 const kCountPace = 20;
+// Ticks between looks at which walls a builder can still get to, when no
+// structure was built or lost in between.
+const kSealPace = 500;
 // Old walls destroyed (and old wall sites removed) per tick after a move.
 const kRazePerTick = 10;
 
@@ -24,6 +29,9 @@ interface KrakenMemory extends MissionMemory {
     // Walls of the plan not yet standing at full hits, and when counted.
     left?: number
     counted?: number
+    // Walls of the plan missing or under their hits that no creep can get
+    // within repair range of (seal): not counted in `left`.
+    sealed?: number
     // The last plan's numbers, for status().
     plan?: { walls: number, terrain: number, edge: number, kept: number, claimed: number }
     // Draw the plan every tick (show = true).
@@ -52,6 +60,15 @@ interface KrakenMemory extends MissionMemory {
 // kept alive while the room is ours at RCL2 or more, holds no armed
 // hostile, and a planned wall is missing or under its hits; counted every
 // kCountPace ticks. A finished kraken costs nothing but that count.
+//
+// The figure's inside (the channels of the head) opens only through the
+// gaps of its top row. Where terrain closes the tiles above those gaps, as
+// the bay north of W4N1's 14,4 does, the inside is cut off once the shell
+// stands, and the walls more than 3 tiles from any tile a creep can still
+// walk to stay at the hits they had (1 for one never repaired). seal()
+// finds them by a flood from the room's exits; they read `sealed:n` in
+// status(), are not counted in `left`, keep no graffiti alive, and
+// Meta_kraken.maxHits answers Skip for them so no repairer picks one.
 //
 // Move the flag and the figure moves: the meta is planned again from the
 // flag's new tile, and the old walls (and wall sites) on tiles the new
@@ -208,26 +225,70 @@ export class Kraken extends Mission {
         }
     }
 
+    // When seal() last looked, and at how many structures in the room (on
+    // the heap: looked at again after a global reset).
+    private sealAt = 0;
+    private sealStructs = -1;
+
+    // Tell the meta which of its wall tiles no creep can get within build
+    // and repair range of: none of the tiles in range is one a creep
+    // walking in from an exit can stand on (walkableFromExits). Looked at
+    // when the room's structure count has changed since the last look (a
+    // wall went up or came down) and every kSealPace ticks. A changed
+    // answer drops the room's maxHits cache, which holds the old one.
+    seal(room: Room, meta: Meta_kraken) {
+        const structs = room.find(FIND_STRUCTURES).length;
+        if (this.sealAt && structs === this.sealStructs && Game.time - this.sealAt < kSealPace) return;
+        this.sealAt = Game.time;
+        this.sealStructs = structs;
+        const open = walkableFromExits(room);
+        const sealed = meta.getSites(STRUCTURE_WALL).filter(xy => {
+            const [x, y] = coordsFromXY(xy);
+            const range = buildRange(new RoomPosition(x, y, room.name));
+            for (let nx = Math.max(0, x - range); nx <= Math.min(49, x + range); nx++) {
+                for (let ny = Math.max(0, y - range); ny <= Math.min(49, y + range); ny++) {
+                    if (open[nx * 50 + ny]) return false;
+                }
+            }
+            return true;
+        });
+        if (!meta.setSealed(sealed)) return;
+        getMetaManager(this.roomName).clearHitsCache();
+        debug.log(this.name, "walls out of every builder's reach:", sealed.length);
+    }
+
     // Planned walls not standing at kKrakenHits, counted every kCountPace
     // ticks with the room in view (the last count otherwise). A tile with
     // another structure on it (an unplanned road, a later meta's building)
     // never gets its wall (Meta_kraken.findSite), so it is not counted:
-    // otherwise the graffiti would be laid for good.
+    // otherwise the graffiti would be laid for good. Nor is a wall nobody
+    // can reach (seal); those are counted apart, in mem.sealed.
     left(): number {
         const mem = this.kmem;
         const room = this.room;
         const meta = this.meta;
         if (!meta) return 0;
-        if (!room || (mem.counted !== undefined && Game.time - mem.counted < kCountPace)) return mem.left || 0;
+        if (!room || (this.sealAt && mem.counted !== undefined && Game.time - mem.counted < kCountPace)) return mem.left || 0;
+        this.seal(room, meta);
         const hits = new Map<number, number>();
         const blocked = new Set<number>();
         for (const s of room.find(FIND_STRUCTURES)) {
             if (s.structureType === STRUCTURE_WALL) hits.set(toXY(s.pos), s.hits);
             else if (s.structureType !== STRUCTURE_RAMPART) blocked.add(toXY(s.pos));
         }
-        mem.left = _.sum(meta.getSites(STRUCTURE_WALL), xy => !hits.has(xy) && blocked.has(xy) ? 0 : (hits.get(xy) || 0) < kKrakenHits ? 1 : 0);
+        let left = 0;
+        let sealed = 0;
+        for (const xy of meta.getSites(STRUCTURE_WALL)) {
+            if (!hits.has(xy) && blocked.has(xy)) continue;
+            if ((hits.get(xy) || 0) >= kKrakenHits) continue;
+            if (meta.isSealed(xy)) sealed++;
+            else left++;
+        }
+        mem.left = left;
+        if (sealed) mem.sealed = sealed;
+        else delete mem.sealed;
         mem.counted = Game.time;
-        return mem.left;
+        return left;
     }
 
     // One graffiti while there is a wall to build or repair in a room that
@@ -275,6 +336,7 @@ export class Kraken extends Mission {
         const ctrl = this.room?.controller;
         const rcl = ctrl?.my ? (ctrl.level < kKrakenLevel ? ` rcl:${ctrl.level}<${kKrakenLevel}` : "") : " room-not-ours";
         const raze = mem.raze?.length ? ` raze:${mem.raze.length}` : "";
-        return super.status() + ` flag:${where}${plan}${raze}${rcl}`;
+        const sealed = mem.sealed ? ` sealed:${mem.sealed}` : "";
+        return super.status() + ` flag:${where}${plan}${sealed}${raze}${rcl}`;
     }
 }

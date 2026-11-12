@@ -101,10 +101,30 @@ export class Meta_kraken extends MetaStructure {
         return plan;
     }
 
-    // Every kraken wall is kept at kKrakenHits, whatever the room's level.
+    // Wall tiles no creep can get within repair range of any more (the
+    // figure's inside opens only upward, and terrain above it or the walls
+    // themselves can close that): found by the mission (Kraken.seal) and
+    // kept on the heap, so it is found again after a global reset.
+    private sealed = new Set<number>();
+
+    isSealed(xy: number): boolean {
+        return this.sealed.has(xy);
+    }
+
+    // Answers whether the set changed (the caller then drops the manager's
+    // maxHits cache, which holds the old answers).
+    setSealed(xys: number[]): boolean {
+        const same = xys.length === this.sealed.size && _.all(xys, xy => this.sealed.has(xy));
+        if (!same) this.sealed = new Set(xys);
+        return !same;
+    }
+
+    // Every kraken wall is kept at kKrakenHits, whatever the room's level;
+    // a sealed one at whatever it has (Skip: nobody is sent to repair what
+    // cannot be reached).
     maxHits(stype: BuildableStructureConstant, xy: number, rcl: number): MAXHITS {
-        if (stype === STRUCTURE_WALL && this.hasAny(STRUCTURE_WALL, xy)) return MAXHITS.Mid;
-        return MAXHITS.Unknown;
+        if (stype !== STRUCTURE_WALL || !this.hasAny(STRUCTURE_WALL, xy)) return MAXHITS.Unknown;
+        return this.sealed.has(xy) ? MAXHITS.Skip : MAXHITS.Mid;
     }
 
     // The upkeep asks for a wall site every tick, and the base answer looks

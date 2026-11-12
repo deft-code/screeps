@@ -11,6 +11,7 @@ import { Hubminer } from "job.hubminer";
 import { Hubminecart } from "job.hubminecart";
 import { Spawnminer } from "job.spawnminer";
 import { suppressMicro, suppressPup } from "suppress";
+import { RCL2Energy } from "constants";
 import { defaultRewalker, toXY } from "Rewalker";
 import * as debug from "debug";
 
@@ -47,6 +48,10 @@ const kCtrlStockEarly = 1500;
 interface HubMemory extends MissionMemory {
     // Fixed Ctrl head count (ctrls = n); unset = by stock (nCtrls).
     ctrls?: number
+    // Storage energy banked before the controller gets it (reserve = n);
+    // unset = the stock rules (EnergyReserve for the ctrl size, kEnergyPer
+    // per upgrader).
+    reserve?: number
     // role (asrc/bsrc) -> Rewalker-costed walk from the nearest spawn.
     srcDist?: { [role: string]: SrcDist }
 }
@@ -182,7 +187,24 @@ export class Hub extends Mission {
     // Upgraders wanted: Upgrader.want (storage surplus below RCL8) or one for
     // a big pile. Subclasses (Thorhub) override to lay none.
     nUpgraders(room: Room): number {
-        return Math.max(Upgrader.want(room), this.pileUpgraders(room));
+        return Math.max(Upgrader.want(room, this.memory.reserve), this.pileUpgraders(room));
+    }
+
+    // `reserve = n` (console, persisted; null clears): what the storage
+    // banks before the controller gets the rest. A mature room keeps
+    // EnergyReserve (150k) before its ctrls are full size and kEnergyPer
+    // (100k) per upgrader; a room being booted toward its next RCL has no
+    // use for that bank, and W5N1 upgraded with two 4-WORK ctrls for the
+    // 4000 ticks after its storage stood (Nov 2026). With a reserve the
+    // ctrls are full size once the storage holds it, and there is one
+    // upgrader per `reserve` energy in the storage.
+    get reserve(): number | null {
+        return this.memory.reserve ?? null;
+    }
+
+    set reserve(n: number | null) {
+        if (n === null || n === undefined) delete this.memory.reserve;
+        else this.memory.reserve = n;
     }
 
     // Ctrl creeps wanted: one, and in a room whose metas give more than one
@@ -221,9 +243,13 @@ export class Hub extends Mission {
 
     // Energy capacity the Ctrl job sizes its body to, or null for Ctrl.spawn's
     // own rule (full size until the storage is under the reserve, small at
-    // RCL8). Subclasses (Thorhub) pin it small.
+    // RCL8). Subclasses (Thorhub) pin it small. With `reserve = n` the
+    // storage rule is the mission's: small under n, full size from n up.
     ctrlCap(room: Room): number | null {
-        return null;
+        const reserve = this.memory.reserve;
+        if (reserve === undefined) return null;
+        if (!room.storage?.my || room.controller!.level > 7) return null;
+        return room.storage.store.energy < reserve ? RCL2Energy : room.energyCapacityAvailable;
     }
 
     // One upgrader while some pile in the room holds kPileUpgrade energy.
@@ -247,7 +273,8 @@ export class Hub extends Mission {
             return super.status() + ` rcl:${lvl} no-spawn`;
         }
         const ctrls = room && room.meta.getSpots("ctrl").length > 1 ? ` ctrls:${this.nCtrls(room)}/${room.meta.getSpots("ctrl").length}` : "";
-        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}` : "";
+        const reserve = this.memory.reserve !== undefined ? ` reserve:${this.memory.reserve}` : "";
+        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}` : "";
         return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}` + haul;
     }
 }

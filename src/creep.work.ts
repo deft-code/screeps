@@ -2,6 +2,9 @@ import * as lib from 'lib';
 import { injecter } from 'roomobj';
 import { CreepRepair } from 'creep.repair';
 import { LegacyRet } from 'Tasker';
+import { defaultRewalker } from 'Rewalker';
+
+const rewalker = defaultRewalker();
 
 // Upgrade, reserve and harvest-spot tasks of the 2017 roles (startup,
 // worker, pioneer and the dead roles). First link of the legacy mixin
@@ -111,13 +114,18 @@ export class CreepWork extends CreepRepair {
       // (a step and an upgrade share a tick).
       if (move) {
         const park = this.upgradePark(controller)
-        if (park) this.movePos(park)
+        if (park && !this.movePos(park)) delete this.memory.upark
       }
       return controller.progress || 'MAX!'
     }
     if (move && err === ERR_NOT_IN_RANGE) {
       const park = this.upgradePark(controller)
-      return park ? this.movePos(park) : this.moveRange(controller)
+      // No walk to the parking tile (it was closed off after it was
+      // picked): forget it and close in on the controller instead.
+      const what = park && this.movePos(park)
+      if (what) return what
+      delete this.memory.upark
+      return this.moveRange(controller)
     }
     return false
   }
@@ -127,8 +135,12 @@ export class CreepWork extends CreepRepair {
   // first tile in range, as before). A parking tile is within 3 of the
   // controller and in nobody's way: no road or other structure on it (a
   // rampart of ours aside), not a spot a meta gives the ctrl job, no creep.
-  // The nearest to the creep is picked and kept in memory.upark while it
-  // stays free.
+  // The nearest to the creep by walk (one Rewalker search over every free
+  // tile, which also stores the walk) is picked and kept in memory.upark
+  // while it stays free. By walk, not by range: the nearest by range can be
+  // a tile no walk leads to (W5N1's 9,18, a swamp tile behind the
+  // extensions: a worker with a full load stood on the road at 7,16 asking
+  // for a path to it every tick, Nov 2026).
   //
   // Until Nov 2026 every upgrading creep stopped on the first tile in range,
   // which in W5N1 is the three-tile row between the storage and the
@@ -157,18 +169,17 @@ export class CreepWork extends CreepRepair {
       if (controller.pos.inRangeTo(x, y, 3) && free(x, y, false)) return new RoomPosition(x, y, room.name)
       delete mem.upark
     }
-    let best: RoomPosition | null = null
-    let bestCost = Infinity
+    const tiles: RoomPosition[] = []
     for (let x = controller.pos.x - 3; x <= controller.pos.x + 3; x++) {
       for (let y = controller.pos.y - 3; y <= controller.pos.y + 3; y++) {
-        if (!free(x, y, false)) continue
-        const cost = this.pos.getRangeTo(x, y) * 10 + controller.pos.getRangeTo(x, y)
-        if (cost >= bestCost) continue
-        bestCost = cost
-        best = new RoomPosition(x, y, room.name)
+        if (free(x, y, false)) tiles.push(new RoomPosition(x, y, room.name))
       }
     }
-    if (best) mem.upark = best.x * 50 + best.y
+    if (!tiles.length) return null
+    const i = rewalker.planWalk(this, tiles.map(pos => ({ pos, range: 0 })))
+    if (i < 0) return null
+    const best = tiles[i]
+    mem.upark = best.x * 50 + best.y
     return best
   }
 

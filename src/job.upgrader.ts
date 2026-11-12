@@ -7,6 +7,9 @@ import { CreepRepair } from "creep.repair";
 // upgrader on its own while a big energy pile lies in the room (ms.hub.ts
 // pileUpgraders), which taskRecharge picks up from.
 export const kEnergyPer = 100000;
+// A room with this much energy in its pool is full enough to lay an
+// upgrader (50 parts of the body cost under it).
+const kFullEnough = 4000;
 
 // Port of role.upgrader.js (2017 flag-team era, team.ts upgrader()) to the
 // 2022 mission/job system. A surplus sink: burns banked storage energy into
@@ -21,17 +24,25 @@ export const kEnergyPer = 100000;
 export class Upgrader extends JobRole {
     priority = -1;
 
-    static want(room: Room | undefined | null): number {
+    // `per`: storage energy per upgrader, kEnergyPer unless the mission
+    // banks less (Hub.reserve).
+    static want(room: Room | undefined | null, per = kEnergyPer): number {
         if (!room?.controller?.my) return 0;
         if (room.controller.level >= 8) return 0;
         const e = room.storage?.store.energy || 0;
-        if (e < kEnergyPer) return 0;
-        return e / kEnergyPer;
+        if (per <= 0 || e < per) return 0;
+        return e / per;
     }
 
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         const room = this.mission.room;
         if (!room) return [null, []];
+        // The body is sized from the energy in the pool at that moment
+        // (spawnold 'upgrader'), so wait for a full room, as Ctrl does: a
+        // one-spawn room whose pool was half empty laid a 2-WORK upgrader
+        // that then held its place for 1500 ticks (W5N1, Nov 2026). No
+        // upgrader body costs more than kFullEnough.
+        if (room.energyAvailable < Math.min(room.energyCapacityAvailable, kFullEnough)) return [null, []];
         return this.localSpawn(spawns, {});
     }
 

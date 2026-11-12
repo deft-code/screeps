@@ -68,7 +68,11 @@ export class CreepRepair extends CreepBuild {
         if (!this.intents.canWork()) return false;
         let repair = this.memory.repairid ? Game.getObjectById<Structure>(this.memory.repairid) : null;
         this.dlog('idle repair', repair);
-        if (!repair || !repair.hurts) {
+        // Kept while it is under the room's ceiling for it, not while it is
+        // short of hitsMax: a wall or rampart never reaches that, and until
+        // Nov 2026 a creep standing by one kept at it for as long as it
+        // stayed in range (kraken walls meant for 1000 hits stood at 6000).
+        if (!repair || !repairable(repair)) {
             this.dlog('New idle repair target');
             const repairPower = this.info.repair;
             repair = _(this.room.lookForAtRange(LOOK_STRUCTURES, this.pos, 3, true))
@@ -119,8 +123,9 @@ export class CreepRepair extends CreepBuild {
     // scale (repairScale, Infinity left out; ramparts and walls only in the
     // current wave, within kWaveBand hits of the lowest of them; the half
     // rounds up, so one candidate is itself): nearest by the Rewalker's walk to repair range
-    // (planWalk, which also stores the walk for the task), the lowest scale
-    // when no walk is found. Null with nothing to do.
+    // (planWalk, which also stores the walk for the task); the nearest of
+    // the better half when no walk leads to the worse one, the lowest scale
+    // when none leads anywhere. Null with nothing to do.
     repairPick(structs: Structure[], wear = kWearFraction): Structure | null {
         let hurt: Structure | null = null;
         let hurtScale = Infinity;
@@ -148,11 +153,23 @@ export class CreepRepair extends CreepBuild {
         const wave = scored.filter(x => !rampartish(x.struct) || x.struct.hits <= lowWall + kWaveBand);
         wave.sort((a, b) => a.scale - b.scale);
         const worst = wave.slice(0, Math.ceil(wave.length / 2)).map(x => x.struct);
-        // One already in reach needs no walk, so no search.
-        const near = _.find(worst, s => this.pos.inRangeTo(s, buildRange(s.pos)));
+        const rest = wave.slice(worst.length).map(x => x.struct);
+        // No walk to any of the worse half (walled in: the kraken's inner
+        // walls, ms.kraken.ts): the better half before giving up, so what
+        // can be reached is not starved by what cannot. The worst of all
+        // when there is no walk to anything.
+        return this.nearestRepair(worst) || this.nearestRepair(rest) || worst[0];
+    }
+
+    // The one of `structs` already in repair range (no walk, so no search),
+    // else the nearest by the Rewalker's walk to repair range, the walk
+    // stored for the task; null when there is no walk to any.
+    nearestRepair(structs: Structure[]): Structure | null {
+        if (!structs.length) return null;
+        const near = _.find(structs, s => this.pos.inRangeTo(s, buildRange(s.pos)));
         if (near) return near;
-        const i = rewalker.planWalk(this, worst.map(s => ({ pos: s.pos, range: buildRange(s.pos) })));
-        return i >= 0 ? worst[i] : worst[0];
+        const i = rewalker.planWalk(this, structs.map(s => ({ pos: s.pos, range: buildRange(s.pos) })));
+        return i >= 0 ? structs[i] : null;
     }
 
     // Repair `struct` up to `max`: by default kRepairChunk above where it
