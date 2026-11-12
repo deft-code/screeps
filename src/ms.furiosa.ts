@@ -46,8 +46,10 @@ declare global {
 //           is removed once questSwipe reports the room empty (false)
 // With no usable child flag she walks to within kIdleRange of the Furiosa flag.
 // While a mission's recruit stamp on her is fresh (MyPowerCreep.recruit:
-// Startup's `recruit = 'Furiosa'`, the fedex quest) this service only spawns
-// her and otherwise stands back; the mission drives her and renews her.
+// Startup's `recruit = 'Furiosa'`, the fedex quest, or its `operator`, the
+// startup quest) this service stands back; the mission drives her and renews
+// her. The fedex recruit stamps her only once spawned, so this service
+// spawns her for it; the operator stamps her first and spawns her itself.
 // Below kRenewBelow ticks to live she instead goes to the home power spawn to
 // renew (MyPowerCreep.runRenew); questSwipe also renews in passing (idleRenew).
 @register
@@ -77,16 +79,17 @@ export class Furiosa extends Service {
         if (!this.ensureHome()) return "low";
         const pc = this.creep;
         if (!pc.exists) return "low";
-        if (!pc.spawned) {
-            this.spawnCreep(pc);
-            return "low";
-        }
         // A mission has taken her for a quest (MyPowerCreep.recruit; Startup's
-        // fedex quest): it drives her, renewing included, until its stamp
-        // goes stale.
+        // fedex quest or operator): it drives her, renewing included, until
+        // its stamp goes stale. Startup's operator stamps her before she is
+        // spawned and spawns her itself, at its own home.
         const boss = pc.recruitedBy;
         if (boss) {
             this.lastStatus = `recruited by ${boss}`;
+            return "low";
+        }
+        if (!pc.spawned) {
+            this.spawnCreep(pc);
             return "low";
         }
         const home = this.homeName || pc.homeName;
@@ -133,22 +136,15 @@ export class Furiosa extends Service {
         return (children.length ? "no known child flag, " : "no child flags, ") + where;
     }
 
-    // Spawn an unspawned power creep at the home power spawn.
+    // Spawn an unspawned power creep at the home power spawn
+    // (MyPowerCreep.spawnIn). Logs a spawn and a failure at once, the
+    // cooldown every kLogPace ticks.
     spawnCreep(pc: MyPowerCreep): boolean {
-        const cd = pc.spawnCooldown;
-        if (cd > 0) {
-            if (Game.time % kLogPace === 0) debug.log(this.name, "spawn cooldown", Math.ceil(cd / 1000), "s left");
-            return false;
-        }
-        const ps = this.home && this.powerSpawn(this.home);
-        if (!ps) return false;
-        const err = pc.spawn(ps);
-        if (err === OK) {
-            debug.log(this.name, "spawned", pc.name, "at", ps.pos);
-            return true;
-        }
-        debug.log(this.name, "spawn failed", err, "at", ps.pos);
-        return false;
+        const home = this.homeName;
+        if (!home) return false;
+        const ret = pc.spawnIn(home);
+        if (ret.spawned || pc.spawnCooldown <= 0 || Game.time % kLogPace === 0) debug.log(this.name, pc.name, ret.status);
+        return ret.spawned;
     }
 
     // True when a home with a power spawn of ours is set (possibly just now).

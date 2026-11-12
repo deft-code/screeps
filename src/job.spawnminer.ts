@@ -3,6 +3,7 @@ import { register, Task2Ret } from "mycreep";
 import type { Mission } from "mission";
 import type { Meta_spawnsrc } from "metaboot";
 import { idleSite } from "metastruct";
+import { sourceWork } from "regen";
 
 // The miner of a Meta_spawnsrc (metaboot.ts): WORK and CARRY only, no MOVE.
 // Its spawn hatches it straight onto the meta's spot (spawnDirections), a
@@ -66,12 +67,22 @@ export class Spawnminer extends JobCreep {
         return 0;
     }
 
-    // The body `energy` buys: WORK first, up to kMaxWork, then CARRY up to
+    // The body `energy` buys: WORK first, up to maxWork, then CARRY up to
     // kMaxCarry, at least one of each.
-    static body(energy: number): BodyPartConstant[] {
-        const work = Math.max(1, Math.min(kMaxWork, Math.floor((energy - BODYPART_COST[CARRY]) / BODYPART_COST[WORK])));
+    static body(energy: number, maxWork = kMaxWork): BodyPartConstant[] {
+        const work = Math.max(1, Math.min(maxWork, Math.floor((energy - BODYPART_COST[CARRY]) / BODYPART_COST[WORK])));
         const carry = Math.max(1, Math.min(kMaxCarry, Math.floor((energy - work * BODYPART_COST[WORK]) / BODYPART_COST[CARRY])));
         return [..._.times(work, () => WORK), ..._.times(carry, () => CARRY)] as BodyPartConstant[];
+    }
+
+    // WORK parts worth having: kMaxWork, or what takes all of a source
+    // under PWR_REGEN_SOURCE (regen.ts: 9 at level 2). keep() compares
+    // body costs, so the miner is replaced by the bigger one once a regen
+    // has been seen on its source and the room affords it.
+    static maxWork(room: Room | null | undefined): number {
+        const id = Spawnminer.meta(room)?.targetid() as unknown as Id<Source> | undefined;
+        const src = id ? Game.getObjectById(id) : null;
+        return src ? Math.max(kMaxWork, sourceWork(src)) : kMaxWork;
     }
 
     static meta(room: Room | null | undefined): Meta_spawnsrc | null {
@@ -87,14 +98,14 @@ export class Spawnminer extends JobCreep {
         const coming = mission.roleHatches(kSpawnminerRole).length + mission.roleEggs(kSpawnminerRole).length;
         if (coming) return null;
         const miners = mission.roleCreeps(kSpawnminerRole).filter(m => m.c);
-        const best = bodyCost(Spawnminer.body(room.energyCapacityAvailable));
+        const best = bodyCost(Spawnminer.body(room.energyCapacityAvailable, Spawnminer.maxWork(room)));
         if (!miners.length) {
             // Someone else of ours is mining from the spot (a Startup
             // harvester, there before the spawn stood): it stays until the
             // room affords a miner that mines as well (kFullWork WORK, or
             // as many as it has), or it is about to die.
             const squatter = _.find(meta.spot.lookFor(LOOK_CREEPS), c => c.my && !c.spawning);
-            const work = Spawnminer.body(room.energyCapacityAvailable).filter(part => part === WORK).length;
+            const work = Spawnminer.body(room.energyCapacityAvailable, Spawnminer.maxWork(room)).filter(part => part === WORK).length;
             if (squatter && (squatter.ticksToLive || 0) > kSquatterLast
                 && work < Math.min(kFullWork, squatter.getActiveBodyparts(WORK))) return null;
             return mission.layEgg(kSpawnminerRole);
@@ -124,8 +135,8 @@ export class Spawnminer extends JobCreep {
         const spawn = Spawnminer.meta(room)?.spawn;
         if (!room || !spawn || spawn.spawning) return [null, []];
         const alive = this.mission.roleCreeps(this.role).some(m => m.c);
-        if (!alive) return [spawn, Spawnminer.body(Math.max(kMinEnergy, room.energyAvailable))];
-        const body = Spawnminer.body(room.energyCapacityAvailable);
+        if (!alive) return [spawn, Spawnminer.body(Math.max(kMinEnergy, room.energyAvailable), Spawnminer.maxWork(room))];
+        const body = Spawnminer.body(room.energyCapacityAvailable, Spawnminer.maxWork(room));
         if (bodyCost(body) > room.energyAvailable) return [null, []];
         return [spawn, body];
     }

@@ -85,6 +85,9 @@ export interface StartupMemory extends MissionMemory {
     roadMetas?: { [room: string]: string[] }
     // Name of a power creep recruited as a fedex (recruit = 'Furiosa').
     recruit?: string
+    // Name of a power creep recruited as the room's operator, the startup
+    // quest (operator = 'Lilith').
+    operator?: string
     // Pioneers per lifetime in place of kPioneers (pioneers = n).
     pioneers?: number
     // false: no toxic decoys for guarded route rooms (decoys = false).
@@ -284,6 +287,7 @@ export class Startup extends Mission implements HarvestMission {
         if (this.building()) this.drawRoad();
         this.keepHomeEnergy();
         this.runRecruit(controller);
+        this.runOperator(controller);
 
         super.run();
         return "normal";
@@ -358,6 +362,51 @@ export class Startup extends Mission implements HarvestMission {
                 this.recruitStatus = pc.questFedex(this.roomName, home, { hold: this.hold });
             }
         }
+    }
+
+    // `operator = '<power creep>'` (persisted; null releases): a power creep
+    // of ours boosts the room with the startup quest
+    // (MyPowerCreep.questStartup, startupquest.ts: enable power, regen the
+    // mined sources, operate a busy spawn and the extensions, haul, generate
+    // ops; renew trips to the home room's power spawn, ops topped up from
+    // the home stores) while the room is ours. Stamped and driven every tick
+    // like the recruit (the creep's own service, if any, stands back), and
+    // once the room is ours brought out at the home room's power spawn
+    // while unspawned and off its spawn cooldown (MyPowerCreep.spawnIn): no
+    // service of its own is needed. A creep that is also this mission's
+    // recruit is left to the recruit; one stamped by another mission is
+    // left alone. With the route
+    // held (hold) it waits in the home room, and on the road it stops in the
+    // room before a guarded one (gated) like the fedexes; a renew trip home
+    // waits there only while its ticks to live allow.
+    get operator(): string | null {
+        return this.smem.operator ?? null;
+    }
+
+    set operator(name: string | null) {
+        if (name) this.smem.operator = name;
+        else delete this.smem.operator;
+    }
+
+    operatorStatus = "";
+
+    runOperator(controller: StructureController | undefined | null) {
+        const name = this.smem.operator;
+        if (!name) {
+            this.operatorStatus = "";
+            return;
+        }
+        const pc = getPowerCreep(name);
+        const home = this.homeName;
+        if (name === this.smem.recruit) this.operatorStatus = "also the recruit; recruit wins";
+        else if (!pc.exists) this.operatorStatus = "no such power creep";
+        else if (!home) this.operatorStatus = "no home room";
+        else if (!controller?.my) this.operatorStatus = "waiting for the room";
+        // Stamped before it is spawned, so its own service (ms.furiosa.ts)
+        // does not bring it out at another power spawn the same tick.
+        else if (!pc.recruit(this.name)) this.operatorStatus = `taken by ${pc.recruitedBy}`;
+        else if (!pc.spawned) this.operatorStatus = pc.spawnIn(home).status;
+        else this.operatorStatus = pc.questStartup(this.roomName, { home, hold: this.hold, gate: (pos, dest) => this.gated(pos, dest) });
     }
 
     // A leftover storage, terminal or factory that still holds something:
@@ -741,8 +790,11 @@ export class Startup extends Mission implements HarvestMission {
         const razed = mem.razed ? ` razed:${mem.razed}` : "";
         const pcq = mem.recruit ? Memory.powerCreeps[mem.recruit]?.fedexq : undefined;
         const recruit = mem.recruit ? ` recruit:${mem.recruit}[${this.recruitStatus}${pcq ? `; trips:${pcq.trips || 0} hauled:${pcq.hauled || 0}` : ""}]` : "";
+        const opn = mem.operator ? Memory.powerCreeps[mem.operator]?.startq?.n : undefined;
+        const tally = opn ? `; ${_.map(opn, (v, k) => `${k}:${v}`).join(" ")}` : "";
+        const operator = mem.operator ? ` operator:${mem.operator}[${this.operatorStatus}${tally}]` : "";
         const guardedBy = routewatch.guardedBy(this);
         const route = ` route:${this.routeRooms().join(">")}${guardedBy ? ` GUARDED:${guardedBy}${routewatch.baited(this) ? " baited" : " holding"}` : ""}`;
-        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${this.decoys ? "" : " decoys:off"}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${route}${buy}`;
+        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${this.decoys ? "" : " decoys:off"}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${operator}${route}${buy}`;
     }
 }

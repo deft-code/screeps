@@ -5,7 +5,9 @@
 //   MyPowerCreep       one of mine, keyed by name, there whether or not it is
 //                      spawned: every PowerCreep intent with intent tracking,
 //                      one wrapper per power, home and birth rooms, Rewalker
-//                      walks, renewing, and the swipe quest (swipe.ts)
+//                      walks, spawning and renewing, and the quests: swipe
+//                      (swipe.ts), fedex (fedexquest.ts), startup
+//                      (startupquest.ts)
 //
 // getPowerCreep(name) hands out the MyPowerCreep for a name (one per global;
 // `exists` says whether the account has it), myPowerCreeps() lists mine.
@@ -24,6 +26,7 @@ import { IntentLog, issue, MyBaseCreep, walkRoom, walkTo } from "mybasecreep";
 import { Intents } from "intents";
 import * as swipe from "swipe";
 import { FedexQuestOpts, questFedex } from "fedexquest";
+import { questStartup, StartupQuestOpts } from "startupquest";
 import { minSwipePrice, swipeWorth, unitValue } from "swipeworth";
 
 declare global {
@@ -100,11 +103,17 @@ export abstract class TPowerCreep extends TAnyCreep<PowerCreep> {
         return this.powers[power]?.cooldown || 0;
     }
 
+    // Ops a use of the power costs at its level (POWER_INFO ops, a number or
+    // per level); 0 for a free power or one the creep lacks.
+    opsCost(power: PowerConstant): number {
+        const info = POWER_INFO[power] as { ops?: number | number[] };
+        return (_.isArray(info.ops) ? info.ops[this.powerLevel(power) - 1] : info.ops) || 0;
+    }
+
     // Usable now: known, off cooldown, and (when the power needs it) enough ops.
     powerReady(power: PowerConstant): boolean {
         if (!this.hasPower(power) || this.powerCooldown(power) > 0) return false;
-        const info = POWER_INFO[power] as { ops?: number | number[] };
-        const ops = _.isArray(info.ops) ? info.ops[this.powerLevel(power) - 1] : info.ops;
+        const ops = this.opsCost(power);
         return !ops || (this.store?.[RESOURCE_OPS] || 0) >= ops;
     }
 
@@ -214,6 +223,21 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
             if (!this.memory.home) this.memory.home = ps.room.name;
         }
         return err;
+    }
+
+    // Spawn at a power spawn of ours in `roomName` once the spawn cooldown
+    // (wall-clock) is over. A status string; `spawned` says it went out.
+    // Shared by the services and missions that bring a power creep out
+    // (ms.furiosa.ts, Startup's operator).
+    spawnIn(roomName: string): { spawned: boolean, status: string } {
+        const cd = this.spawnCooldown;
+        if (cd > 0) return { spawned: false, status: `spawn cooldown ${Math.ceil(cd / 1000)}s` };
+        const room = Game.rooms[roomName];
+        const ps = room && _.find(room.findStructs(STRUCTURE_POWER_SPAWN) as StructurePowerSpawn[], s => s.my);
+        if (!ps) return { spawned: false, status: `no power spawn in ${roomName}` };
+        const err = this.spawn(ps);
+        if (err === OK) return { spawned: true, status: `spawned at ${ps.pos}` };
+        return { spawned: false, status: `spawn failed ${err} at ${ps.pos}` };
     }
 
     renew(target: StructurePowerSpawn | StructurePowerBank): ScreepsReturnCode {
@@ -468,6 +492,15 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
             if (raised || this.shieldHere) return `shielded (${mem.shields || 0}/${kMaxShields})`;
         }
         return questFedex(this, destRoom, srcRoom, opts);
+    }
+
+    // --- startup: an operator boosts a young room (startupquest.ts) ---------------
+
+    // The startup quest's ladder in `roomName` (enable power, regen sources,
+    // operate the spawn and extensions, haul), its renew trips to opts.home
+    // and the opportunistic GENERATE_OPS. A status string.
+    questStartup(roomName: string, opts: StartupQuestOpts): string {
+        return questStartup(this, roomName, opts);
     }
 
     // --- renew ------------------------------------------------------------------
