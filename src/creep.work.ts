@@ -28,6 +28,9 @@ declare global {
     dropRoom?: string
     // Tick a harvester reached its spot (role.harvester).
     active?: number
+    // upgradePark: the tile (x * 50 + y) the creep is walking to, to
+    // upgrade from.
+    upark?: number
   }
   interface Creep {
     idleEmergencyUpgrade(): LegacyRet
@@ -37,6 +40,7 @@ declare global {
     taskReserveRoom(): LegacyRet
     taskReserve(controller?: StructureController | null): LegacyRet
     goUpgradeController(controller: StructureController | undefined | null, move?: boolean): LegacyRet
+    upgradePark(controller: StructureController): RoomPosition | null
     idleHarvest(): LegacyRet
     taskHarvestSpots(): LegacyRet
     taskHarvest(src?: Source | null, spot?: RoomPosition): LegacyRet
@@ -103,12 +107,69 @@ export class CreepWork extends CreepRepair {
     const err = this.upgradeController(controller)
     if (err === OK) {
       this.intents.setWork(controller)
+      // In range, but maybe in the way: keep walking to a parking tile
+      // (a step and an upgrade share a tick).
+      if (move) {
+        const park = this.upgradePark(controller)
+        if (park) this.movePos(park)
+      }
       return controller.progress || 'MAX!'
     }
     if (move && err === ERR_NOT_IN_RANGE) {
-      return this.moveRange(controller)
+      const park = this.upgradePark(controller)
+      return park ? this.movePos(park) : this.moveRange(controller)
     }
     return false
+  }
+
+  // Where to stand while upgrading `controller`, or null when the creep
+  // already stands well (or no tile is free: it then upgrades from the
+  // first tile in range, as before). A parking tile is within 3 of the
+  // controller and in nobody's way: no road or other structure on it (a
+  // rampart of ours aside), not a spot a meta gives the ctrl job, no creep.
+  // The nearest to the creep is picked and kept in memory.upark while it
+  // stays free.
+  //
+  // Until Nov 2026 every upgrading creep stopped on the first tile in range,
+  // which in W5N1 is the three-tile row between the storage and the
+  // controller's pocket: two ctrl spots and a pioneer on the third plugged
+  // it, and two 16-WORK pioneers stood behind them at range 4.
+  upgradePark (controller: StructureController): RoomPosition | null {
+    const room = controller.room
+    if (this.pos.roomName !== room.name) return null
+    const terrain = room.getTerrain()
+    const spots = room.meta.getSpots('ctrl')
+    const free = (x: number, y: number, mine: boolean) => {
+      if (x < 1 || x > 48 || y < 1 || y > 48) return false
+      if (terrain.get(x, y) & TERRAIN_MASK_WALL) return false
+      if (_.any(spots, s => s.x === x && s.y === y)) return false
+      if (_.any(room.lookForAt(LOOK_STRUCTURES, x, y), s => s.structureType !== STRUCTURE_RAMPART)) return false
+      return mine || !room.lookForAt(LOOK_CREEPS, x, y).length
+    }
+    const mem = this.memory
+    if (this.pos.inRangeTo(controller, 3) && free(this.pos.x, this.pos.y, true)) {
+      delete mem.upark
+      return null
+    }
+    if (mem.upark !== undefined) {
+      const x = Math.floor(mem.upark / 50)
+      const y = mem.upark % 50
+      if (controller.pos.inRangeTo(x, y, 3) && free(x, y, false)) return new RoomPosition(x, y, room.name)
+      delete mem.upark
+    }
+    let best: RoomPosition | null = null
+    let bestCost = Infinity
+    for (let x = controller.pos.x - 3; x <= controller.pos.x + 3; x++) {
+      for (let y = controller.pos.y - 3; y <= controller.pos.y + 3; y++) {
+        if (!free(x, y, false)) continue
+        const cost = this.pos.getRangeTo(x, y) * 10 + controller.pos.getRangeTo(x, y)
+        if (cost >= bestCost) continue
+        bestCost = cost
+        best = new RoomPosition(x, y, room.name)
+      }
+    }
+    if (best) mem.upark = best.x * 50 + best.y
+    return best
   }
 
   idleHarvest () {

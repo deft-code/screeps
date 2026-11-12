@@ -53,8 +53,10 @@ export class Upgrader extends JobRole {
             // Upgrade from wherever we stand (range 3), but keep closing
             // to range 2 so the range-3 ring stays free for through
             // traffic and the hauler; moving and upgrading share a tick.
-            c.goUpgradeController(ctrl, false);
-            if (!c.pos.inRangeTo(ctrl, 2)) c.moveRange(ctrl, { range: 2 });
+            // Since Nov 2026 it walks on to a parking tile off the roads
+            // and the ctrl spots instead (Creep.upgradePark): range 2 in
+            // W5N1 was the road into the controller's pocket.
+            c.goUpgradeController(ctrl, true);
             return "wait";
         }
         c.taskRecharge();

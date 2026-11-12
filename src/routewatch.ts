@@ -14,7 +14,8 @@ import * as debug from "debug";
 //   watchRoute(m, rooms)  every tick: each room in sight is checked for an
 //       armed creep (ATTACK/RANGED_ATTACK) of another player (not keepers,
 //       invaders or allies) and the radar is asked for the rooms not in
-//       sight. A sighting is kept in Memory.missions[m].guard[room] =
+//       sight (keeper rooms are skipped: armed creeps there hunt keepers).
+//       A sighting is kept in Memory.missions[m].guard[room] =
 //       [player, tick], cleared when the room is seen clear, and lapses
 //       after kGuardTTL ticks unseen.
 //   guardedRooms(m), guardedBy(m)  the rooms held, and "<room> by <player>".
@@ -51,7 +52,15 @@ const kDecoyMargin = 3;
 export function watchRoute(m: Mission, rooms: string[]) {
     const guard = m.memory.guard || {};
     const blind: string[] = [];
+    const rewalker = defaultRewalker();
     for (const name of rooms) {
+        // A keeper room is nobody's to guard: the armed player creeps in it
+        // hunt keepers. mocnyFull's attacker and healer pair in W4N4 held
+        // the whole mission at home until this (Nov 2026).
+        if (rewalker.isKeeperRoom(name)) {
+            delete guard[name];
+            continue;
+        }
         const room = Game.rooms[name];
         if (!room) {
             blind.push(name);
