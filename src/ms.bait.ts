@@ -105,7 +105,7 @@ export class Bait extends Mission {
         const n = q?.n || {};
         const hits = pc.spawned ? ` hits:${pc.hits}/${pc.hitsMax} ttl:${pc.ticksToLive}` : "";
         const tally = ` shields:${n.shield || 0} fortifies:${n.fortify || 0} hops:${n.hop || 0} ops:${n.ops || 0} dmg:${n.dmg || 0} baited:${n.baited || 0}t trips:${n.trips || 0}`;
-        const misses = n.miss ? ` misses:${n.miss}` : "";
+        const misses = (n.side ? ` sidesteps:${n.side}` : "") + (n.miss ? ` misses:${n.miss}` : "");
         const cost = q?.free === undefined ? "" : ` shieldcost:${q.free ? "free" : "energy"}`;
         return out + ` pc:${pc.name}${hits} doing:[${this.lastStatus}]${tally}${misses}${cost}`;
     }

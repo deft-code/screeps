@@ -36,6 +36,15 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 //               stays in the shield. Until 12 Nov 2026 the hop went one
 //               tile toward the nearest target instead, which walked a
 //               ranger that kept its range back to the room's edge.
+//             shielded with no hop open from her tile at all (pinned: a
+//               target at its full reach on one side, the room's edge or
+//               terrain on the other) and the shield on its last tick: a
+//               step to a neighbouring tile that has a hop open, no worse
+//               under fire than hers (the sidestep). The shield there
+//               stands a tick after she arrives, the same one shot a
+//               shield renewed in place costs, and from there the hops,
+//               which cost none, go on. At W5N3's 23,2 with the ranger at
+//               25,5 she stood for 250 ticks losing 170 hits per shield.
 //             shielded and the shield's rampart under its full hits:
 //               PWR_FORTIFY on it (5 ops, invulnerable 2 ticks at level 2).
 //   bait    targets in the room, none in reach: within kEarlyRange of the
@@ -135,6 +144,8 @@ const kBaitRings = 3;
 const kStepRange = 3;
 // The early shield goes up this far outside the nearest target's reach.
 const kEarlyRange = 2;
+// The sidestep is taken with this many ticks of the shield left, or fewer.
+const kSideTicks = 1;
 // The wait spot: searched this far from the room's centre, this far off the edges.
 const kSpotRange = 15;
 const kSpotEdge = 3;
@@ -485,6 +496,13 @@ function guard(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], 
             count(mem, "hop");
             return `guard: hop to ${hop.x},${hop.y}`;
         }
+        if (!hop && effectLeft(shield, PWR_SHIELD) <= kSideTicks) {
+            const side = sideTile(me, room, hs);
+            if (side && step(me, side)) {
+                count(mem, "side");
+                return `guard: sidestep to ${side.x},${side.y}`;
+            }
+        }
     }
     if (fortifyDue(me, shield)) {
         if (me.fortify(shield) === OK) {
@@ -493,6 +511,38 @@ function guard(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], 
         }
     }
     return `guard: shielded ${shield.hits} (${effectLeft(shield, PWR_SHIELD)}t)`;
+}
+
+// The hops open from `pos`: the tiles beside it out of every target's reach
+// that a shield can stand on (by terrain; what stands on them is the hop's
+// to check).
+function hopsFrom(room: Room, pos: RoomPosition, hs: Creep[]): number {
+    const terrain = room.getTerrain();
+    let n = 0;
+    for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+            if (!dx && !dy) continue;
+            const x = pos.x + dx;
+            const y = pos.y + dy;
+            if (x < 0 || y < 0 || x > 49 || y > 49 || terrain.get(x, y) === TERRAIN_MASK_WALL) continue;
+            const p = new RoomPosition(x, y, room.name);
+            if (shieldable(p) && !_.any(hs, h => reaches(h, p))) n++;
+        }
+    }
+    return n;
+}
+
+// The sidestep (see the header): pinned, the neighbouring tile with the
+// most hops open, nearer the room's middle on a tie, where the targets
+// deal no more than on hers. null when a hop is open from her own tile
+// (hopTile's business, taken or not) or no neighbour has one.
+function sideTile(me: MyPowerCreep, room: Room, hs: Creep[]): RoomPosition | null {
+    const here = me.pos!;
+    if (hopsFrom(room, here, hs)) return null;
+    const dmg = damageAll(hs, here);
+    const tiles = neighbours(room, me).filter(p => shieldable(p) && !rampartAt(p) && damageAll(hs, p) <= dmg && hopsFrom(room, p, hs) > 0);
+    const best = _.max(tiles, p => hopsFrom(room, p, hs) * 100 - p.getRangeTo(25, 25)) as RoomPosition | number;
+    return typeof best === "number" ? null : best;
 }
 
 // --- spots --------------------------------------------------------------------------------

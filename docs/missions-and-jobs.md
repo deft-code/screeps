@@ -614,7 +614,12 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   each time the shield power is ready (toward the target until 12 Nov 2026:
   that walked a ranger keeping its range back to the room's edge) and the
   exposure when they close in again (one tick, budgeted two) keeps her
-  over the floor; else PWR_FORTIFY a damaged shield. GENERATE_OPS when no
+  over the floor; pinned (no tile out of reach beside her that a shield can
+  stand on: a target at its full reach, the room's edge behind her) and
+  the shield on its last tick, a sidestep to a neighbouring tile that has
+  one, no worse under fire (the shot it costs is the one a shield renewed
+  in place costs; she lost 170 hits per shield standing at W5N3's 23,2);
+  else PWR_FORTIFY a damaged shield. GENERATE_OPS when no
   other power went out.
 - The engine charges PWR_SHIELD no energy (POWER_INFO lists 100); the quest
   carries 300 energy and 300 ops until its first shield proves it free
