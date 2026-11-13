@@ -24,6 +24,9 @@ import { findSpawns } from "spawnold";
 //   memory.home to the spawning room and roleBootstrap works in `home`.
 @register
 export class Pioneer extends Startup {
+    // Behind the home room's own eggs (see Fedex.priority).
+    priority = -1;
+
     // Takes hand-outs only in the room it was sent to build.
     donatable(): number {
         if (this.pos.roomName !== this.mission.roomName) return 0;

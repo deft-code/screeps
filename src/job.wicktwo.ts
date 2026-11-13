@@ -22,6 +22,14 @@ import type { AssaultTwo } from "ms.assaulttwo";
 // mission asks too while the wick is an egg) and takes one from a lab that
 // holds enough. The mission lays no wick while the home is short of boosts
 // (AssaultTwo.boostsInStock).
+// Stocked is not loaded: the Chemist still has to carry each boost and its
+// energy into a lab, and a wick that took them one by one stood beside a
+// lab for the rest with its 1500 ticks running. So with no boost on it yet
+// it takes none until every one it wants is ready in its lab, and renews
+// at a spawn of the room meanwhile (renewWait). Only then: renewCreep
+// strips every boost a creep has, so a wick with one on never renews. With
+// a boost no lab could be claimed for, there is no waiting for them all
+// and they are taken as they come, as before 12 Nov 2026.
 //
 // Then, by the mission's mode:
 //   stage / retreat / plan / pause, or the flag held blue: walk to the
@@ -107,6 +115,8 @@ const kIgnored: StructureConstant[] = [STRUCTURE_ROAD, STRUCTURE_CONTROLLER, STR
 // Mass attack damage per RANGED_ATTACK_POWER at range 0..3 (engine
 // rangedMassAttack: 10, 4, 1 a part).
 const kMassFactor = [1, 1, 0.4, 0.1];
+// The engine's SPAWN_RENEW_RATIO (the typings lack it).
+const kRenewRatio = 1.2;
 const kEscapePlain = 1;
 const kEscapeSwamp = 5;
 
@@ -289,20 +299,24 @@ export class Wicktwo extends JobCreep {
     // At home with boosts missing: ask the labs for each (every tick: a
     // lab's boost claim lasts 15 ticks) and take one from a lab that holds
     // enough mineral and energy for the bare parts, waiting beside the
-    // first lab asked otherwise.
+    // first lab asked otherwise. With no boost on yet, none is taken until
+    // all are ready, and the wait is spent renewing (file header).
     boost(): Task2Ret {
         const c = this.c;
-        let missing = this.missingBoosts();
-        // A MOVE boost at the head of the list goes on first: until it is
-        // the hatchling crawls, so it waits at that lab and asks for nothing
-        // else (Wickthree).
-        if (missing[0]?.part === MOVE) missing = [missing[0]];
-        const asked = missing.map(b => ({ b, lab: c.room.requestBoost(b.boost, !!b.nearSpawn) as StructureLab | null }));
-        const ready = _.find(asked, ({ b, lab }) => {
+        const all = this.missingBoosts().map(b => ({ b, lab: c.room.requestBoost(b.boost, !!b.nearSpawn) as StructureLab | null }));
+        const isReady = ({ b, lab }: { b: Boost, lab: StructureLab | null }) => {
             if (!lab || lab.mineralType !== b.boost) return false;
             const n = Wicktwo.bare(c.body, b.part);
             return lab.mineralAmount >= n * LAB_BOOST_MINERAL && lab.store.energy >= n * LAB_BOOST_ENERGY;
-        });
+        };
+        const bare = !_.any(c.body, p => p.boost);
+        if (bare && _.every(all, a => a.lab) && !_.every(all, isReady)) return this.renewWait();
+        // A MOVE boost at the head of the list goes on first: until it is
+        // the hatchling crawls, so it waits at that lab (Wickthree). The
+        // others stay asked for, so their labs are still claimed and loaded
+        // when it gets to them.
+        const asked = all[0]?.b.part === MOVE ? [all[0]] : all;
+        const ready = _.find(asked, isReady);
         const lab = ready?.lab || _.first(_.compact(asked.map(a => a.lab)));
         if (!lab) return "wait";
         if (!this.pos.isNearTo(lab)) {
@@ -314,6 +328,32 @@ export class Wicktwo extends JobCreep {
             if (err !== OK) this.log("boost", ready.b.boost, "at", lab, "failed", err);
             else this.log("boosted", ready.b.boost, "at", lab);
         }
+        return "wait";
+    }
+
+    // Waiting for the boosts, none on yet: beside a spawn of the room that
+    // is not spawning (the nearest; one it already stands beside first),
+    // renewed each tick the whole bonus fits under the 1500 cap and the
+    // room has the energy (floor(600 / parts) ticks for ceil(cost / 2.5 /
+    // parts) energy: 12 ticks for 42 energy on a 50-part wick). With every
+    // spawn busy it waits beside the nearest.
+    renewWait(): Task2Ret {
+        const c = this.c;
+        const spawns = c.room.find(FIND_MY_SPAWNS);
+        const idle = spawns.filter(s => !s.spawning);
+        const spawn = _.find(idle, s => this.pos.isNearTo(s)) || this.pos.findClosestByRange(idle.length ? idle : spawns);
+        if (!spawn) return "wait";
+        if (!this.pos.isNearTo(spawn)) {
+            this.moveTarget(spawn, 1);
+            return "wait";
+        }
+        if (spawn.spawning) return "wait";
+        const parts = c.body.length;
+        const gain = Math.floor(kRenewRatio * CREEP_LIFE_TIME / CREEP_SPAWN_TIME / parts);
+        const cost = Math.ceil(kRenewRatio * bodyCost(c.body.map(p => p.type)) / CREEP_SPAWN_TIME / parts);
+        if ((c.ticksToLive || CREEP_LIFE_TIME) + gain > CREEP_LIFE_TIME || c.room.energyAvailable < cost) return "wait";
+        const err = spawn.renewCreep(c);
+        if (err !== OK) this.dlog("renew at", spawn, "failed", err);
         return "wait";
     }
 

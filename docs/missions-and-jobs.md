@@ -499,7 +499,7 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          ├─ Wickthree @register            (job.wickthree.ts) AssaultThree's fighter (1 Nov 2026): Wicktwo on 6 TOUGH, 10 MOVE, 21 RANGED_ATTACK, 13 HEAL (6960; the 50-part cap, so
          │                                                 not the 22 RANGED_ATTACK asked for) with static boosts() = XZHO2 on the MOVE first (nearSpawn) then Wicktwo's, and
          │                                                 spawnNearLabs = true. Nothing else of its own.
-         ├─ Wicktwo @register              (job.wicktwo.ts) AssaultTwo's fighter and the wick family's base (31 Oct 2026): fixed 4 TOUGH, 25 MOVE, 12 RANGED_ATTACK, 9 HEAL (5340) from the home room (readySpawn;
+         ├─ Wicktwo @register              (job.wicktwo.ts) [boosts: with none on yet it takes none until every wanted one is ready in its lab (mineral and energy), renewing at a spawn of the room meanwhile (renewWait; renewCreep strips boosts, so a boosted wick never renews; a boost with no lab to claim falls back to taking them as they come), 12 Nov 2026] AssaultTwo's fighter and the wick family's base (31 Oct 2026): fixed 4 TOUGH, 25 MOVE, 12 RANGED_ATTACK, 9 HEAL (5340) from the home room (readySpawn;
          │                                                 with the subclass's spawnNearLabs a home spawn with a lab within 2 when any has, and spawnDirections() (read by spawn.ts
          │                                                 runSpawns) steps the hatchling out beside the lab holding or claimed for its first boost),
          │                                                 priority 3. start(): escape() first: in a foreign room in safe mode (every action of ours but moving is blocked there,

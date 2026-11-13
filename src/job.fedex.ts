@@ -53,6 +53,14 @@ declare global {
 
 @register
 export class Fedex extends Trucker {
+    // Behind the home room's own eggs (the spawn daemon's eggOrder: the
+    // hauler is 9, everything unmarked 0). An egg ahead in the order books
+    // its body's energy whether or not its spawn is free, so a queue of
+    // fedexes and pioneers for another room, all at 0 and older, kept
+    // W3N4's chemist egg from ever seeing its cost on hand, and the labs
+    // an assault's wick waited on went unfilled (12 Nov 2026).
+    priority = -1;
+
     // Only from the home room, where the first load is.
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         const pool = spawns.filter(s => s.room.name === this.srcName);

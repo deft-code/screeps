@@ -12,8 +12,8 @@ Two spawners exist. Only the first is live.
 ## SpawnDaemon (`runSpawns`)
 
 1. Eggs = shuffled names with `nest === "egg"`, sorted by `eggOrder`: higher
-   `MyCreep.priority` first (Reboot 10, Hauler 9, Srcer 8, others 0), then
-   older eggs first in 500-tick buckets.
+   `MyCreep.priority` first (Reboot 10, Hauler 9, Srcer 8, others 0,
+   Pioneer and Fedex -1), then older eggs first in 500-tick buckets.
 2. `[spawn, body] = mycreep.spawn(shuffledSpawns)`. Each job decides its own
    spawn and body. A `null` spawn means "cannot spawn now".
 3. Per-room `usedEnergy` accumulates body costs so several eggs do not all
@@ -104,9 +104,14 @@ rooms the 50-part cap. `wolf` (`per: [ATTACK]`,
   room itself; `Startup.body(ecap, 6)`, so the energyDef branch stops at 6 WORK/CARRY
   pairs (20 parts, 1300 energy).
 - **Egg order** (`spawn.ts eggOrder`): higher `priority` first (Reboot 10,
-  Hauler 9, Srcer 8, Scout 7, Mini 7, Micro 7, Pup 7, everything else 0, Trucker/Upgrader/CtrlHauler -1), then older first in
+  Hauler 9, Spawnminer 9, Srcer 8, Scout 7, Mini 7, Micro 7, Pup 7, Toxic 7, Skhunter 7, the wicks 3, everything else 0 (Chemist among them), Pioneer/Fedex/Upgrader/CtrlHauler -1), then older first in
   500-tick buckets. Priorities are plain numbers compared by subtraction, so
-  negative values work and sort after 0.
+  negative values work and sort after 0. The order decides more than who
+  goes first: an egg books its body's energy against its room
+  (`usedEnergy`) whether or not its spawn is free, so every egg behind it
+  sees that much less. Pioneer and Fedex went to -1 on 12 Nov 2026: a
+  queue of them for W5N1, at 0 and older, had W3N4's chemist egg waiting
+  on energy it never saw, with the labs unfilled and a wick waiting on them.
 - **Reboot**: same shape but sized from `energyAvailable`, so it spawns
   immediately with whatever is in the spawn; the spawn is a random one in the
   mission room, or any spawn if the room has none.
