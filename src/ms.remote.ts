@@ -237,7 +237,7 @@ export class Remote extends Farm {
         for (const r of planner.sources(room.find(FIND_SOURCES))) {
             debug.log(this.name, "leg", r.leg, "steps", r.steps, "ops", r.ops, "incomplete", r.incomplete, "metas", r.metas.length);
         }
-        if (room.controller) {
+        if (room.controller && this.ctrlLeg()) {
             const r = planner.controller(room.controller);
             debug.log(this.name, "leg", r.leg, "steps", r.steps, "ops", r.ops, "incomplete", r.incomplete, "metas", r.metas.length);
         }
@@ -245,6 +245,13 @@ export class Remote extends Farm {
         this.memory.legSteps = planner.longestLeg;
         this.memory.planned = Game.time;
         debug.log(this.name, "planMetas used", Game.cpu.getUsed() - start, "cpu");
+        return true;
+    }
+
+    // Is a road leg to the controller planned (RemotePlanner.controller:
+    // swamp tiles only, inside the remote room)? It is the reservers' walk.
+    // ClaimedRemote, which has none, says no.
+    ctrlLeg(): boolean {
         return true;
     }
 

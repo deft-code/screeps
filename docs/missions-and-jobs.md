@@ -162,6 +162,9 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               claimed instead of reserved. Overrides reserve(): controller ours -> upkeep rule; free and GCL has a slot ->
                                                               nJobs(Claimer, 1, 600) (none while armed hostiles are there, none for a room someone owns); GCL full ->
                                                               Remote.reserve(). Upkeep rule: nJobs(Upkeep, 1) while level < 2 or ticksToDowngrade < 3000 (needsUpkeep; kDowngradeSoon, 500 until 12 Nov 2026, when two 19-CLAIM creeps of Robalian's took W4N1 from RCL2 at 2215 to RCL1 at 816 in one tick and the 1000-tick block outlasted it: a timer of T leaves T - 2400 when the block lifts), and none while upgradeBlocked exceeds 50 x route distance from home (blockedWait; a flat 150 before).
+                                                              No controller leg: ctrlLeg() answers false, so planMetas() skips RemotePlanner.controller()
+                                                              (the swamp roads of the reservers' walk, 1500 energy a tile), and dropCtrlLeg() takes an
+                                                              rroad_<room>_ctrl an earlier plan tracked out of the room and out of memory.metas.
                                                               Controller wall (keepWall, every tick the room is ours): planWall() plans Meta_ctrlwall
                                                               (metactrlwall.ts) as ctrlwall_<room> once memory.metas exists; staffWall(): nJobs(Graffiti, 1)
                                                               at RCL2+, no armed hostile, while a ring wall is missing or under 8000 hits (wallLeft, counted

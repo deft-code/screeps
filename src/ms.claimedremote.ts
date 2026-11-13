@@ -48,6 +48,7 @@ interface ClaimedRemoteMemory extends MissionMemory {
 //   spare, one claimer at a time (job.claimer.ts, which also attacks a
 //   foreign reservation down); with GCL full the mission reserves as a
 //   Remote does until a slot opens.
+// - no road leg to the controller (ctrlLeg): that is the reservers' walk.
 // - an upkeep (job.upkeep.ts: WORK, CARRY, MOVE, MOVE; harvest until full,
 //   upgrade until empty) is laid whenever the claimed controller is below
 //   RCL2 or will downgrade within kDowngradeSoon ticks, one at a time,
@@ -138,7 +139,36 @@ export class ClaimedRemote extends Remote {
 
     run(): Priority {
         if (this.windingDown && this.cmem.unwall) this.dropWall();
+        if (!this.windingDown) this.dropCtrlLeg();
         return super.run();
+    }
+
+    // No road leg to the controller: nothing of this mission walks there
+    // but a claimer, once, and the upkeep and graffiti, which stop at range
+    // 3; the leg is a Remote's reservers' walk, and its swamp roads cost
+    // 1500 energy a tile (W5N2 sited two, 12 Nov 2026). While GCL is full
+    // and the mission reserves as a Remote, its reservers do without.
+    ctrlLeg(): boolean {
+        return false;
+    }
+
+    // A plan from before that rule (or from the Remote this mission evolved
+    // from) still holds the leg: take its meta out of the room and out of
+    // the tracked names. The room's traffic replan removes the road sites
+    // on the tiles it drops; a road already built decays.
+    dropCtrlLeg() {
+        const tracked = this.memory.metas;
+        if (!tracked) return;
+        const name = `rroad_${this.roomName}_ctrl`;
+        for (const roomName in tracked) {
+            if (!_.contains(tracked[roomName], name)) continue;
+            const man = getMetaManager(roomName);
+            man.deleteMeta(name);
+            man.save();
+            _.pull(tracked[roomName], name);
+            if (!tracked[roomName].length) delete tracked[roomName];
+            debug.log(this.name, "dropped the controller leg", name, "from", roomName);
+        }
     }
 
     get wallName(): string {
