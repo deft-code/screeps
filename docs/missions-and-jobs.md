@@ -527,9 +527,11 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 mode the tick their spawn was hit), then healSelf while a tower with
          │                                                 energy is in the room and we are whole, else heal.ts healIdle with overheal while an enemy creep is within 3.
          │   └─ Ballerina @register        (job.ballerina.ts) Wicktwo on the Crow body with wantedBoosts() = []: laid by AssaultTwo once the target is tower-free.
-         │   └─ Coredrillone @register     (job.coredrillone.ts) InvaderCoreOne's fighter (12 Nov 2026): Coredrillthree on the Wickone body (2 TOUGH, 25 MOVE, 18 RANGED_ATTACK, 5 HEAL, 5220) with
-         │                                                 XGHO2, XLHO2 and XKHO2 (720 a shot; one tower's 600 lands as 180, under the 240 healed), no MOVE boost and no spawn beside the
-         │                                                 labs. afterCore() decides every tick: the mission lists a target -> wreck() (memory.retire = false), else recycleAt(originSpawn).
+         │   └─ Coredrillone @register     (job.coredrillone.ts) InvaderCoreOne's fighter (12 Nov 2026): Coredrillthree on 4 TOUGH, 25 MOVE, 15 RANGED_ATTACK, 6 HEAL (5040) with
+         │                                                 XGHO2, XLHO2 and XKHO2 (600 a shot; one tower's 600 lands as 180, under the 288 healed), no MOVE boost and no spawn beside the
+         │                                                 labs. Two drills on the Wickone body (2 TOUGH, 5 HEAL) died on the spot: the pre-heal went by the tower's energy, the core refilled
+         │                                                 the empty tower and it fired the same tick, and one unhealed shot broke the TOUGH for good; the wicks and drills now pre-heal
+         │                                                 while a tower stands at all, and four TOUGH hold a second shot (13 Nov 2026). afterCore() decides every tick: the mission lists a target -> wreck() (memory.retire = false), else recycleAt(originSpawn).
          │   └─ Coredrillthree @register   (job.coredrillthree.ts) InvaderCoreThree's fighter (5 Nov 2026): Wickthree with every boost (wantedBoosts() = boosts(true)). start(): core gone ->
          │                                                 afterCore(): memory.retire decided once (ticksToLive > 500): recycleAt(originSpawn), else wreck(): beside the mission's first
          │                                                 target, else the nearest rampart (goal, a TStruct), Wicktwo.reposition around it; bare at home -> boost(); else onto the
@@ -647,7 +649,7 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   trip has her home. Leaving with a target close (within 2 of its
   reach) she leapfrogs out (`leaveUnderFire`): in her shield until the
   shield power is ready, then a hop along a path to the exit toward
-  home (searched in the room, tiles in the targets' reach dear), and the
+  home (planned once in the room with the tiles in the targets' reach dear, then kept: a fresh search each hop changed sides of a wall as the ranger followed, and she hopped back and forth; redone only when its next step is in reach and it is 50 ticks old), and the
   next shield there; while that step is in reach, only on the shield's
   last tick and where the fire is no worse. Until 13 Nov 2026 she re-shielded where she
   stood while under twice her floor, which mid-room is always: a heal trip

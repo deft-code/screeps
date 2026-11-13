@@ -33,8 +33,8 @@ import type { InvaderCoreThree } from "ms.invadercorethree";
 //   3. wrecking: a mass attack while it would hit anything.
 //   4. idleRanged: any enemy creep within 3 not under such a rampart, the
 //      armed before the unarmed, the nearest of them.
-// Healing as the wick: self every tick while the core stands and a tower
-// has energy, else the idle cascade (heal.ts healIdle).
+// Healing as the wick: self every tick while the core and a tower stand,
+// else the idle cascade (heal.ts healIdle).
 const kStayTTL = 500;
 
 declare global {
@@ -145,7 +145,10 @@ export class Coredrillthree extends Wickthree {
         if (!c) return;
         this.fireDrill();
         const m = this.coreMission;
-        const underFire = !!m && !m.coreDead && this.towerThreat(c.room);
+        // Every tick the core stands and a tower with it, whatever energy
+        // the tower shows: the core refills an empty one and it fires in
+        // the same tick (see Coredrillone).
+        const underFire = !!m && !m.coreDead && this.towerStands(c.room);
         if (!c.hurts && underFire && healSelf(c)) return;
         const near = _.any(c.room.enemies || c.room.find(FIND_HOSTILE_CREEPS), e => this.pos.inRangeTo(e, kShotRange));
         healIdle(c, near);

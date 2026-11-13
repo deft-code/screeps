@@ -63,8 +63,8 @@ import type { AssaultTwo } from "ms.assaulttwo";
 // rooms popped safe mode the tick their spawn took damage, and a wick
 // that cannot heal under towers is lost; the spawn's turn comes once the
 // towers are gone.
-// Healing (after()): self every tick while a tower with energy is in the
-// room or the wick is hurt; else the idle cascade (heal.ts healIdle:
+// Healing (after()): self every tick while a hostile tower stands in the
+// room (with energy or not, since 13 Nov 2026) or the wick is hurt; else the idle cascade (heal.ts healIdle:
 // adjacent hurt friendly, rangedHeal within 3), ending in self-heal while
 // an enemy creep is within 3.
 //
@@ -608,7 +608,10 @@ export class Wicktwo extends JobCreep {
         const m = this.assaultMission;
         const inTarget = !!m && this.pos.roomName === m.roomName;
         this.fire(inTarget ? m.targets() : [], inTarget);
-        if (!c.hurts && this.towerThreat(c.room) && healSelf(c)) return;
+        // While a tower stands, with energy or not: an empty one is filled
+        // and fires in the same tick, and a shot that lands unhealed
+        // breaks the TOUGH parts for good (see Coredrillone).
+        if (!c.hurts && this.towerStands(c.room) && healSelf(c)) return;
         const near = _.any(c.room.enemies || c.room.find(FIND_HOSTILE_CREEPS), e => !e.keeper && this.pos.inRangeTo(e, kShotRange));
         healIdle(c, near);
     }
