@@ -22,7 +22,10 @@ import { roomToCoord, roomFromCoord, roomKind, Kind, RoomIntel } from "intel";
 // hauls the piles and tombstones home; kHarvesters Skharvesters
 // (job.skharvester.ts) mine the sources from the rsrc metas below, and
 // Sktruckers (job.sktrucker.ts) carry their containers home, as many as
-// there are containers holding kTruckEnergy or more. Each is
+// there are containers holding kTruckEnergy or more, none laid while an
+// armed non-keeper enemy is in the room (threatened: the ones alive carry
+// their load home and wait there, and a new one would only join them;
+// since 12 Nov 2026). Each is
 // paced (paceNJobs(x, n, kPace): n at a time, one egg per kPace / (n+1)
 // ticks while under that), so a death is replaced at the next rate tick
 // rather than keeping the spawn busy; kPace is a lifetime less the spawn and
@@ -356,7 +359,7 @@ export class SkFarm extends Mission implements HarvestMission, ProspectMission {
         this.paceNJobs(Skvulture, 1, kPace);
         if (this.harvesting) {
             if (!this.threatened && !coreThreat) this.paceNJobs(Skharvester, kHarvesters, kPace);
-            this.paceNJobs(Sktrucker, this.containers().filter(k => k.store.energy >= kTruckEnergy).length, kPace);
+            if (!this.threatened) this.paceNJobs(Sktrucker, this.containers().filter(k => k.store.energy >= kTruckEnergy).length, kPace);
         }
         this.prospect();
         this.wolves();
