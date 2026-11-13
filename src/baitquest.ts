@@ -83,7 +83,11 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 // renewBelow) she latches a renew trip to opts.home's power spawn, until
 // kRenewedTTL. Leaving (renew, heal, reload or a pause) she stays in a
 // standing shield while a target reaches her and raises up to kMaxTurtle
-// more in a row (the renew trip only while its ticks allow), then walks out.
+// more in a row (the renew trip only while its ticks allow), then walks
+// out; under twice the floor she goes on raising them instead, since the
+// walk out under fire is what the floor measures.
+// No shield stands one step from the room's edge (shieldable): she does not
+// bait, hop or cast there, and caught there she steps inward first.
 // Away from the target room she does not raise shields: walks go through
 // the Rewalker, which keeps clear of hostile reach by cost. Walks inside
 // the target room are searched in that room alone (walkIn).
@@ -296,6 +300,15 @@ function walkIn(me: MyPowerCreep, pos: RoomPosition, range: number): WalkReturnC
     return walkTo(me, pos, range, kRoomWalk);
 }
 
+// Can a shield stand on the tile? The game builds no rampart one step from
+// a room's edge (utils.checkConstructionSite: only with terrain wall on the
+// edge beside it), and PWR_SHIELD answers OK there and raises nothing, with
+// no cooldown either. At W5N3's 1,21 she cast one a tick for 23 ticks and
+// lost 3400 hits to the ranger she had pushed to the border (12 Nov 2026).
+function shieldable(pos: RoomPosition): boolean {
+    return pos.x > 1 && pos.x < 48 && pos.y > 1 && pos.y < 48;
+}
+
 function rampartAt(pos: RoomPosition): StructureRampart | undefined {
     return _.find(pos.lookFor(LOOK_STRUCTURES), s => s.structureType === STRUCTURE_RAMPART) as StructureRampart | undefined;
 }
@@ -317,7 +330,7 @@ function canShield(me: MyPowerCreep, mem: BaitQuestMemory): boolean {
     if (me.intents.has("power") || !me.powerReady(PWR_SHIELD)) return false;
     if (energyOf(me) < shieldEnergy(mem)) return false;
     if (!powersWork(me.room)) return false;
-    return !rampartAt(me.pos!);
+    return shieldable(me.pos!) && !rampartAt(me.pos!);
 }
 
 function castShield(me: MyPowerCreep, mem: BaitQuestMemory): boolean {
@@ -381,7 +394,7 @@ function idleOps(me: MyPowerCreep, mem: BaitQuestMemory) {
 // the furthest from the nearest of them on a tie.
 function flee(me: MyPowerCreep, room: Room, hs: Creep[], s: string): string {
     const here = me.pos!;
-    const score = (p: RoomPosition) => damageAll(hs, p) * 100 - Math.min(...hs.map(h => h.pos.getRangeTo(p)));
+    const score = (p: RoomPosition) => damageAll(hs, p) * 100 - Math.min(...hs.map(h => h.pos.getRangeTo(p))) + (shieldable(p) ? 0 : 50);
     let best = here;
     let bestScore = score(here);
     for (const p of neighbours(room, me)) {
@@ -406,7 +419,7 @@ function hopTile(me: MyPowerCreep, room: Room, hs: Creep[], floor: number): Room
     const n = nearest(me, hs);
     const r = me.pos!.getRangeTo(n);
     if (r <= 1) return null;
-    const tiles = neighbours(room, me).filter(p => p.getRangeTo(n) < r && !rampartAt(p));
+    const tiles = neighbours(room, me).filter(p => p.getRangeTo(n) < r && shieldable(p) && !rampartAt(p));
     const best = _.min(tiles, p => damageAll(hs, p)) as RoomPosition | number;
     if (typeof best === "number") return null;
     if (me.hits - kHopTicks * damageAll(hs, best) < floor) return null;
@@ -418,6 +431,10 @@ function guard(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], 
     const shield = rampartAt(me.pos!);
     if (!shield?.my) {
         if (canShield(me, mem) && castShield(me, mem)) return "guard: shield up";
+        if (!shieldable(me.pos!)) {
+            const to = _.min(neighbours(room, me).filter(p => shieldable(p) && !rampartAt(p)), p => damageAll(hs, p)) as RoomPosition | number;
+            if (typeof to !== "number" && step(me, to)) return `guard: no shield stands here, to ${to.x},${to.y}`;
+        }
         return flee(me, room, hs, `guard: exposed (${me.powerCooldown(PWR_SHIELD) ? `shield cooldown ${me.powerCooldown(PWR_SHIELD)}` : "no shield"}), stepping out`);
     }
     if (me.powerReady(PWR_SHIELD) && energyOf(me) >= shieldEnergy(mem)) {
@@ -454,7 +471,7 @@ function baitSpot(me: MyPowerCreep, room: Room, hs: Creep[], n: Creep): RoomPosi
                 const d = Math.max(Math.abs(here.x - x), Math.abs(here.y - y));
                 if (d >= bestRange) continue;
                 const p = new RoomPosition(x, y, room.name);
-                if (_.any(hs, h => reaches(h, p))) continue;
+                if (!shieldable(p) || _.any(hs, h => reaches(h, p))) continue;
                 if (!standable(room, x, y, me)) continue;
                 best = p;
                 bestRange = d;
@@ -702,9 +719,12 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
             if (shield?.my) {
                 if (fortifyDue(me, shield) && me.fortify(shield) === OK) count(mem, "fortify");
                 if (!tight) return `leaving: in shield ${shield.hits}`;
-            } else if (!tight && (mem.turtle || 0) < kMaxTurtle && canShield(me, mem) && castShield(me, mem)) {
+            } else if (!tight && ((mem.turtle || 0) < kMaxTurtle || me.hits < 2 * floor) && canShield(me, mem) && castShield(me, mem)) {
+                // Past kMaxTurtle only while the walk out under this fire
+                // is more than she can spare (twice the floor: the floor is
+                // what that walk costs).
                 mem.turtle = (mem.turtle || 0) + 1;
-                return `leaving: shield ${mem.turtle}/${kMaxTurtle}`;
+                return `leaving: shield ${mem.turtle}`;
             }
         }
         if (mem.renew && renewAt) return me.runRenew(renewAt);
