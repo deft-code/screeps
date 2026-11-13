@@ -21,7 +21,35 @@ import { findSpawns } from "spawnold";
 //   where the mission's route watch has just seen an armed player creep
 //   (JobCreep.gate), and walks on once that room is seen clear;
 // - homed on the mission room every tick, since the SpawnDaemon sets
-//   memory.home to the spawning room and roleBootstrap works in `home`.
+//   memory.home to the spawning room and roleBootstrap works in `home`;
+// - renews at the mission room's spawn (renewing(), 13 Nov 2026): once on
+//   arrival (it gets there with some 1250 ticks to live; the 21 renews
+//   back to 1500 cost 570 energy) and again whenever its ticks to live
+//   fall under kRenewBelow, so one body works on for good and no
+//   replacement makes the walk. What it carries goes into the spawn first
+//   and pays for the renew. One pioneer at the spawn at a time (its free
+//   tiles are the spawn's way out); the spawn spawning comes first, so on
+//   arrival a pioneer that finds it busy for over kBusyWait ticks goes to
+//   work and tries again kRetry ticks later, while one near its end waits
+//   beside it. A boosted pioneer keeps its boosts until it is near its
+//   end: renewCreep strips them. Off with the mission's `renewPioneers =
+//   false`, and while it winds down.
+const kRenewBelow = 250;
+const kBusyWait = 30;
+const kRetry = 100;
+// SPAWN_RENEW_RATIO of the engine (not in the typings).
+const kRenewRatio = 1.2;
+
+declare global {
+    interface CreepMemory {
+        // Pioneer's renew session: `on` while it has the creep, `done`
+        // once it was renewed in the mission room, `retry` the tick an
+        // arrival renew is tried again, `wait` ticks beside the spawn
+        // without a renew.
+        pren?: { on?: boolean, done?: boolean, retry?: number, wait?: number }
+    }
+}
+
 @register
 export class Pioneer extends Startup {
     // Behind the home room's own eggs (see Fedex.priority).
@@ -57,9 +85,60 @@ export class Pioneer extends Startup {
         // was just seen in (JobCreep.gate).
         const gate = this.gate(this.mission.roomName);
         if (gate) return this.gateWait(gate);
+        if (this.renewing()) return "wait";
         this.c.run();
         if (!this.idleSwampHop() && this.nearMission()) this.c.after();
         return "wait";
+    }
+
+    // The renew session at the mission room's spawn (see the header). True
+    // while it has the creep this tick.
+    renewing(): boolean {
+        const c = this.c;
+        const m = this.mission as unknown as { roomName: string, windingDown?: boolean, renewPioneers?: boolean };
+        const st = this.memory.pren = this.memory.pren || {};
+        const room = c.room;
+        if (c.pos.roomName !== m.roomName || m.windingDown || m.renewPioneers === false || !room.controller?.my) {
+            delete st.on;
+            return false;
+        }
+        const ttl = c.ticksToLive ?? CREEP_LIFE_TIME;
+        const parts = c.body.length;
+        // One renew adds floor(600 / parts) ticks and is refused over the cap.
+        const gain = Math.floor(kRenewRatio * CREEP_LIFE_TIME / CREEP_SPAWN_TIME / parts);
+        if (ttl > CREEP_LIFE_TIME - gain) {
+            delete st.on;
+            delete st.wait;
+            st.done = true;
+            return false;
+        }
+        const low = ttl < kRenewBelow;
+        if (!st.on) {
+            const boosted = _.any(c.body, p => !!p.boost);
+            if (!low && (st.done || boosted || (st.retry || 0) > Game.time)) return false;
+            if (_.any(room.find(FIND_MY_CREEPS), o => o.name !== c.name && o.memory.pren?.on)) return false;
+            st.on = true;
+            st.wait = 0;
+        }
+        const spawn = c.pos.findClosestByRange(room.find(FIND_MY_SPAWNS));
+        const giveUp = () => {
+            delete st.on;
+            st.retry = Game.time + kRetry;
+            return false;
+        };
+        if (!spawn) return giveUp();
+        // Not near its end: the spawn's own work and the room's energy
+        // come first, and it has work to do meanwhile.
+        if (!low && ((spawn.spawning && spawn.spawning.remainingTime > kBusyWait) || (st.wait || 0) > 2 * kBusyWait)) return giveUp();
+        if (!c.pos.isNearTo(spawn)) {
+            this.moveTarget(spawn, 1);
+            return true;
+        }
+        const free = spawn.store.getFreeCapacity(RESOURCE_ENERGY);
+        if (c.store.energy && free > 0) this.transfer(spawn, RESOURCE_ENERGY, Math.min(c.store.energy, free));
+        const cost = Math.ceil(kRenewRatio * _.sum(c.body, p => BODYPART_COST[p.type]) / CREEP_SPAWN_TIME / parts);
+        if (spawn.spawning || room.energyAvailable < cost || spawn.renewCreep(c) !== OK) st.wait = (st.wait || 0) + 1;
+        return true;
     }
 
     // In the mission room or a room with an exit into it.

@@ -94,6 +94,8 @@ export interface StartupMemory extends MissionMemory {
     decoys?: boolean
     // Pioneers are laid below this RCL in place of kDoneRCL (pioneerRCL = n).
     pioneerRCL?: number
+    // false: the pioneers do not renew at the room's spawn (renewPioneers = false).
+    renewPioneers?: boolean
     // Fedex head count per lifetime in place of feedRoom's own (fedexes = n).
     fedexes?: number
     // Home energy floor kept by buying (homeFloor = n; 0 = never buy).
@@ -478,6 +480,17 @@ export class Startup extends Mission implements HarvestMission {
         else this.smem.pioneerRCL = n;
     }
 
+    // The pioneers renew at the room's spawn, on arrival and near their end
+    // (Pioneer.renewing), unless `renewPioneers = false` (persisted).
+    get renewPioneers(): boolean {
+        return this.smem.renewPioneers !== false;
+    }
+
+    set renewPioneers(on: boolean) {
+        if (on) delete this.smem.renewPioneers;
+        else this.smem.renewPioneers = false;
+    }
+
     // Fedex head count per lifetime in place of feedRoom's own; null clears.
     get fedexes(): number | null {
         return this.smem.fedexes ?? null;
@@ -784,7 +797,8 @@ export class Startup extends Mission implements HarvestMission {
         const dest = this.room?.storage;
         const store = dest?.my ? ` storage:${dest.store.energy}/${this.getRoom("home")?.storage?.store.energy ?? "-"}` : "";
         const fixed = mem.fedexes === undefined ? "" : `/${mem.fedexes}`;
-        const feed = ` pioneers:${this.pioneersHere()}/${this.pioneers} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}${fixed}`;
+        const renews = this.renewPioneers ? "" : " renew:off";
+        const feed = ` pioneers:${this.pioneersHere()}/${this.pioneers}${renews} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}${fixed}`;
         const home = this.getRoom("home");
         const buy = home ? ` home:${roomEnergy(home)}/${this.homeFloor}${energyBuyStatus(home.name)}` : "";
         const razed = mem.razed ? ` razed:${mem.razed}` : "";
