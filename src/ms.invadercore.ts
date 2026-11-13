@@ -18,9 +18,11 @@ import * as debug from "debug";
 // Without a home the owned room with a spawn nearest by Rewalker route is
 // taken (homeName).
 //
-// Siblings so far: InvaderCoreThree (ms.invadercorethree.ts) for level 3.
+// Siblings so far: InvaderCoreOne (ms.invadercoreone.ts) for level 1,
+// InvaderCoreThree (ms.invadercorethree.ts) for level 3.
 const kLogPace = 100;
 const kSiblings: { [level: number]: string } = {
+    1: "InvaderCoreOne",
     3: "InvaderCoreThree",
 };
 

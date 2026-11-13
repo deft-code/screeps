@@ -219,8 +219,12 @@ Process                      run(): Priority; kill()           (process.ts)
          ├─ Always           @register  (ms.always.ts)         "Always <Job> <room> [perLife]"; Once that never winds down: paceNJobs(job, perLife
                                                               (args[3], default 1)), one egg per lifetime, never while one is unhatched; windDown() to stop
          ├─ InvaderCore      @register  (ms.invadercore.ts)    "InvaderCore <room> [home]" (5 Nov 2026); vision of the stronghold (theRadar.observeNow, else nJobs(Scout, 1)), then evolve()s into the
-         │                                                     sibling for the core's level (3: "InvaderCoreThree <room> <home>"; any other level, or no core, is logged every 100 ticks and the
+         │                                                     sibling for the core's level (1: "InvaderCoreOne <room> <home>", 3: "InvaderCoreThree <room> <home>"; any other level, or no core, is logged every 100 ticks and the
          │                                                     mission waits). Without a home the owned room with a spawn nearest by Rewalker.getRouteDist is taken.
+         ├─ InvaderCoreOne   @register  (ms.invadercoreone.ts)  "InvaderCoreOne <room> <home>" (12 Nov 2026): InvaderCoreThree for a level 1 stronghold (core, one tower, one loot container, each
+         │                                                     under a 100k rampart, no defenders) with drillClass = Coredrillone and drillCleans: no Corecleaner while the core stands; once
+         │                                                     it is down the drill wrecks the listed targets itself and counts in accessEta() with its shot, and a Corecleaner is laid only
+         │                                                     while a target stands with no drill alive. Spot, flag, coreDist, targets, Coresweeper, Capture and wind-down as the base.
          ├─ InvaderCoreThree @register  (ms.invadercorethree.ts) "InvaderCoreThree <room> <home>" (5 Nov 2026); kills a level 3 invader core and carries the stronghold's loot home.
          │                                                     watchCore(): the core as a TStruct (heap), memory.corexy/level/collapse while it stands, memory.deadAt the tick the room is
          │                                                     seen without it (a mission scheduled late adopts the core's ruin). Spot (memory.spotxy, findSpot): a PathFinder flee from the
@@ -523,6 +527,9 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 mode the tick their spawn was hit), then healSelf while a tower with
          │                                                 energy is in the room and we are whole, else heal.ts healIdle with overheal while an enemy creep is within 3.
          │   └─ Ballerina @register        (job.ballerina.ts) Wicktwo on the Crow body with wantedBoosts() = []: laid by AssaultTwo once the target is tower-free.
+         │   └─ Coredrillone @register     (job.coredrillone.ts) InvaderCoreOne's fighter (12 Nov 2026): Coredrillthree on the Wickone body (2 TOUGH, 25 MOVE, 18 RANGED_ATTACK, 5 HEAL, 5220) with
+         │                                                 XGHO2, XLHO2 and XKHO2 (720 a shot; one tower's 600 lands as 180, under the 240 healed), no MOVE boost and no spawn beside the
+         │                                                 labs. afterCore() decides every tick: the mission lists a target -> wreck() (memory.retire = false), else recycleAt(originSpawn).
          │   └─ Coredrillthree @register   (job.coredrillthree.ts) InvaderCoreThree's fighter (5 Nov 2026): Wickthree with every boost (wantedBoosts() = boosts(true)). start(): core gone ->
          │                                                 afterCore(): memory.retire decided once (ticksToLive > 500): recycleAt(originSpawn), else wreck(): beside the mission's first
          │                                                 target, else the nearest rampart (goal, a TStruct), Wicktwo.reposition around it; bare at home -> boost(); else onto the

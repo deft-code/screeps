@@ -18,7 +18,9 @@ import * as debug from "debug";
 // InvaderCoreThree <room> <home>: kill the level 3 invader core of a
 // stronghold and carry its loot home. Scheduled by hand, or by an
 // InvaderCore <room> [home] mission (ms.invadercore.ts) once it has seen
-// the core's level. One sibling per core level; this is the only one yet.
+// the core's level. One sibling per core level: this one, and
+// InvaderCoreOne (ms.invadercoreone.ts), which is this mission with another
+// drill and drillCleans set.
 //
 //   scheduleService('InvaderCoreThree W4N6 W3N4')
 //   getService('InvaderCoreThree W4N6 W3N4').status()
@@ -186,6 +188,14 @@ export class InvaderCoreThree extends Mission {
 
     get drillRole(): string {
         return this.drillClass.name.toLowerCase();
+    }
+
+    // The drill opens the loot itself once the core is down (it wrecks the
+    // listed targets: InvaderCoreOne's Coredrillone). Then no Corecleaner
+    // is laid while the core stands, and afterwards only while a target
+    // stands with no drill left alive to take it.
+    get drillCleans(): boolean {
+        return false;
     }
 
     get flag(): FlagExtra | null {
@@ -446,7 +456,7 @@ export class InvaderCoreThree extends Mission {
         } else if (this.spotPos) {
             this.recruitDrill();
         }
-        if (mem.coreDist !== undefined && this.coreEta() <= mem.coreDist + kCleanerLead) this.nJobs(Corecleaner, 1);
+        if (!this.drillCleans && mem.coreDist !== undefined && this.coreEta() <= mem.coreDist + kCleanerLead) this.nJobs(Corecleaner, 1);
     }
 
     wantedBoosts(): Boost[] {
@@ -499,7 +509,7 @@ export class InvaderCoreThree extends Mission {
             return;
         }
         if (mem.coreDist === undefined) return;
-        if (this.targets().length) this.nJobs(Corecleaner, 1);
+        if (this.targets().length && !(this.drillCleans && this.drills.length)) this.nJobs(Corecleaner, 1);
         if (this.accessEta() <= mem.coreDist + kSweeperLead) this.nJobs(Coresweeper, 1);
     }
 
@@ -665,12 +675,15 @@ export class InvaderCoreThree extends Mission {
         const hits = _.sum(next, s => s.hits);
         if (!hits) return Infinity;
         const cleaners = this.roleCreeps(Corecleaner.name.toLowerCase()).filter(k => k.c && k.pos.roomName === this.roomName);
-        const rate = _.sum(cleaners, k => k.c.getActiveBodyparts(WORK) * DISMANTLE_POWER);
+        // A drill that cleans counts with its shot (a mass attack beside
+        // the target deals that much).
+        const wreckers = this.drillCleans ? this.drills.filter(d => d.pos.roomName === this.roomName) : [];
+        const rate = _.sum(cleaners, k => k.c.getActiveBodyparts(WORK) * DISMANTLE_POWER) + _.sum(wreckers, d => d.shotDamage());
         if (!rate) return Infinity;
         const eta = Math.ceil(hits / rate);
         // Cleaners that die first leave the rest to a replacement: laid a
         // spawn time before the last one dies (nJobs), so a walk behind it.
-        const life = _.max(cleaners.map(k => k.ticksToLive));
+        const life = _.max([...cleaners, ...wreckers].map(k => k.ticksToLive));
         return eta <= life ? eta : eta + this.coreDist;
     }
 
