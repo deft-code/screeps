@@ -803,8 +803,14 @@ export function placeBoost(genesis: string): string {
         from: kPadRadius + 2, wall, exit: kPadRadius + kFieldExit, radius: 0,
         avoid, avoidRange: kPadRadius + 2, block,
     });
-    let ret = search(kPadRadius + 2);
-    if (ret.incomplete || !ret.path.length) ret = search(kPadRadius + 1);
+    const found = (r: PathFinderPath) => !r.incomplete && r.path.length > 0;
+    const roomy = search(kPadRadius + 2);
+    const tight = search(kPadRadius + 1);
+    // The roomy site, unless a tight one is under half as far: W5N1's
+    // roomy site was 15 tiles of swamp from the storage (28,18) with open
+    // ground touching a wall 5 tiles from it (13 Nov 2026). The terminal
+    // and the lab want to be near the storage and the controller.
+    const ret = found(tight) && (!found(roomy) || tight.cost * 2 < roomy.cost) ? tight : roomy;
     if (ret.incomplete || !ret.path.length) return `${roomName}: no room for the pad (${ret.path.length} steps${ret.incomplete ? ", incomplete" : ""})`;
     const pos = _.last(ret.path);
     const err = createFlagAt(roomName, pos.x, pos.y, name, COLOR_GREY, COLOR_GREY);
