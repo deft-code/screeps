@@ -29,6 +29,8 @@ Process                      run(): Priority; kill()           (process.ts)
      │                                            not even one unit is, the tick's deal buys energy from the cheapest sell order
      │                                            instead (up to 100k in the terminal, capped by credits and transfer energy).
      │                                            One deal per tick (deal() starts the 10-tick terminal cooldown).
+     ├─ Bait         @register  (ms.bait.ts)      "Bait <room> <home> <power creep>"; no eggs: stamps the power creep (MyPowerCreep.recruit), spawns it at <home>'s power spawn
+     │                                            (spawnIn) and runs MyPowerCreep.questBait (baitquest.ts) every tick; pause()/resume(); windDown() walks it home, releases it, kills. See "Bait" below.
      ├─ Furiosa      @register  (ms.furiosa.ts)   "Furiosa"; manages the power creep of that name (Memory.furiosa.home).
      │                                            While a mission's recruit stamp on her is fresh (MyPowerCreep.recruitedBy; Startup's fedex quest or its operator, the startup quest) the service stands back (the fedex recruit stamps only a spawned creep, so the service spawns her for it; the operator stamps first and spawns her itself). Spawning goes through MyPowerCreep.spawnIn.
      │                                            MyPowerCreep.questFedex (fedexquest.ts): idleRenew, then with an armed non-keeper hostile within 3 idleShield (PWR_SHIELD: needs 100 energy aboard, no rampart on the tile, and power enabled on the room's controller if it has one) and stand in the shield while it lasts, 3 shields in a row at most; else the shared quest: fill at the source room's storage, deliver energy only (ops stay aboard).
@@ -583,6 +585,46 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                and store empty: @task recycle at the nearest spawn in the room (suicide with none); after(): idleNomType(thorium) while it fits
          └─ Srcer   @registerAs("asrc"), @registerAs("bsrc")  priority 8, body 'srcer' (job.srcer.ts)
 ```
+
+## Bait (`src/ms.bait.ts`, `src/baitquest.ts`)
+
+`Bait <room> <home> <power creep>` has a power creep with PWR_SHIELD
+(PWR_FORTIFY and PWR_GENERATE_OPS used when it has them) draw the fire of
+`<room>`'s armed hostiles. The mission lays no eggs: it stamps the creep
+every tick (`MyPowerCreep.recruit`, so `Furiosa` and other missions stand
+back), spawns it at `<home>`'s power spawn while unspawned and runs the
+quest. Its header in `baitquest.ts` is the full rule set; in short:
+
+- Targets: hostile creeps in the room with an active ATTACK or
+  RANGED_ATTACK part, not keepers, not allies. Reach 3 (ranged) or 1
+  (melee only); the bait range is one more.
+- Before power is enabled she has no shield: from the room next door she
+  does not go in while a target is seen there (`entryHold`), and in the
+  room she walks back out when one shows up before she stands beside the
+  controller.
+- In the room: enable power at the controller first; with no target, wait
+  on a free tile near the centre (no road, off the edges, not beside the
+  controller, a source or the mineral); with targets out of reach, walk to
+  the nearest tile at the bait range of the nearest target that no target
+  reaches; reached and unshielded, PWR_SHIELD (else step out of reach);
+  shielded, hop one tile nearer the nearest target each time the shield
+  power is ready and the hop's exposure (one tick, budgeted two) keeps her
+  over the floor; else PWR_FORTIFY a damaged shield. GENERATE_OPS when no
+  other power went out.
+- The engine charges PWR_SHIELD no energy (POWER_INFO lists 100); the quest
+  carries 300 energy and 300 ops until its first shield proves it free
+  (`baitq.free`), then 500 ops and no energy.
+- Trips: renew (startupquest's `renewBelow` budget, at `<home>`); heal
+  under the floor (half her hits, or the targets' damage for ten ticks plus
+  the walk to the nearest exit, so she can leave under fire) at
+  `<home>` under its towers until 95%; reload when under one shield's
+  energy or one fortify's ops (ops at `<home>`, energy alone at the nearest
+  room of ours holding 300). Leaving with a target in reach she stays in a
+  standing shield and raises up to three more before walking out.
+- `pause()` = go home and wait there; `resume()` lifts it (and a
+  wind-down). `windDown()` walks the creep home, drops the stamp and kills
+  the mission. `status()`: the quest's status, hits, ttl and the totals
+  (shields, fortifies, hops, ops, damage taken, ticks baited, trips).
 
 ## Kraken (`src/ms.kraken.ts`, `src/metakraken.ts`)
 

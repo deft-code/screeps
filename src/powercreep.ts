@@ -7,7 +7,7 @@
 //                      one wrapper per power, home and birth rooms, Rewalker
 //                      walks, spawning and renewing, and the quests: swipe
 //                      (swipe.ts), fedex (fedexquest.ts), startup
-//                      (startupquest.ts)
+//                      (startupquest.ts), bait (baitquest.ts)
 //
 // getPowerCreep(name) hands out the MyPowerCreep for a name (one per global;
 // `exists` says whether the account has it), myPowerCreeps() lists mine.
@@ -27,6 +27,7 @@ import { Intents } from "intents";
 import * as swipe from "swipe";
 import { FedexQuestOpts, questFedex } from "fedexquest";
 import { questStartup, StartupQuestOpts } from "startupquest";
+import { BaitQuestOpts, questBait } from "baitquest";
 import { minSwipePrice, swipeWorth, unitValue } from "swipeworth";
 
 declare global {
@@ -501,6 +502,16 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
     // and the opportunistic GENERATE_OPS. A status string.
     questStartup(roomName: string, opts: StartupQuestOpts): string {
         return questStartup(this, roomName, opts);
+    }
+
+    // --- bait: draw an armed hostile's fire from shield to shield (baitquest.ts) ---
+
+    // The bait quest in `roomName`: enable power, wait at the bait range of
+    // the nearest armed hostile, shield when one reaches her, fortify the
+    // shield, hop one tile nearer each time the shield power is ready, and
+    // the trips home to renew, heal and reload (opts.home). A status string.
+    questBait(roomName: string, opts: BaitQuestOpts): string {
+        return questBait(this, roomName, opts);
     }
 
     // --- renew ------------------------------------------------------------------

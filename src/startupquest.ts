@@ -99,7 +99,7 @@ const kNoRouteDist = 100;
 const kMaxRouteRooms = 10;
 // Renewed: ticks to live she renews up to in the renew room (renew gives
 // the full POWER_CREEP_LIFE_TIME).
-const kRenewedTTL = 4000;
+export const kRenewedTTL = 4000;
 // Smallest load worth a pick-up.
 const kMinLoad = 50;
 // A source container is worth a trip from this much energy.
@@ -170,7 +170,7 @@ function opsOf(me: MyPowerCreep): number {
 }
 
 // Ticks the object's effect of `power` has left; 0 when none.
-function effectLeft(obj: RoomObject, power: PowerConstant): number {
+export function effectLeft(obj: RoomObject, power: PowerConstant): number {
     const e = _.find(obj.effects || [], x => x.effect === power);
     return e ? e.ticksRemaining : 0;
 }
@@ -546,7 +546,7 @@ function runTask(me: MyPowerCreep, mem: StartupQuestMemory, task: Task, room: Ro
 
 // --- home and renew -----------------------------------------------------------------
 
-function powerSpawnIn(roomName: string): StructurePowerSpawn | undefined {
+export function powerSpawnIn(roomName: string): StructurePowerSpawn | undefined {
     const room = Game.rooms[roomName];
     return room && _.find(room.findStructs(STRUCTURE_POWER_SPAWN) as StructurePowerSpawn[], s => s.my);
 }
@@ -563,7 +563,7 @@ function renewRoom(me: MyPowerCreep, opts: StartupQuestOpts): string | null {
 // Ticks to live under which she leaves for the renew room. Only a failed
 // route (Rewalker's kNoRouteDist) is capped at kMaxRouteRooms; a real long
 // route is budgeted in full.
-function renewBelow(here: string, renewAt: string): number {
+export function renewBelow(here: string, renewAt: string): number {
     if (here === renewAt) return kRenewedTTL;
     const dist = defaultRewalker().getRouteDist(here, renewAt);
     const rooms = dist >= kNoRouteDist ? kMaxRouteRooms : dist;

@@ -121,6 +121,7 @@ import 'ms.assaultthree';
 import 'ms.invadercore';
 import 'ms.invadercorethree';
 import 'ms.coreminer';
+import 'ms.bait';
 import 'labplan';
 import "service.flag";
 

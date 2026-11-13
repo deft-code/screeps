@@ -99,6 +99,9 @@ getService('Startup W5N1 W3N4').fedexes = 6     // fixed fedex head count (null 
 getService('Startup W5N1 W3N4').homeFloor = 0   // home energy floor kept by buying (default 200000; 0 = never buy)
 getService('Startup W5N1 W3N4').operator = 'Lilith'   // power creep operator for the room: spawned at the home power spawn, startup quest (null releases)
 JSON.stringify(Memory.powerCreeps.Lilith.startq)   // its task, renew latch and totals
+scheduleService('Bait W5N3 W3N4 Magellan')   // a shield power creep baits the room's armed hostiles; spawned at W3N4's power spawn
+getService('Bait W5N3 W3N4 Magellan').pause()      // home and wait; resume() sends it back; windDown() walks it home and releases it
+JSON.stringify(Memory.powerCreeps.Magellan.baitq)  // the bait quest's latches, wait spot and totals
 ```
 
 ```js

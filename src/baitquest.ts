@@ -1,0 +1,796 @@
+import type { MyPowerCreep } from "powercreep";
+import { defaultRewalker } from "Rewalker";
+import { roomCenterPos } from "intel";
+import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest";
+
+// The bait quest: a power creep with PWR_SHIELD stands just outside the
+// reach of a room's armed hostiles, shields itself when they close in, and
+// works its way toward them one shield at a time
+// (MyPowerCreep.questBait; the Bait mission, ms.bait.ts). One tick of it,
+// questBait(me, roomName, opts), answers a status string.
+//
+// Targets: the room's hostile creeps with an active ATTACK or RANGED_ATTACK
+// part, not Source Keepers (they never follow) and not allies. Unarmed ones
+// (miners, haulers) are not bait targets, and only the target room's
+// creeps count: one on the far side of an exit is out of the game until it
+// comes back. Reach: 3 for a creep with RANGED_ATTACK, 1 for melee only.
+//
+// In the target room, every tick, the first that applies:
+//   enable  the controller has no power enabled: walk beside it and
+//           enableRoom (a neutral, reserved or foreign controller will do,
+//           not one under a foreign safe mode). Until then she has no
+//           shield, and a ranged creep keeps pace with her: with a target
+//           in the room she walks back out (unless she already stands
+//           beside the controller), and from the room next door she does
+//           not go in while a target is seen there (entryHold).
+//   guard   a target reaches the tile she stands on:
+//             no shield here: PWR_SHIELD when it can go up (off cooldown,
+//               no rampart on the tile, and the energy, see Supplies), else
+//               a step to the neighbouring tile the targets hurt least;
+//             shielded, the shield power cooled down, the nearest target
+//               more than 1 away and the hop affordable (see Survival): a
+//               step to a neighbouring tile one closer to it (the hop); the
+//               next tick she is in reach unshielded and casts there;
+//             shielded and the shield's rampart under its full hits:
+//               PWR_FORTIFY on it (5 ops, invulnerable 2 ticks at level 2).
+//   bait    targets in the room, none in reach: walk to the bait spot, the
+//           tile nearest her at the bait range (reach + 1) of the nearest
+//           target and out of the reach of every target (one ring further
+//           out at a time, up to kBaitRings, when the ring has no such
+//           tile). This is also how she leaves a shield to follow targets
+//           that moved off. A spot the Rewalker finds no walk to puts that
+//           target aside for kNoPathTicks.
+//   wait    no target: stand on the wait spot (memory.baitq.spot): the free
+//           tile nearest the room's centre that holds no structure (no
+//           road) or site, is kSpotEdge or more from the edges and is not
+//           beside the controller, a source or the mineral.
+// GENERATE_OPS on any tick no other power was used, wherever powers work
+// and the store has room for the ops. One power a tick: the shield, then a
+// hop (which casts nothing), then fortify, then GENERATE_OPS.
+//
+// Supplies. The engine (processor/intents/power-creeps/usePower.js, Nov
+// 2026) charges PWR_SHIELD nothing but its cooldown, although POWER_INFO
+// lists energy: 100. The quest assumes the listed cost until its first
+// shield shows otherwise: the tick after a cast it compares the energy
+// aboard with what was there (memory.baitq.shot), and a shield that went up
+// with the energy untouched sets memory.baitq.free for good. Loads, taken in
+// the home room before setting out: kEnergyLoad energy and kOpsLoad ops
+// (three shields, sixty fortifies, kSpareRoom left for GENERATE_OPS), or
+// with free shields no energy and kOpsLoadFree ops. A reload trip is
+// latched (memory.baitq.trip) when she is short (under one shield's energy
+// with shields not free, or under one fortify's ops) and nothing reaches
+// her: for ops alone or both to the home room, for energy alone to the
+// nearest room of ours (route from the target) whose storage, terminal or a
+// container holds kEnergyLoad. Without a store that can refill her she
+// carries on short (a shield still goes up while free; fortifies stop); a
+// trip that ends still short (memory.baitq.loaded) is not latched again for
+// kReloadRetry ticks. GENERATE_OPS leaves the room the energy load needs.
+//
+// Survival. A power creep heals only in a room whose towers heal it
+// (struct.tower.ts heals our power creeps, a hurt one before anything but
+// creeps) and a dead one sits out eight hours. Below the floor, the larger
+// of kFloorFrac of her hits and every target's damage for kExposeTicks
+// ticks plus the walk to the nearest exit (she leaves under fire, and
+// must get out alive),
+// and under kHealedFrac of them, she latches a heal trip home and waits beside the home storage until she
+// has kHealedFrac of her hits back (with no tower of ours in the home room
+// she waits there hurt). A hop leaves the shield for one tick (the new
+// rampart stands from the tick after the cast) and is only taken while
+// kHopTicks ticks of the damage the targets deal on the new tile leave her
+// over the floor: one hop costs a 17 RANGED_ATTACK creep 170 hits.
+// Renew: under the walk home (route rooms x 50 + 300, startupquest's
+// renewBelow) she latches a renew trip to opts.home's power spawn, until
+// kRenewedTTL. Leaving (renew, heal, reload or a pause) she stays in a
+// standing shield while a target reaches her and raises up to kMaxTurtle
+// more in a row (the renew trip only while its ticks allow), then walks out.
+// Away from the target room she does not raise shields: walks go through
+// the Rewalker, which keeps clear of hostile reach by cost.
+
+// Loads (see the header).
+const kEnergyLoad = 300;
+const kOpsLoad = 300;
+const kOpsLoadFree = 500;
+// Room a load leaves for GENERATE_OPS.
+const kSpareRoom = 100;
+// Hits floor: this share of her hits...
+const kFloorFrac = 0.5;
+// ...or this many ticks of the targets' damage, whichever is larger.
+const kExposeTicks = 10;
+// The walk out counted when no exit is found.
+const kNoExitRange = 25;
+// A heal trip ends with this share of her hits back.
+const kHealedFrac = 0.95;
+// Ticks of exposure a hop is budgeted (one, and one for a late cast).
+const kHopTicks = 2;
+// Shields raised in a row while leaving with a target in reach.
+const kMaxTurtle = 3;
+// A target whose bait spot has no walk is set aside this many ticks.
+const kNoPathTicks = 20;
+// A reload trip that left her still short is not latched again for this many ticks.
+const kReloadRetry = 100;
+// Rings past the bait range tried for a bait spot.
+const kBaitRings = 3;
+// Bait spots this close are walked by single steps, the rest by the Rewalker.
+const kStepRange = 3;
+// The wait spot: searched this far from the room's centre, this far off the edges.
+const kSpotRange = 15;
+const kSpotEdge = 3;
+
+export interface BaitQuestMemory {
+    // The room the wait spot belongs to.
+    room?: string
+    // Wait spot, x * 50 + y.
+    spot?: number
+    // Trip latched: home to renew, home to heal, a store to reload.
+    renew?: boolean
+    trip?: "heal" | "reload"
+    // Room the reload trip loads in.
+    load?: string
+    // Tick a reload trip ended with her still short (no relatch for kReloadRetry).
+    loaded?: number
+    // Shields raised in a row while leaving.
+    turtle?: number
+    // Last shield cast: tick and energy aboard, checked the next tick.
+    shot?: { at: number, e: number }
+    // Shields cost no energy (learned from the first one).
+    free?: boolean
+    // Hits last tick, for the damage tally.
+    hits?: number
+    // Tick a target was last seen in the room.
+    seen?: number
+    // Target id -> tick until which its bait spot is not walked to.
+    nopath?: { [id: string]: number }
+    // Running totals: shield, fortify, hop, ops, dmg, baited (ticks), enable,
+    // miss (a shield that did not go up), trips.
+    n?: { [what: string]: number }
+}
+
+declare global {
+    interface PowerCreepMemory {
+        baitq?: BaitQuestMemory
+    }
+}
+
+export interface BaitQuestOpts {
+    // The room with the power spawn: renew, reload, heal.
+    home: string
+    // Go home and wait there (loaded, healing, renewing).
+    paused?: boolean
+}
+
+export function baitMemory(me: MyPowerCreep): BaitQuestMemory {
+    const mem = me.memory;
+    return mem.baitq = mem.baitq || {};
+}
+
+function count(mem: BaitQuestMemory, what: string, n = 1) {
+    const tally = mem.n = mem.n || {};
+    tally[what] = (tally[what] || 0) + n;
+}
+
+function opsOf(me: MyPowerCreep): number {
+    return me.store?.[RESOURCE_OPS] || 0;
+}
+
+function energyOf(me: MyPowerCreep): number {
+    return me.store?.energy || 0;
+}
+
+// Powers work here: a controller needs power enabled and no foreign safe mode.
+function powersWork(room: Room | null): boolean {
+    if (!room) return false;
+    const ctrl = room.controller;
+    if (!ctrl) return true;
+    return ctrl.isPowerEnabled && (ctrl.my || !ctrl.safeMode);
+}
+
+function isExit(x: number, y: number): boolean {
+    return x <= 0 || y <= 0 || x >= 49 || y >= 49;
+}
+
+// --- targets and their damage ---------------------------------------------------
+
+function isTarget(c: Creep): boolean {
+    if (c.owner.username === "Source Keeper" || defaultRewalker().isAllied(c)) return false;
+    return c.getActiveBodyparts(RANGED_ATTACK) > 0 || c.getActiveBodyparts(ATTACK) > 0;
+}
+
+export function baitTargets(room: Room): Creep[] {
+    return room.find(FIND_HOSTILE_CREEPS).filter(isTarget);
+}
+
+function reachOf(h: Creep): number {
+    return h.getActiveBodyparts(RANGED_ATTACK) ? 3 : 1;
+}
+
+function reaches(h: Creep, pos: RoomPosition): boolean {
+    return h.pos.getRangeTo(pos) <= reachOf(h);
+}
+
+// Damage a part of `type` deals, boosts included.
+function partPower(h: Creep, type: BodyPartConstant, base: number, key: string): number {
+    let sum = 0;
+    for (const part of h.body) {
+        if (part.type !== type || part.hits <= 0) continue;
+        const boost = part.boost && (BOOSTS as any)[type]?.[part.boost]?.[key];
+        sum += base * (boost || 1);
+    }
+    return sum;
+}
+
+// What `h` can deal to a creep on pos in one tick.
+function damageAt(h: Creep, pos: RoomPosition): number {
+    const range = h.pos.getRangeTo(pos);
+    let dmg = 0;
+    if (range <= 3) dmg += partPower(h, RANGED_ATTACK, RANGED_ATTACK_POWER, "rangedAttack");
+    if (range <= 1) dmg += partPower(h, ATTACK, ATTACK_POWER, "attack");
+    return dmg;
+}
+
+function damageAll(hs: Creep[], pos: RoomPosition): number {
+    return _.sum(hs, h => damageAt(h, pos));
+}
+
+// The hits she breaks off under (see the header): what the walk to the
+// nearest exit costs with every target firing, and kExposeTicks more.
+function floorOf(me: MyPowerCreep, hs: Creep[]): number {
+    const dps = _.sum(hs, h => partPower(h, RANGED_ATTACK, RANGED_ATTACK_POWER, "rangedAttack") + partPower(h, ATTACK, ATTACK_POWER, "attack"));
+    if (!dps) return me.hitsMax * kFloorFrac;
+    const exit = me.pos!.findClosestByRange(FIND_EXIT);
+    const out = exit ? me.pos!.getRangeTo(exit) : kNoExitRange;
+    return Math.max(me.hitsMax * kFloorFrac, dps * (kExposeTicks + out));
+}
+
+// --- tiles --------------------------------------------------------------------------
+
+// A tile she can step onto and stand on: no wall, obstacle, foreign
+// rampart, construction site or creep, off the exits.
+function standable(room: Room, x: number, y: number, me: MyPowerCreep): boolean {
+    if (isExit(x, y)) return false;
+    if (room.getTerrain().get(x, y) === TERRAIN_MASK_WALL) return false;
+    const pos = new RoomPosition(x, y, room.name);
+    for (const s of pos.lookFor(LOOK_STRUCTURES)) {
+        if (s.structureType === STRUCTURE_RAMPART) {
+            const r = s as StructureRampart;
+            if (!r.my && !r.isPublic) return false;
+        } else if (_.contains(OBSTACLE_OBJECT_TYPES, s.structureType)) {
+            return false;
+        }
+    }
+    if (pos.lookFor(LOOK_CONSTRUCTION_SITES).length) return false;
+    const here = me.pos!;
+    if (here.x === x && here.y === y) return true;
+    return !pos.lookFor(LOOK_CREEPS).length && !pos.lookFor(LOOK_POWER_CREEPS).length;
+}
+
+function neighbours(room: Room, me: MyPowerCreep): RoomPosition[] {
+    const pos = me.pos!;
+    const out: RoomPosition[] = [];
+    for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+            if (!dx && !dy) continue;
+            const x = pos.x + dx;
+            const y = pos.y + dy;
+            if (standable(room, x, y, me)) out.push(new RoomPosition(x, y, room.name));
+        }
+    }
+    return out;
+}
+
+function rampartAt(pos: RoomPosition): StructureRampart | undefined {
+    return _.find(pos.lookFor(LOOK_STRUCTURES), s => s.structureType === STRUCTURE_RAMPART) as StructureRampart | undefined;
+}
+
+function step(me: MyPowerCreep, to: RoomPosition): boolean {
+    if (!me.intents.canMove()) return false;
+    return me.moveDir(me.pos!.getDirectionTo(to)) === OK;
+}
+
+// --- powers ---------------------------------------------------------------------------
+
+function shieldEnergy(mem: BaitQuestMemory): number {
+    if (mem.free) return 0;
+    return (POWER_INFO[PWR_SHIELD] as { energy?: number }).energy || 0;
+}
+
+// The shield can go up on her tile this tick.
+function canShield(me: MyPowerCreep, mem: BaitQuestMemory): boolean {
+    if (me.intents.has("power") || !me.powerReady(PWR_SHIELD)) return false;
+    if (energyOf(me) < shieldEnergy(mem)) return false;
+    if (!powersWork(me.room)) return false;
+    return !rampartAt(me.pos!);
+}
+
+function castShield(me: MyPowerCreep, mem: BaitQuestMemory): boolean {
+    const e = energyOf(me);
+    const err = me.shield();
+    if (err !== OK) {
+        me.log("bait quest: shield failed", err);
+        return false;
+    }
+    mem.shot = { at: Game.time, e };
+    count(mem, "shield");
+    return true;
+}
+
+// The tick after a cast: did the shield go up, and did it cost energy?
+function checkShot(me: MyPowerCreep, mem: BaitQuestMemory) {
+    const shot = mem.shot;
+    if (!shot || shot.at >= Game.time) return;
+    delete mem.shot;
+    if (shot.at !== Game.time - 1) return;
+    const r = rampartAt(me.pos!);
+    if (!r?.my || !effectLeft(r, PWR_SHIELD)) {
+        count(mem, "miss");
+        me.log("bait quest: the shield cast last tick did not go up");
+        return;
+    }
+    if (mem.free === undefined || (mem.free && energyOf(me) < shot.e)) {
+        mem.free = energyOf(me) >= shot.e;
+        me.log("bait quest: shields cost", mem.free ? "no energy" : `${shot.e - energyOf(me)} energy`);
+    }
+}
+
+// The shield's full hits: its level's effect.
+function shieldMax(r: StructureRampart): number {
+    const e = _.find(r.effects || [], x => x.effect === PWR_SHIELD) as PowerEffect | undefined;
+    const effect = (POWER_INFO[PWR_SHIELD] as { effect: number[] }).effect;
+    return e ? effect[e.level - 1] || 0 : r.hitsMax;
+}
+
+function fortifyDue(me: MyPowerCreep, r: StructureRampart): boolean {
+    if (me.intents.has("power") || !me.powerReady(PWR_FORTIFY)) return false;
+    if (effectLeft(r, PWR_FORTIFY)) return false;
+    return r.hits < shieldMax(r);
+}
+
+function idleOps(me: MyPowerCreep, mem: BaitQuestMemory) {
+    if (me.intents.has("power") || !me.powerReady(PWR_GENERATE_OPS)) return;
+    if (!powersWork(me.room)) return;
+    const gain = (POWER_INFO[PWR_GENERATE_OPS] as { effect: number[] }).effect[me.powerLevel(PWR_GENERATE_OPS) - 1] || 0;
+    // Keep the room the energy load needs: ops filling it would leave a
+    // reload trip nothing to take the energy into.
+    const energyRoom = Math.max(0, loadOf(mem).energy - energyOf(me));
+    if (me.free - gain < energyRoom) return;
+    if (me.generateOps() === OK) count(mem, "ops", gain);
+}
+
+// --- moves under fire -------------------------------------------------------------------
+
+// Step to the neighbouring tile (or stay) the targets hurt least, nearer
+// the furthest from the nearest of them on a tie.
+function flee(me: MyPowerCreep, room: Room, hs: Creep[], s: string): string {
+    const here = me.pos!;
+    const score = (p: RoomPosition) => damageAll(hs, p) * 100 - Math.min(...hs.map(h => h.pos.getRangeTo(p)));
+    let best = here;
+    let bestScore = score(here);
+    for (const p of neighbours(room, me)) {
+        const sc = score(p);
+        if (sc < bestScore) {
+            best = p;
+            bestScore = sc;
+        }
+    }
+    if (best !== here) step(me, best);
+    return s;
+}
+
+function nearest(me: MyPowerCreep, hs: Creep[]): Creep {
+    return _.min(hs, h => me.pos!.getRangeTo(h)) as Creep;
+}
+
+// The hop (see the header): the neighbouring tile one nearer the nearest
+// target, no rampart of anyone's on it, the least damage first; null when
+// none or it is not affordable.
+function hopTile(me: MyPowerCreep, room: Room, hs: Creep[], floor: number): RoomPosition | null {
+    const n = nearest(me, hs);
+    const r = me.pos!.getRangeTo(n);
+    if (r <= 1) return null;
+    const tiles = neighbours(room, me).filter(p => p.getRangeTo(n) < r && !rampartAt(p));
+    const best = _.min(tiles, p => damageAll(hs, p)) as RoomPosition | number;
+    if (typeof best === "number") return null;
+    if (me.hits - kHopTicks * damageAll(hs, best) < floor) return null;
+    return best;
+}
+
+// Under fire (something reaches her tile): see "guard" in the header.
+function guard(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], floor: number): string {
+    const shield = rampartAt(me.pos!);
+    if (!shield?.my) {
+        if (canShield(me, mem) && castShield(me, mem)) return "guard: shield up";
+        return flee(me, room, hs, `guard: exposed (${me.powerCooldown(PWR_SHIELD) ? `shield cooldown ${me.powerCooldown(PWR_SHIELD)}` : "no shield"}), stepping out`);
+    }
+    if (me.powerReady(PWR_SHIELD) && energyOf(me) >= shieldEnergy(mem)) {
+        const hop = hopTile(me, room, hs, floor);
+        if (hop && step(me, hop)) {
+            count(mem, "hop");
+            return `guard: hop to ${hop.x},${hop.y}`;
+        }
+    }
+    if (fortifyDue(me, shield)) {
+        if (me.fortify(shield) === OK) {
+            count(mem, "fortify");
+            return `guard: fortify ${shield.hits}`;
+        }
+    }
+    return `guard: shielded ${shield.hits} (${effectLeft(shield, PWR_SHIELD)}t)`;
+}
+
+// --- spots --------------------------------------------------------------------------------
+
+// The bait spot (see "bait" in the header), or null.
+function baitSpot(me: MyPowerCreep, room: Room, hs: Creep[], n: Creep): RoomPosition | null {
+    const base = reachOf(n) + 1;
+    const here = me.pos!;
+    for (let r = base; r <= base + kBaitRings; r++) {
+        let best: RoomPosition | null = null;
+        let bestRange = Infinity;
+        for (let dx = -r; dx <= r; dx++) {
+            for (let dy = -r; dy <= r; dy++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+                const x = n.pos.x + dx;
+                const y = n.pos.y + dy;
+                if (isExit(x, y)) continue;
+                const d = Math.max(Math.abs(here.x - x), Math.abs(here.y - y));
+                if (d >= bestRange) continue;
+                const p = new RoomPosition(x, y, room.name);
+                if (_.any(hs, h => reaches(h, p))) continue;
+                if (!standable(room, x, y, me)) continue;
+                best = p;
+                bestRange = d;
+            }
+        }
+        if (best) return best;
+    }
+    return null;
+}
+
+function spotOk(room: Room, x: number, y: number, me: MyPowerCreep): boolean {
+    if (x < kSpotEdge || y < kSpotEdge || x > 49 - kSpotEdge || y > 49 - kSpotEdge) return false;
+    if (!standable(room, x, y, me)) return false;
+    const pos = new RoomPosition(x, y, room.name);
+    // Her own shield on the spot is no reason to give it up.
+    if (_.any(pos.lookFor(LOOK_STRUCTURES), s => !(s.structureType === STRUCTURE_RAMPART && (s as StructureRampart).my && effectLeft(s, PWR_SHIELD)))) return false;
+    if (room.controller && pos.inRangeTo(room.controller, 2)) return false;
+    return !pos.findInRange(FIND_SOURCES, 1).length && !pos.findInRange(FIND_MINERALS, 1).length;
+}
+
+const kNoSpotTicks = 100;
+const noSpot = new Map<string, number>();
+
+function waitSpot(me: MyPowerCreep, mem: BaitQuestMemory, room: Room): RoomPosition | null {
+    if (mem.spot !== undefined) {
+        const x = Math.floor(mem.spot / 50);
+        const y = mem.spot % 50;
+        if (spotOk(room, x, y, me)) return new RoomPosition(x, y, room.name);
+        delete mem.spot;
+    }
+    // A room with no such tile is searched again only every kNoSpotTicks.
+    const none = noSpot.get(room.name);
+    if (none !== undefined && Game.time - none < kNoSpotTicks) return null;
+    const c = roomCenterPos(room.name);
+    for (let r = 0; r <= kSpotRange; r++) {
+        for (let dx = -r; dx <= r; dx++) {
+            for (let dy = -r; dy <= r; dy++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+                const x = c.x + dx;
+                const y = c.y + dy;
+                if (!spotOk(room, x, y, me)) continue;
+                mem.spot = x * 50 + y;
+                return new RoomPosition(x, y, room.name);
+            }
+        }
+    }
+    noSpot.set(room.name, Game.time);
+    return null;
+}
+
+// Single steps near the spot, keeping out of reach unless a shield can go
+// up; the Rewalker further out. A status, or null when there is no walk.
+function goTo(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], to: RoomPosition): "here" | "moving" | null {
+    const here = me.pos!;
+    const d = here.getRangeTo(to);
+    if (!d) return "here";
+    if (d <= kStepRange) {
+        const shieldable = canShield(me, mem);
+        const closer = neighbours(room, me).filter(p => p.getRangeTo(to) < d);
+        const tiles = closer.filter(p => shieldable || !_.any(hs, h => reaches(h, p)));
+        const best = _.min(tiles, p => p.getRangeTo(to) * 100 + damageAll(hs, p)) as RoomPosition | number;
+        if (typeof best !== "number") {
+            step(me, best);
+            return "moving";
+        }
+        // Every step nearer is in reach and no shield could go up there:
+        // hold rather than let the Rewalker (which only prices reach) take it.
+        if (closer.length) return "moving";
+    }
+    return me.walkTo(to, 0) === ERR_NO_PATH ? null : "moving";
+}
+
+// --- supplies and trips ---------------------------------------------------------------------
+
+interface Load { energy: number, ops: number }
+
+function loadOf(mem: BaitQuestMemory): Load {
+    return mem.free ? { energy: 0, ops: kOpsLoadFree } : { energy: kEnergyLoad, ops: kOpsLoad };
+}
+
+function energyShort(me: MyPowerCreep, mem: BaitQuestMemory): boolean {
+    return me.hasPower(PWR_SHIELD) && energyOf(me) < shieldEnergy(mem);
+}
+
+function opsShort(me: MyPowerCreep): boolean {
+    return me.hasPower(PWR_FORTIFY) && opsOf(me) < me.opsCost(PWR_FORTIFY);
+}
+
+type Store = StructureStorage | StructureTerminal | StructureContainer;
+
+function storesIn(room: Room): Store[] {
+    const out: Store[] = [];
+    for (const s of [room.storage, room.terminal]) if (s?.my) out.push(s);
+    return out.concat(room.findStructs(STRUCTURE_CONTAINER) as StructureContainer[]);
+}
+
+function opsAt(room: Room | undefined): number {
+    if (!room) return 0;
+    return _.sum([room.storage, room.terminal], s => s?.my ? s.store[RESOURCE_OPS] || 0 : 0);
+}
+
+// The nearest room of ours (by route from `from`) with a store holding `want` energy.
+function energyRoomNear(from: string, want: number): string | null {
+    let best: string | null = null;
+    let bestDist = Infinity;
+    for (const name in Game.rooms) {
+        const room = Game.rooms[name];
+        if (!room.controller?.my) continue;
+        if (!_.any(storesIn(room), s => s.store.energy >= want)) continue;
+        const d = name === from ? 0 : defaultRewalker().getRouteDist(from, name);
+        if (d < bestDist) {
+            best = name;
+            bestDist = d;
+        }
+    }
+    return best;
+}
+
+// Where a reload trip goes, or null when no store of ours can refill her.
+function reloadRoom(me: MyPowerCreep, mem: BaitQuestMemory, roomName: string, home: string): string | null {
+    const load = loadOf(mem);
+    if (opsShort(me) && opsAt(Game.rooms[home]) >= load.ops) return home;
+    if (energyShort(me, mem)) return energyRoomNear(roomName, load.energy);
+    return null;
+}
+
+// Load up in `room` toward `load`: surplus energy out, ops out when the
+// energy needs their room, then energy and ops in. One transfer or
+// withdraw a tick. A status while busy, else null.
+function loadUp(me: MyPowerCreep, room: Room, load: Load): string | null {
+    const energy = energyOf(me);
+    const ops = opsOf(me);
+    const storage = room.storage?.my ? room.storage : undefined;
+    const opsStore = _.find([room.storage, room.terminal], s => !!s?.my && s.store.getFreeCapacity() > 0);
+    const into = (s: Structure, res: ResourceConstant, amount: number, what: string): string => {
+        if (!me.isNearTo(s)) {
+            me.walkTo(s.pos, 1);
+            return `load: to ${s.structureType} (${what})`;
+        }
+        if (!me.intents.canTransfer()) return "load: busy";
+        me.transfer(s, res, amount);
+        return `load: ${what}`;
+    };
+    const from = (s: Store, res: ResourceConstant, amount: number, what: string): string => {
+        if (!me.isNearTo(s)) {
+            me.walkTo(s.pos, 1);
+            return `load: to ${s.structureType} (${what})`;
+        }
+        if (!me.intents.canWithdraw()) return "load: busy";
+        me.withdraw(s, res, amount);
+        return `load: ${what}`;
+    };
+    if (energy > load.energy && storage && storage.store.getFreeCapacity() > 0) {
+        return into(storage, RESOURCE_ENERGY, Math.min(energy - load.energy, storage.store.getFreeCapacity()), "unloading energy");
+    }
+    const wantEnergy = Math.max(0, load.energy - energy);
+    if (wantEnergy && me.free < wantEnergy && ops > load.ops && opsStore) {
+        return into(opsStore, RESOURCE_OPS, Math.min(ops - load.ops, wantEnergy - me.free, opsStore.store.getFreeCapacity()), "unloading ops");
+    }
+    const room4ops = Math.max(0, me.free - kSpareRoom);
+    if (wantEnergy && me.free > 0) {
+        const src = me.pos!.findClosestByRange(storesIn(room).filter(s => s.store.energy > 0));
+        if (src) return from(src, RESOURCE_ENERGY, Math.min(wantEnergy, me.free, src.store.energy), `taking energy`);
+    }
+    const wantOps = Math.min(Math.max(0, load.ops - ops), room4ops);
+    if (wantOps > 0) {
+        const src = _.find([room.storage, room.terminal], s => !!s?.my && (s.store[RESOURCE_OPS] || 0) > 0) as Store | undefined;
+        if (src) return from(src, RESOURCE_OPS, Math.min(wantOps, src.store[RESOURCE_OPS] || 0), "taking ops");
+    }
+    return null;
+}
+
+// Waiting at home: beside the storage (else the power spawn) where the
+// towers can reach her.
+function homeWait(me: MyPowerCreep, home: Room, s: string): string {
+    const anchor = home.storage || powerSpawnIn(home.name);
+    if (anchor) me.walkTo(anchor.pos, 3);
+    return s;
+}
+
+function towersHeal(room: Room): boolean {
+    return _.any(room.findStructs(STRUCTURE_TOWER) as StructureTower[], t => t.my && t.store.energy >= TOWER_ENERGY_COST);
+}
+
+// --- one tick ---------------------------------------------------------------------------------
+
+export function questBait(me: MyPowerCreep, roomName: string, opts: BaitQuestOpts): string {
+    const pos = me.pos;
+    const mem = baitMemory(me);
+    if (!pos) {
+        delete mem.hits;
+        delete mem.shot;
+        return "not spawned";
+    }
+    if (mem.room !== roomName) {
+        delete mem.spot;
+        delete mem.nopath;
+        mem.room = roomName;
+    }
+    if (mem.hits !== undefined && me.hits < mem.hits) count(mem, "dmg", mem.hits - me.hits);
+    mem.hits = me.hits;
+    checkShot(me, mem);
+    const ret = tick(me, mem, pos, roomName, opts);
+    idleOps(me, mem);
+    return ret;
+}
+
+function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomName: string, opts: BaitQuestOpts): string {
+    const room = me.room!;
+    const here = pos.roomName;
+    const hs = baitTargets(room);
+    const reaching = hs.filter(h => reaches(h, pos));
+    if (!reaching.length) delete mem.turtle;
+    const floor = floorOf(me, here === roomName ? hs : []);
+
+    // Latches.
+    const ttl = me.ticksToLive;
+    const renewAt = powerSpawnIn(opts.home) ? opts.home : null;
+    if (mem.renew && (ttl >= kRenewedTTL || !renewAt)) delete mem.renew;
+    if (renewAt && !mem.renew && ttl < renewBelow(here, renewAt)) mem.renew = true;
+    if (mem.trip === "heal" && me.hits >= me.hitsMax * kHealedFrac) delete mem.trip;
+    // Hurt as well as under the floor: a floor over the healed mark (ten
+    // ticks of the room's damage above her hits) would otherwise send her
+    // home again the tick she arrives, healed.
+    if (mem.trip !== "heal" && me.hits < floor && me.hits < me.hitsMax * kHealedFrac) {
+        mem.trip = "heal";
+        delete mem.load;
+        count(mem, "trips");
+    }
+    if (mem.loaded !== undefined && Game.time - mem.loaded >= kReloadRetry) delete mem.loaded;
+    if (!mem.trip && mem.loaded === undefined && !reaching.length && (energyShort(me, mem) || opsShort(me))) {
+        const at = reloadRoom(me, mem, roomName, opts.home);
+        if (at) {
+            mem.trip = "reload";
+            mem.load = at;
+            count(mem, "trips");
+        }
+    }
+
+    const leaving = mem.renew || mem.trip || opts.paused;
+    if (leaving) {
+        if (reaching.length) {
+            const tight = mem.renew && renewAt && ttl < renewBelow(here, renewAt) - 150;
+            const shield = rampartAt(pos);
+            if (shield?.my) {
+                if (fortifyDue(me, shield) && me.fortify(shield) === OK) count(mem, "fortify");
+                if (!tight) return `leaving: in shield ${shield.hits}`;
+            } else if (!tight && (mem.turtle || 0) < kMaxTurtle && canShield(me, mem) && castShield(me, mem)) {
+                mem.turtle = (mem.turtle || 0) + 1;
+                return `leaving: shield ${mem.turtle}/${kMaxTurtle}`;
+            }
+        }
+        if (mem.renew && renewAt) return me.runRenew(renewAt);
+        if (mem.trip === "reload" && mem.load) {
+            if (here !== mem.load) {
+                me.walkRoom(mem.load);
+                return `reload: to ${mem.load}`;
+            }
+            const busy = loadUp(me, room, loadOf(mem));
+            if (busy) return `reload: ${busy}`;
+            delete mem.trip;
+            delete mem.load;
+            // Nothing more to take here (no room aboard, the stores ran
+            // dry) and still short: no relatch every tick.
+            if (energyShort(me, mem) || opsShort(me)) {
+                mem.loaded = Game.time;
+                return "reload: loaded short";
+            }
+            return "reload: loaded";
+        }
+        if (here !== opts.home) {
+            me.walkRoom(opts.home);
+            return `${mem.trip === "heal" ? "heal" : "paused"}: to ${opts.home}`;
+        }
+        if (mem.trip === "heal") {
+            if (!towersHeal(room)) return homeWait(me, room, `heal: ${me.hits}/${me.hitsMax}, no tower of ours to heal`);
+            return homeWait(me, room, `heal: ${me.hits}/${me.hitsMax}`);
+        }
+        const busy = loadUp(me, room, loadOf(mem));
+        return busy ? `paused: ${busy}` : homeWait(me, room, "paused");
+    }
+
+    if (here !== roomName) {
+        if (here === opts.home) {
+            const busy = loadUp(me, room, loadOf(mem));
+            if (busy) return `home: ${busy}`;
+        }
+        const hold = entryHold(here, roomName);
+        if (hold) {
+            // Off the border tile: one left on an exit is carried across.
+            if (isExit(pos.x, pos.y)) me.walkTo(new RoomPosition(25, 25, here), 22);
+            return hold;
+        }
+        me.walkRoom(roomName);
+        return `to ${roomName}`;
+    }
+    return inRoom(me, mem, room, hs, reaching, floor, opts.home);
+}
+
+// In the room next to the target room: do not go in while a target is seen
+// there and her powers do not work there yet (see "enable" in the header).
+// With the room out of sight she goes in, and backs out if need be.
+function entryHold(here: string, roomName: string): string | null {
+    const target = Game.rooms[roomName];
+    if (!target || powersWork(target)) return null;
+    if (defaultRewalker().getRoute(here, roomName)[1] !== roomName) return null;
+    const n = baitTargets(target).length;
+    return n ? `hold: ${n} armed in ${roomName} and no power there yet` : null;
+}
+
+function inRoom(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], reaching: Creep[], floor: number, home: string): string {
+    if (hs.length) {
+        mem.seen = Game.time;
+        count(mem, "baited");
+    }
+    const ctrl = room.controller;
+    // A foreign safe mode blocks every power of hers, enabled or not: no
+    // shield, so no baiting.
+    if (ctrl && ctrl.safeMode && !ctrl.my) return waitOrFlee(me, mem, room, hs, reaching, "safe mode");
+    if (ctrl && !ctrl.isPowerEnabled) {
+        if (hs.length && !me.isNearTo(ctrl)) {
+            me.walkRoom(home);
+            return `enable: ${hs.length} armed here and no power yet, backing out`;
+        }
+        if (!me.isNearTo(ctrl)) {
+            if (me.walkTo(ctrl.pos, 1) === ERR_NO_PATH) return waitOrFlee(me, mem, room, hs, reaching, "enable: no path to controller");
+            return "enable: to controller";
+        }
+        const err = me.enableRoom(ctrl);
+        if (err !== OK) return `enable: failed ${err}`;
+        count(mem, "enable");
+        return "enable: done";
+    }
+    if (reaching.length) return guard(me, mem, room, hs, floor);
+    const nopath = mem.nopath || {};
+    for (const id in nopath) if (nopath[id] <= Game.time) delete nopath[id];
+    const live = hs.filter(h => !nopath[h.id]);
+    if (live.length) {
+        const n = nearest(me, live);
+        const spot = baitSpot(me, room, hs, n);
+        if (spot) {
+            const went = goTo(me, mem, room, hs, spot);
+            if (went === "here") return `bait: at ${me.getRangeTo(n)} from ${n.owner.username} ${n.name}`;
+            if (went === "moving") return `bait: to ${spot.x},${spot.y} (${n.owner.username} ${n.name} at ${n.pos.x},${n.pos.y})`;
+        }
+        nopath[n.id] = Game.time + kNoPathTicks;
+        mem.nopath = nopath;
+        return `bait: no walk to ${n.name}, set aside`;
+    }
+    if (_.isEmpty(nopath)) delete mem.nopath;
+    return waitOrFlee(me, mem, room, hs, reaching, hs.length ? "wait: targets out of reach" : `wait: quiet ${mem.seen ? Game.time - mem.seen : "?"}t`);
+}
+
+function waitOrFlee(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], reaching: Creep[], s: string): string {
+    if (reaching.length) return flee(me, room, hs, `${s}, stepping out`);
+    const spot = waitSpot(me, mem, room);
+    if (spot) goTo(me, mem, room, hs, spot);
+    return s;
+}
