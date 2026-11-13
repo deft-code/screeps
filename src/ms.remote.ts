@@ -15,7 +15,7 @@ import * as debug from "debug";
 // Ticks between "waiting" log lines while the spawn room has no spawn.
 const kLogPace = 100;
 // Walking allowance per room of route distance when pacing civilians.
-const kTicksPerRoom = 50;
+export const kTicksPerRoom = 50;
 // One-way trucker trip per room of route distance when no leg was measured;
 // real legs run container to storage and measure ~70 tiles per room.
 const kTilesPerRoom = 70;

@@ -1,4 +1,5 @@
-import { Remote } from "ms.remote";
+import { Remote, kTicksPerRoom } from "ms.remote";
+import { dist } from "routes";
 import { register } from "process";
 import { Claimer } from "job.claimer";
 import { Upkeep } from "job.upkeep";
@@ -8,13 +9,17 @@ import { PaveAll } from "ms.paveall";
 // (CONTROLLER_STRUCTURES.constructedWall is 0 at RCL1), and an upkeep is
 // laid while it is below.
 const kKeepRCL = 2;
-// An upkeep is laid while the controller downgrades within this many ticks
-// (the walk from the spawn room and a first load take a hundred or two).
-const kDowngradeSoon = 500;
-// No upkeep is laid while the controller refuses upgrades for longer than
-// this (upgradeBlocked: 1000 ticks after an attackController on it); the
-// walk there takes about that long.
-const kBlockedWait = 150;
+// An upkeep is laid while the controller downgrades within this many ticks.
+// It was 500 until a pair of 19-CLAIM creeps of Robalian's hit W4N1's
+// controller on one tick (78114006, 12 Nov 2026): 38 CLAIM parts take
+// 11400 ticks off the timer, more than the 10000 an RCL2 controller holds,
+// so the level is lost whatever the timer; the deficit carries into RCL1's
+// 10000 (half its cap), which left 816 of the 2215 the timer stood at, and
+// upgrades are refused for 1000 ticks (upgradeBlocked), so the room went
+// neutral with nothing to be done. A timer of T leaves T - 2400 when the
+// block lifts: 2500 to outlast one such pair, and 500 for the upkeep's
+// spawning and walk.
+const kDowngradeSoon = 3000;
 
 // An evolution of Remote (ms.remote.ts, Nov 2026): the remote room is
 // claimed instead of reserved. Everything else is Remote's: scout,
@@ -28,7 +33,9 @@ const kBlockedWait = 150;
 // - an upkeep (job.upkeep.ts: WORK, CARRY, MOVE, MOVE; harvest until full,
 //   upgrade until empty) is laid whenever the claimed controller is below
 //   RCL2 or will downgrade within kDowngradeSoon ticks, one at a time,
-//   replaced as it dies while either still holds.
+//   replaced as it dies while either still holds; none while the controller
+//   refuses upgrades (upgradeBlocked) for longer than the walk there takes
+//   (blockedWait).
 // - the room is ours, so ClaimedStrat runs it: the MetaManager's owned-room
 //   upkeep places the container and road sites (and whatever else is
 //   planned there: Kraken's walls, ms.kraken.ts), and Remote's rule of no
@@ -77,10 +84,17 @@ export class ClaimedRemote extends Remote {
         return ctrl.level < kKeepRCL || ctrl.ticksToDowngrade < kDowngradeSoon;
     }
 
+    // An upkeep laid now walks this long: kTicksPerRoom per room of route
+    // distance from home. A controller blocked for longer (upgradeBlocked:
+    // 1000 ticks after an attackController on it) gets none yet.
+    blockedWait(): number {
+        return kTicksPerRoom * dist(this.getRoomName("home")!, this.roomName);
+    }
+
     upkeep(ctrl: StructureController) {
         if (this.room!.hostiles.length) return null;
         if (!this.needsUpkeep(ctrl)) return null;
-        if ((ctrl.upgradeBlocked || 0) > kBlockedWait) return null;
+        if ((ctrl.upgradeBlocked || 0) > this.blockedWait()) return null;
         return this.nJobs(Upkeep, 1);
     }
 

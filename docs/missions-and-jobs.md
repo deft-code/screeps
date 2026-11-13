@@ -161,7 +161,7 @@ Process                      run(): Priority; kill()           (process.ts)
          │       └─ ClaimedRemote @register (ms.claimedremote.ts) "ClaimedRemote <remote> <home> [spawn]" (Nov 2026): a Remote whose room is
                                                               claimed instead of reserved. Overrides reserve(): controller ours -> upkeep rule; free and GCL has a slot ->
                                                               nJobs(Claimer, 1, 600) (none while armed hostiles are there, none for a room someone owns); GCL full ->
-                                                              Remote.reserve(). Upkeep rule: nJobs(Upkeep, 1) while level < 2 or ticksToDowngrade < 500 (needsUpkeep).
+                                                              Remote.reserve(). Upkeep rule: nJobs(Upkeep, 1) while level < 2 or ticksToDowngrade < 3000 (needsUpkeep; kDowngradeSoon, 500 until 12 Nov 2026, when two 19-CLAIM creeps of Robalian's took W4N1 from RCL2 at 2215 to RCL1 at 816 in one tick and the 1000-tick block outlasted it: a timer of T leaves T - 2400 when the block lifts), and none while upgradeBlocked exceeds 50 x route distance from home (blockedWait; a flat 150 before).
                                                               schedulePavers() also requests PaveAll for the claimed room itself while it has a site of ours that is not
                                                               a wall (Remote skips owned rooms; this one has no worker). The room runs ClaimedStrat, so MetaManager.run()
                                                               places the level-0 container and road sites. status adds rcl/downgrade or unclaimed gcl:n/m. windDown()
