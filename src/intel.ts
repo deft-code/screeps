@@ -20,7 +20,8 @@ interface RoomIntelMem {
     // rewritten on every visit; absent until the room was seen owned.
     spawns?: number
     core?: [number, number]
-    power?: [number, number, number]
+    // tile xy, power, decay tick, hits (since 13 Nov 2026)
+    power?: [number, number, number, number?]
     deposit?: [number, number, number]
     // Packed xy (RoomPosition.xy) of the sources and the controller. Fixed
     // for the room's life, so written once on first sight.
@@ -123,6 +124,16 @@ export class RoomIntel {
             return 0;
         }
         return ttl;
+    }
+
+    // The power bank's tile (Rewalker xy), while powerTTL says one stands.
+    get powerXY(): number | null {
+        return this.mem.power ? this.mem.power[0] : null;
+    }
+    // The bank was below full hits when last seen: somebody is cracking it.
+    get powerHurt(): boolean {
+        const hits = this.mem.power?.[3];
+        return hits !== undefined && hits < POWER_BANK_HITS;
     }
 
     get depositPos() {
@@ -355,7 +366,7 @@ function updateIntelMem(mem: RoomIntelMem, room: Room) {
         const bank = _.first(room.findStructs(STRUCTURE_POWER_BANK));
         if (bank) {
             const expire = bank.ticksToDecay + Game.time;
-            mem.power = [bank.pos.xy, bank.power, expire];
+            mem.power = [bank.pos.xy, bank.power, expire, bank.hits];
             addHwyRec(room.name, expire);
         } else {
             delete mem.power;

@@ -2,6 +2,7 @@ import type { MyPowerCreep } from "powercreep";
 import { defaultRewalker } from "Rewalker";
 import { spawnLoad } from "spawnload";
 import { regenLevel } from "regen";
+import { kRenewMargin, kTicksPerRoom } from "renewbank";
 
 // The startup quest: a power creep (an operator) helps a young room get up
 // to speed (MyPowerCreep.questStartup; Startup's `operator = '<name>'`).
@@ -12,7 +13,9 @@ import { regenLevel } from "regen";
 //     kTicksPerRoom) plus kRenewMargin, or under kRenewedTTL while standing
 //     in the renew room, she walks to the power spawn there and renews
 //     (MyPowerCreep.runRenew), latched (memory.startq.renew) until she has
-//     kRenewedTTL or more. The renew room is opts.home when it has a power
+//     kRenewedTTL or more. A power bank nearer than that walk is renewed
+//     at instead (MyPowerCreep.renewDue, renewbank.ts: intel, then the
+//     radar), unless she has under kBankOpsFloor ops and home has ops. The renew room is opts.home when it has a power
 //     spawn of ours in view, else her own home room when it has one; with
 //     neither she works on without renewing. The hold never stops
 //     this trip: it only keeps her from setting out again.
@@ -86,10 +89,12 @@ const kOpsKeep = 500;
 const kHomeOpsBelow = 200;
 const kHomeOpsLoad = 400;
 const kHomeOpsFloor = 2000;
-// Renew trip: ticks a route room costs on the walk home, and the margin on
-// top (a hold or a detour on the way).
-const kTicksPerRoom = 50;
-const kRenewMargin = 300;
+// Renew trip: ticks a route room costs on the walk home (kTicksPerRoom)
+// and the margin on top (kRenewMargin) are renewbank.ts's.
+// With fewer ops aboard than this (and ops to be had at home) the renew is
+// taken at the power spawn, power bank or not: the trip home is her only
+// way to more ops than she generates.
+const kBankOpsFloor = 100;
 // A renew trip waits at a gate (a guarded room ahead) only while ticks to
 // live stay this far over the bare walk home.
 const kGateSlack = 100;
@@ -133,6 +138,8 @@ export interface StartupQuestMemory {
     task?: Task
     // Renew trip latched.
     renew?: boolean
+    // The renew trip was set out on for a power bank (renewbank.ts).
+    rb?: boolean
     // Running totals: casts per kind, ops generated, energy delivered.
     n?: { [what: string]: number }
 }
@@ -580,6 +587,19 @@ function gateWait(me: MyPowerCreep, pos: RoomPosition, s: string): string {
     return s;
 }
 
+// The home store she would take ops from, if any holds enough.
+function opsStore(home: Room | undefined): StructureStorage | StructureTerminal | undefined {
+    return home && _.find([home.storage, home.terminal], s => !!s?.my && (s.store[RESOURCE_OPS] || 0) >= kHomeOpsFloor) as StructureStorage | StructureTerminal | undefined;
+}
+
+// May this renew be taken at a power bank? Not with so few ops aboard that
+// the home stores are wanted (kBankOpsFloor).
+function bankOk(me: MyPowerCreep, opts: StartupQuestOpts): boolean {
+    if (opsOf(me) >= kBankOpsFloor) return true;
+    if (!me.hasPower(PWR_OPERATE_SPAWN) && !me.hasPower(PWR_OPERATE_EXTENSION)) return true;
+    return !opsStore(Game.rooms[opts.home]);
+}
+
 // In the home room before setting out: energy into the storage, ops topped
 // up. A status while busy with that, else null.
 function atHome(me: MyPowerCreep, home: Room): string | null {
@@ -596,7 +616,7 @@ function atHome(me: MyPowerCreep, home: Room): string | null {
     const ops = opsOf(me);
     if (ops >= kHomeOpsBelow || me.free <= 0) return null;
     if (!me.hasPower(PWR_OPERATE_SPAWN) && !me.hasPower(PWR_OPERATE_EXTENSION)) return null;
-    const from = _.find([home.storage, home.terminal], s => !!s?.my && (s.store[RESOURCE_OPS] || 0) >= kHomeOpsFloor);
+    const from = opsStore(home);
     if (!from) return null;
     if (!me.isNearTo(from)) {
         me.walkTo(from.pos, 1);
@@ -637,14 +657,24 @@ function step(me: MyPowerCreep, mem: StartupQuestMemory, pos: RoomPosition, room
     const ttl = me.ticksToLive;
     const renewAt = renewRoom(me, opts);
     if (mem.renew && (ttl >= kRenewedTTL || !renewAt)) delete mem.renew;
-    if (renewAt && !mem.renew && ttl < renewBelow(here, renewAt)) {
+    // Due under the walk home, or earlier for a power bank nearer than
+    // home (MyPowerCreep.renewDue, renewbank.ts).
+    const due = !!renewAt && me.renewDue(renewAt, renewBelow(here, renewAt), bankOk(me, opts));
+    if (due && !mem.renew) {
         mem.renew = true;
         delete mem.task;
     }
+    // A trip set out on for a bank that is gone is over, unless the walk
+    // home is due by now.
+    const banked = !!me.memory.rbank;
+    if (mem.renew && mem.rb && !banked && !due) delete mem.renew;
+    if (banked && mem.renew) mem.rb = true;
+    else delete mem.rb;
     if (mem.renew && renewAt) {
         // The renew trip waits at a gate too, but only while the walk home
         // still fits with kGateSlack to spare.
-        const gate = here !== renewAt && ttl > renewBelow(here, renewAt) - kRenewMargin + kGateSlack ? opts.gate?.(pos, renewAt) : null;
+        const dest = me.renewRoom(renewAt);
+        const gate = here !== dest && ttl > renewBelow(here, renewAt) - kRenewMargin + kGateSlack ? opts.gate?.(pos, dest) : null;
         if (gate) return gateWait(me, pos, `renew: gated at ${gate}`);
         return me.runRenew(renewAt);
     }

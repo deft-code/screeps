@@ -94,7 +94,9 @@ export class Furiosa extends Service {
         }
         const home = this.homeName || pc.homeName;
         const atHome = !!pc.room && pc.room.name === home;
-        if (pc.ticksToLive < kRenewBelow || (atHome && pc.ticksToLive < kHomeRenewBelow)) {
+        // renewDue: under kRenewBelow, or earlier for a power bank nearer
+        // than home (renewbank.ts).
+        if ((!!home && pc.renewDue(home, kRenewBelow)) || (atHome && pc.ticksToLive < kHomeRenewBelow)) {
             this.lastStatus = pc.runRenew(home);
             return "low";
         }

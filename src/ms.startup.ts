@@ -356,7 +356,7 @@ export class Startup extends Mission implements HarvestMission {
             const pcHome = pc.homeName || home;
             const here = pc.room?.name;
             const atHome = here === pcHome || here === home;
-            if (pc.ticksToLive < kRecruitLast || (atHome && pc.ticksToLive < kRecruitRenew)) {
+            if (pc.renewDue(pcHome, kRecruitLast) || (atHome && pc.ticksToLive < kRecruitRenew)) {
                 this.recruitStatus = pc.runRenew(pcHome);
             } else {
                 this.recruitStatus = pc.questFedex(this.roomName, home, { hold: this.hold });

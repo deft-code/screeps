@@ -135,6 +135,7 @@ main.ts
  │   fedexquest.ts    the fedex quest for any MyBaseCreep (MyPowerCreep.questFedex, recruited by Startup): energy from a room's storage to another room's stores
  │   regen.ts         sources under PWR_REGEN_SOURCE: regenLevel / sourceWork, which size the srcers and the spawnminer of a regenerated source
  │   baitquest.ts     the bait quest for a power creep with PWR_SHIELD (MyPowerCreep.questBait, the Bait mission): bait range, shield, fortify, hop, renew/heal/reload trips
+ │   renewbank.ts     renewing at a power bank (MyPowerCreep.renewDue / runRenew, every power creep's renew trip): ahead of the trip to the power spawn the highway rooms nearer than it are searched for a bank, intel first, then the radar; bankReport(here, spawnRoom) on the console
  │   startupquest.ts  the startup quest for an operator power creep (MyPowerCreep.questStartup, Startup's operator): enable, regen, operate spawn/extensions, haul, generate ops, renew trips
  │   swipe.ts         the swipe quest for any MyBaseCreep (Swiper job and Furiosa): targets (structures and ruins), skip list, deliver home, nomNearby
  ├─ spawn.ts        SpawnDaemon + energyDef + combatCarrier (CARRY/MOVE body that speeds up when shot); spawnold.ts supplies findSpawns/buildBody body table
@@ -395,6 +396,7 @@ createFlagAt('W4N1', 14, 4, 'Kraken', COLOR_RED, COLOR_RED); scheduleService('Kr
 getService('Capture W5N6').setParent('InvaderCoreThree W5N6 W3N4')   // any mission: wind down when that mission winds down or is gone (status() shows parent:[...]); setParent(null) clears
 layoutBoot('W5N1', 'Dawn', 24, 39); placeExtns('Dawn', 7)   // boot layout: genesis + dumper_/spawnsrc_/bsrc_ flags (YELLOW, GREEN), then extna fields by flee from the spawnminer (YELLOW, GREEN again)
 getService('Startup W5N1 W3N4').recruit = 'Furiosa'   // a power creep as fedex for the room (null releases); status() shows recruit:Furiosa[<doing>; trips hauled]
+require('renewbank').bankReport('W5N1', 'W3N4')   // the power banks a power creep in W5N1 would renew at rather than walk to W3N4's power spawn (rooms, the ticks to live it sets out under, decay), and how stale the highway rooms are
 getService('Startup W5N1 W3N4').operator = 'Lilith'   // a power creep as the room's operator, spawned by the mission (null releases); status() shows operator:Lilith[<task>: <doing>; casts ops hauled]
 scheduleService('Bait W5N3 W3N4 Pilot'); getService('Bait W5N3 W3N4 Pilot').pause()   // power creep Pilot baits W5N3's armed hostiles from W3N4's power spawn; resume(); windDown() walks it home and releases it
 getService('Hub W5N1').reserve = 30000   // storage energy banked before the controller gets the rest: full-size ctrls from there, one upgrader per 30k (null = the stock 150k / 100k)
@@ -436,7 +438,7 @@ Season 11 server.
 ## Memory keys you will touch
 
 `Memory.scheduler.services`, `Memory.missions[name]`, `Memory.creeps[name]`
-(`nest`, `home`, `task`, `task2`, `_walk`, `rewalksk`), `Memory.powerCreeps[name]` (`home`, `birth`, `recruit`, the quests' `fedexq`/`startq`/`baitq`), `Memory.rooms[x].{intel, meta,
+(`nest`, `home`, `task`, `task2`, `_walk`, `rewalksk`), `Memory.powerCreeps[name]` (`home`, `birth`, `recruit`, `rbank` the power bank a renew trip is committed to, the quests' `fedexq`/`startq`/`baitq`), `Memory.rooms[x].{intel, meta,
 links, labs, spots, containers}`, `Memory.intel`, `Memory.flags[genesis].newer`,
 `Memory.spawns[name]` (spawn telemetry, `spawnload.ts`; read it with
 `spawnLoads()`), `Memory.Rewalker.rooms[x].{sk, cost}` (what blind walks know of

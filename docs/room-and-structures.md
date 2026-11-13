@@ -172,7 +172,7 @@ ask the terminal to `requestMineral`/`autoBuy`. `needs(orig)` walks
 plus the shared `Memory.intel = { users, recs, recExpire }` (highway rooms with
 deposits/power banks). `roomKind(name)` classifies Hwy / Portal / SourceKeeper /
 Regular from coordinates. `RoomIntel.get(name)` is the read API (`owner`,
-`rcl`, `staleness`, `coreLvl`, `powerTTL`, `depositPos/Cooldown/TTL`).
+`rcl`, `staleness`, `coreLvl`, `powerTTL`, `powerXY`, `powerHurt` (below full hits when seen), `depositPos/Cooldown/TTL`).
 `theRadar` collects observers per tick and would scan a 21x21 neighbourhood,
 but `theRadar.run()` is only called after the dead `return` in `main.ts`.
 

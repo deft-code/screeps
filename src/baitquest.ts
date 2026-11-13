@@ -154,6 +154,8 @@ export interface BaitQuestMemory {
     spot?: number
     // Trip latched: home to renew, home to heal, a store to reload.
     renew?: boolean
+    // The renew trip was set out on for a power bank (renewbank.ts).
+    rb?: boolean
     trip?: "heal" | "reload"
     // Room the reload trip loads in.
     load?: string
@@ -926,7 +928,17 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
     const ttl = me.ticksToLive;
     const renewAt = powerSpawnIn(opts.home) ? opts.home : null;
     if (mem.renew && (ttl >= kRenewedTTL || !renewAt)) delete mem.renew;
-    if (renewAt && !mem.renew && ttl < renewBelow(here, renewAt)) mem.renew = true;
+    // Due under the walk home, or earlier for a power bank nearer than
+    // home (MyPowerCreep.renewDue, renewbank.ts); with a trip home on
+    // anyway the renew is taken there.
+    const due = !!renewAt && me.renewDue(renewAt, renewBelow(here, renewAt), !mem.trip && !opts.paused);
+    if (due) mem.renew = true;
+    // A trip set out on for a bank that is gone is over, unless the walk
+    // home is due by now.
+    const banked = !!me.memory.rbank;
+    if (mem.renew && mem.rb && !banked && !due) delete mem.renew;
+    if (banked && mem.renew) mem.rb = true;
+    else delete mem.rb;
     if (mem.trip === "heal" && me.hits >= me.hitsMax * kHealedFrac) delete mem.trip;
     // Hurt as well as under the floor: a floor over the healed mark (ten
     // ticks of the room's damage above her hits) would otherwise send her
@@ -950,7 +962,7 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
     const leaving = mem.renew || mem.trip || opts.paused;
     if (leaving) {
         const tight = !!(mem.renew && renewAt && ttl < renewBelow(here, renewAt) - 150);
-        const dest = mem.renew && renewAt ? renewAt : mem.trip === "reload" && mem.load ? mem.load : opts.home;
+        const dest = mem.renew && renewAt ? me.renewRoom(renewAt) : mem.trip === "reload" && mem.load ? mem.load : opts.home;
         const held = tight ? null : leaveUnderFire(me, mem, room, hs, reaching, dest);
         if (held) return held;
         if (mem.renew && renewAt) return me.runRenew(renewAt);

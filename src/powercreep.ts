@@ -28,6 +28,7 @@ import * as swipe from "swipe";
 import { FedexQuestOpts, questFedex } from "fedexquest";
 import { questStartup, StartupQuestOpts } from "startupquest";
 import { BaitQuestOpts, questBait } from "baitquest";
+import { renewDue, renewRoomOf, runBankRenew } from "renewbank";
 import { minSwipePrice, swipeWorth, unitValue } from "swipeworth";
 
 declare global {
@@ -516,24 +517,43 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
 
     // --- renew ------------------------------------------------------------------
 
-    // Renew at a power spawn we happen to stand next to; no movement. Power
-    // creeps live 5000 ticks per renew and die for good when TTL runs out.
-    // Renew is not an intent slot (it conflicts with nothing), so a second
-    // call in a tick just renews again.
+    // Renew at a power spawn of ours or a power bank we happen to stand
+    // next to; no movement. Power creeps live 5000 ticks per renew and die
+    // when TTL runs out. Renew is not an intent slot (it conflicts with
+    // nothing), so a second call in a tick just renews again.
     idleRenew(): boolean {
         const room = this.room;
         if (!room) return false;
-        const ps = _.find(room.findStructs(STRUCTURE_POWER_SPAWN) as StructurePowerSpawn[], s => s.my && this.isNearTo(s));
+        const ps = _.find(room.findStructs(STRUCTURE_POWER_SPAWN) as StructurePowerSpawn[], s => s.my && this.isNearTo(s))
+            || _.find(room.findStructs(STRUCTURE_POWER_BANK) as StructurePowerBank[], s => this.isNearTo(s));
         if (!ps) return false;
         return this.renew(ps) === OK;
     }
 
-    // Walk to the power spawn in `roomName` (default: the home room) and
-    // renew there. Returns a status string.
+    // Is a renew trip due? `below` is the caller's threshold (ticks to
+    // live) for the trip to the power spawn in `roomName`; true under it,
+    // and earlier once a power bank nearer than that power spawn has been
+    // found and committed to (renewbank.ts: intel first, then the radar).
+    // `bank` false: the power spawn only. runRenew makes the trip.
+    renewDue(roomName: string, below: number, bank = true): boolean {
+        return renewDue(this, roomName, below, bank);
+    }
+
+    // The room runRenew(roomName) is headed for: the committed power
+    // bank's, else `roomName`.
+    renewRoom(roomName: string): string {
+        return renewRoomOf(this, roomName);
+    }
+
+    // Walk to the power bank committed to by renewDue, else to the power
+    // spawn in `roomName` (default: the home room), and renew there.
+    // Returns a status string.
     runRenew(roomName = this.homeName): string {
         if (!roomName) return "renew: no home room";
         const pos = this.pos;
         if (!pos) return "renew: not spawned";
+        const banked = runBankRenew(this, roomName);
+        if (banked) return banked;
         // The power spawn is the target from wherever she is, one walk all
         // the way: a walk to the room first ends in the corner she comes
         // in by (see walkRoom in mybasecreep.ts).

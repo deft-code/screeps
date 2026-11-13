@@ -638,7 +638,9 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
 - The engine charges PWR_SHIELD no energy (POWER_INFO lists 100); the quest
   carries 300 energy and 300 ops until its first shield proves it free
   (`baitq.free`), then 500 ops and no energy.
-- Trips: renew (startupquest's `renewBelow` budget, at `<home>`); heal
+- Trips: renew (startupquest's `renewBelow` budget, at `<home>`, or at a
+  power bank nearer than home, see "Renewing at a power bank"; never a
+  bank while a heal or reload trip or a pause has her going home); heal
   under the floor (half her hits, or the targets' damage for ten ticks plus
   the walk to the nearest exit, so she can leave under fire) at
   `<home>` under its towers until 95%; reload when under one shield's
@@ -982,3 +984,46 @@ mixins run under the 2022 mission system.
    `start()` with Task2 logic.
 4. Import the module from `main.ts` (or from the mission that uses it) so the
    decorator runs; then call `this.nJobs(Foo, n)` from a mission.
+
+## Renewing at a power bank (`renewbank.ts`, 13 Nov 2026)
+
+`PowerCreep.renew` takes a power bank as well as a power spawn. Banks stand
+in highway rooms, which are often nearer the room a power creep works in
+than its power spawn (W5N0 is next door to W5N1; W3N4's power spawn is five
+rooms off, through psy372's W5N3). Everything that sends a power creep to
+renew asks `MyPowerCreep.renewDue(spawnRoom, below)` (`below` = its own
+ticks-to-live threshold for the trip to the power spawn) and then calls
+`runRenew(spawnRoom)`: the startup quest (operator), the bait quest, the
+`Furiosa` service and `Startup`'s recruit.
+
+- **Window.** The search runs from `below + 2 x route rooms x 50 + 150`
+  ticks to live, every tick, the walk home included.
+- **Candidates.** The highway rooms within the trip's route distance of
+  the room she is in (linear, at most 8), never the power spawn's room.
+- **Intel first.** A candidate whose intel holds a bank (`intel.power`:
+  tile, amount, decay tick, hits) counts when its route distance is under
+  the trip's (a bank as far as home is no shorter a trip, and home has
+  towers and ops), it had full hits when seen (one being cracked is gone
+  soon, with armed creeps round it), it outlasts her arrival by 100 ticks
+  and she can still afford it (below). Nearest wins. A winner seen over 100
+  ticks ago is observed again first (`theRadar.observeNow`).
+- **Then the radar.** With no bank in the intel, one candidate a tick, the
+  one seen longest ago and over 100 ticks ago, is asked for
+  (`theRadar.observe`); the next search reads what the observer saw.
+- **Budget.** A bank can be gone on arrival, and the power spawn must then
+  still be in reach: she sets out once ticks to live are under `(rooms to
+  the bank + rooms from the bank to the power spawn) x 50 + 300` and
+  commits (`Memory.powerCreeps[name].rbank = {room, xy, exp, home}`). The
+  price is a renew some hundred ticks earlier than the trip home.
+- **On the way.** The bank's room is observed every 10 ticks. The bank
+  gone, an armed creep in its room before she is in it, or its decay tick
+  passed: the commitment is dropped (logged) and the caller's own
+  threshold decides again. The quests end a trip that was for a bank
+  (`startq.rb` / `baitq.rb`) unless the walk home is due by then.
+- **Vetoes.** The operator with under 100 ops aboard while the home stores
+  hold ops renews at home (the only place she gets more than she
+  generates); the bait with a heal or reload trip on, or paused, too.
+- `idleRenew` renews at a bank she happens to stand beside as well.
+- Console: `bankReport(here, spawnRoom)` on the `renewbank` module lists
+  the banks known, the ticks to live she would set out under for each,
+  and how many highway rooms are stale.
