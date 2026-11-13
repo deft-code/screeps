@@ -607,8 +607,10 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   controller, a source or the mineral); with targets out of reach, walk to
   the nearest tile at the bait range of the nearest target that no target
   reaches; reached and unshielded, PWR_SHIELD (else step out of reach);
-  shielded, hop one tile nearer the nearest target each time the shield
-  power is ready and the hop's exposure (one tick, budgeted two) keeps her
+  shielded, hop to a neighbouring tile just out of every target's reach
+  each time the shield power is ready (toward the target until 12 Nov 2026:
+  that walked a ranger keeping its range back to the room's edge) and the
+  exposure when they close in again (one tick, budgeted two) keeps her
   over the floor; else PWR_FORTIFY a damaged shield. GENERATE_OPS when no
   other power went out.
 - The engine charges PWR_SHIELD no energy (POWER_INFO lists 100); the quest

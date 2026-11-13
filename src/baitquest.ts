@@ -28,10 +28,14 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 //             no shield here: PWR_SHIELD when it can go up (off cooldown,
 //               no rampart on the tile, and the energy, see Supplies), else
 //               a step to the neighbouring tile the targets hurt least;
-//             shielded, the shield power cooled down, the nearest target
-//               more than 1 away and the hop affordable (see Survival): a
-//               step to a neighbouring tile one closer to it (the hop); the
-//               next tick she is in reach unshielded and casts there;
+//             shielded, the shield power cooled down and the hop
+//               affordable (see Survival): a step to a neighbouring tile
+//               just out of every target's reach (the hop), where she is
+//               bait again and casts when they close in. With no such tile
+//               beside her (a target has come nearer than its reach) she
+//               stays in the shield. Until 12 Nov 2026 the hop went one
+//               tile toward the nearest target instead, which walked a
+//               ranger that kept its range back to the room's edge.
 //             shielded and the shield's rampart under its full hits:
 //               PWR_FORTIFY on it (5 ops, invulnerable 2 ticks at level 2).
 //   bait    targets in the room, none in reach: walk to the bait spot, the
@@ -75,10 +79,11 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 // must get out alive),
 // and under kHealedFrac of them, she latches a heal trip home and waits beside the home storage until she
 // has kHealedFrac of her hits back (with no tower of ours in the home room
-// she waits there hurt). A hop leaves the shield for one tick (the new
-// rampart stands from the tick after the cast) and is only taken while
-// kHopTicks ticks of the damage the targets deal on the new tile leave her
-// over the floor: one hop costs a 17 RANGED_ATTACK creep 170 hits.
+// she waits there hurt). A hop leaves the shield for a tile out of reach;
+// the targets that follow get one tick at her before the next shield
+// stands (the rampart stands from the tick after the cast), so it is only
+// taken while kHopTicks ticks of the damage she is under now leave her over
+// the floor: one such tick is 170 hits against a 17 RANGED_ATTACK creep.
 // Renew: under the walk home (route rooms x 50 + 300, startupquest's
 // renewBelow) she latches a renew trip to opts.home's power spawn, until
 // kRenewedTTL. Leaving (renew, heal, reload or a pause) she stays in a
@@ -412,18 +417,17 @@ function nearest(me: MyPowerCreep, hs: Creep[]): Creep {
     return _.min(hs, h => me.pos!.getRangeTo(h)) as Creep;
 }
 
-// The hop (see the header): the neighbouring tile one nearer the nearest
-// target, no rampart of anyone's on it, the least damage first; null when
-// none or it is not affordable.
+// The hop (see the header): a neighbouring tile out of every target's
+// reach (one step from a tile in reach, so just out of it) that a shield
+// can stand on, with no rampart of anyone's; the one nearest the nearest
+// target first, then the one nearest the room's middle (off the edges).
+// null when there is none or it is not affordable.
 function hopTile(me: MyPowerCreep, room: Room, hs: Creep[], floor: number): RoomPosition | null {
+    if (me.hits - kHopTicks * damageAll(hs, me.pos!) < floor) return null;
     const n = nearest(me, hs);
-    const r = me.pos!.getRangeTo(n);
-    if (r <= 1) return null;
-    const tiles = neighbours(room, me).filter(p => p.getRangeTo(n) < r && shieldable(p) && !rampartAt(p));
-    const best = _.min(tiles, p => damageAll(hs, p)) as RoomPosition | number;
-    if (typeof best === "number") return null;
-    if (me.hits - kHopTicks * damageAll(hs, best) < floor) return null;
-    return best;
+    const tiles = neighbours(room, me).filter(p => shieldable(p) && !rampartAt(p) && !_.any(hs, h => reaches(h, p)));
+    const best = _.min(tiles, p => p.getRangeTo(n) * 100 + p.getRangeTo(25, 25)) as RoomPosition | number;
+    return typeof best === "number" ? null : best;
 }
 
 // Under fire (something reaches her tile): see "guard" in the header.

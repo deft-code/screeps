@@ -508,7 +508,7 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
 
     // The bait quest in `roomName`: enable power, wait at the bait range of
     // the nearest armed hostile, shield when one reaches her, fortify the
-    // shield, hop one tile nearer each time the shield power is ready, and
+    // shield, hop to a tile just out of reach each time the shield power is ready, and
     // the trips home to renew, heal and reload (opts.home). A status string.
     questBait(roomName: string, opts: BaitQuestOpts): string {
         return questBait(this, roomName, opts);
