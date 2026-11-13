@@ -4,7 +4,7 @@ import { register, Task2Ret } from "mycreep";
 import { closeSpawns } from "spawnold";
 import { combatCarrier } from "spawn";
 import { roomCenterPos } from "intel";
-import { fleeKeepers } from "job.skharvester";
+import { dodgeKeepers, fleeKeepers } from "job.skharvester";
 import type { SkFarm } from "ms.skfarm";
 
 // The SK farm's hauler (ms.skfarm.ts): carries the energy the Skharvesters
@@ -19,6 +19,17 @@ import type { SkFarm } from "ms.skfarm";
 //   flee    the keeper rules shared with Skharvester (fleeKeepers): a keeper
 //           within 5, or a lair within 5 about to spawn one, is fled to 6;
 //           at 6 it holds still.
+//   retreat an armed enemy other than a keeper in the mission room (seen;
+//           threatened, as the Prospector): with anything aboard it carries
+//           that home (the unload latch), empty it waits in the home room.
+//           The retreat comes before the keeper rules and replaces them:
+//           the walk out has the Rewalker's keeper layer on
+//           (memory.rewalksk off, avoidKeepers) and only a keeper within
+//           its reach is stepped away from (dodgeKeepers). fleeKeepers'
+//           hold at 6 from a keeper would keep it standing there under
+//           fire. Until 12 Nov 2026 it went on fetching: two Invader
+//           rangers in W4N4 killed one trucker beside its container and
+//           had another, loaded, held 6 from a keeper and 3 from them.
 //   home    full, or under kRetireTTL ticks to live with a load: carry it
 //           home (JobCreep.unloadHome; dropped at the controller when home
 //           has no store), latched by memory.unload until empty. Empty and
@@ -27,7 +38,8 @@ import type { SkFarm } from "ms.skfarm";
 //           withdraw what fits. None with energy: wait within kCenterRange
 //           of the room centre.
 // After all of that, outside the home room, idleNom takes whatever energy
-// lies within reach (after()). It walks with memory.rewalksk set.
+// lies within reach (after()). It walks with memory.rewalksk set, but for
+// the retreat.
 //
 // Looter (job.looter.ts) reuses it for the Loot mission's stronghold
 // containers through the overridable pieces: containers, loadOf, fetch,
@@ -67,9 +79,19 @@ export class Sktrucker extends JobCreep {
     // later cannot skip it (the @task migration, Oct 2026). Behaviour is
     // unchanged by the move. Looter inherits it.
     init(): boolean {
-        if (!this.memory.rewalksk) this.memory.rewalksk = true;
         this.perTick(() => this.decide());
         return true;
+    }
+
+    // The Rewalker's keeper layer: off for the farm's work (memory.rewalksk
+    // set: the containers stand beside the lairs, and fleeKeepers keeps the
+    // distance), on for a retreat (the walk goes round the keepers by
+    // itself). A change drops the stored walk, planned the other way.
+    avoidKeepers(avoid: boolean) {
+        const want = !avoid;
+        if (!!this.memory.rewalksk === want) return;
+        this.memory.rewalksk = want;
+        delete this.memory._walk;
     }
 
     start(): Task2Ret {
@@ -105,8 +127,23 @@ export class Sktrucker extends JobCreep {
         return fleeKeepers(this.cc);
     }
 
+    // An armed enemy other than a Source Keeper in the mission room, while
+    // the room is in sight. The Looter is not: the defenders of a beaten
+    // stronghold keep their tiles for good.
+    get threatened(): boolean {
+        const room = this.mission.room;
+        return !!room && _.any(room.hostiles || [], h => !h.keeper);
+    }
+
     // One pass of the per-tick logic, in the order the header lists.
     decide(): Task2Ret {
+        if (this.threatened) {
+            this.avoidKeepers(true);
+            if (dodgeKeepers(this.cc)) return "wait";
+            if (this.unloadLatch(this.carrying > 0)) return this.goHome();
+            return this.waitHome();
+        }
+        this.avoidKeepers(false);
         if (this.flee()) return "wait";
 
         const old = this.ticksToLive < this.retireTTL;
@@ -149,6 +186,11 @@ export class Sktrucker extends JobCreep {
     }
 
     retire(): Task2Ret {
+        return this.waitHome();
+    }
+
+    // Empty and not wanted in the farm: wait by the home room's centre.
+    waitHome(): Task2Ret {
         const homeName = this.homeName;
         if (this.pos.roomName !== homeName) return this.moveRoom(homeName);
         const center = roomCenterPos(homeName);

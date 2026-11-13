@@ -30,6 +30,12 @@ export class Looter extends Sktrucker {
         return dodgeKeepers(this.cc);
     }
 
+    // No retreat from the room's armed creeps (Sktrucker.threatened): a
+    // beaten stronghold's defenders stand on their tiles for good.
+    get threatened(): boolean {
+        return false;
+    }
+
     get containers(): StructureContainer[] {
         return this.loot.openContainers();
     }
