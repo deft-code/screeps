@@ -635,35 +635,58 @@ function goTo(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], t
 
 // --- leaving under fire ---------------------------------------------------------------------
 
-// The tile of this room the walk to room `dest` leaves by: the exit tile
-// nearest her on the side the route takes. null in `dest` itself, or with
-// no route.
-function exitToward(me: MyPowerCreep, room: Room, dest: string): RoomPosition | null {
-    if (room.name === dest) return null;
+// The tiles of this room the walk to room `dest` leaves by: the exit on the
+// side the route takes. None in `dest` itself, or with no route.
+function exitsToward(room: Room, dest: string): RoomPosition[] {
+    if (room.name === dest) return [];
     const next = defaultRewalker().getRoute(room.name, dest)[1];
     const dir = next ? room.findExitTo(next) : ERR_NO_PATH;
-    if (dir === ERR_NO_PATH || dir === ERR_INVALID_ARGS) return null;
-    return me.pos!.findClosestByRange(dir as ExitConstant);
+    if (dir === ERR_NO_PATH || dir === ERR_INVALID_ARGS) return [];
+    return room.find(dir as ExitConstant);
 }
 
-// The leapfrog's next tile toward `to`: a neighbouring tile a shield can
-// stand on, out of every target's reach and no further from `to` than she
-// is; with none and the shield on its last tick (`last`), the neighbour
-// nearest `to` where the targets deal no more than here (the one shot a
-// shield renewed in place costs too). null: stay.
-function leaveTile(me: MyPowerCreep, room: Room, hs: Creep[], to: RoomPosition, last: boolean): RoomPosition | null {
+// A tile in a target's reach costs this much on the way out.
+const kReachCost = 10;
+
+// The leapfrog's next tile: the first step of a path from her tile to
+// `exits`, searched in this room with the tiles in the targets' reach at
+// kReachCost (the way out bends round them where it can) and obstacle
+// structures closed. Out of reach, that step is taken; in reach only on
+// the shield's last tick (`last`) and where the targets deal no more than
+// here, the one shot a shield renewed in place costs too. null: stay.
+// A path, not the range to the exit: by range she hopped up against the
+// wall east of W5N3's 24,18 and stood there, a shot a shield, for 300
+// ticks (13 Nov 2026).
+function leaveTile(me: MyPowerCreep, room: Room, hs: Creep[], exits: RoomPosition[], last: boolean): RoomPosition | null {
+    if (!exits.length) return null;
     const here = me.pos!;
-    const now = here.getRangeTo(to);
-    const tiles = neighbours(room, me).filter(p => shieldable(p) && !rampartAt(p));
-    const free = tiles.filter(p => p.getRangeTo(to) <= now && !_.any(hs, h => reaches(h, p)));
-    const pick = (list: RoomPosition[]) => {
-        const best = _.min(list, p => p.getRangeTo(to) * 100 + damageAll(hs, p)) as RoomPosition | number;
-        return typeof best === "number" ? null : best;
-    };
-    if (free.length) return pick(free);
-    if (!last) return null;
-    const dmg = damageAll(hs, here);
-    return pick(tiles.filter(p => p.getRangeTo(to) < now && damageAll(hs, p) <= dmg));
+    const terrain = room.getTerrain();
+    const mat = new PathFinder.CostMatrix();
+    for (const h of hs) {
+        const r = reachOf(h);
+        for (let x = Math.max(0, h.pos.x - r); x <= Math.min(49, h.pos.x + r); x++) {
+            for (let y = Math.max(0, h.pos.y - r); y <= Math.min(49, h.pos.y + r); y++) {
+                // A wall keeps its terrain cost: a matrix value would open it.
+                if (terrain.get(x, y) !== TERRAIN_MASK_WALL) mat.set(x, y, kReachCost);
+            }
+        }
+    }
+    for (const s of room.find(FIND_STRUCTURES)) {
+        const shut = s.structureType === STRUCTURE_RAMPART
+            ? !(s as StructureRampart).my && !(s as StructureRampart).isPublic
+            : _.contains(OBSTACLE_OBJECT_TYPES, s.structureType);
+        if (shut) mat.set(s.pos.x, s.pos.y, 0xff);
+    }
+    const ret = PathFinder.search(here, exits.map(pos => ({ pos, range: 0 })), {
+        maxRooms: 1,
+        plainCost: 1,
+        swampCost: 1,
+        roomCallback: name => name === room.name ? mat : false,
+    });
+    const next = ret.path[0];
+    if (!next || !standable(room, next.x, next.y, me)) return null;
+    if (!_.any(hs, h => reaches(h, next))) return next;
+    return last && damageAll(hs, next) <= damageAll(hs, here) ? next : null;
 }
 
 // Leaving (a renew, heal or reload trip, or a pause) with a target close
@@ -685,8 +708,7 @@ function leaveUnderFire(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: 
     if (shield?.my) {
         if (fortifyDue(me, shield) && me.fortify(shield) === OK) count(mem, "fortify");
         if (me.powerReady(PWR_SHIELD) && energyOf(me) >= shieldEnergy(mem)) {
-            const to = exitToward(me, room, dest);
-            const tile = to && leaveTile(me, room, hs, to, effectLeft(shield, PWR_SHIELD) <= kSideTicks);
+            const tile = leaveTile(me, room, hs, exitsToward(room, dest), effectLeft(shield, PWR_SHIELD) <= kSideTicks);
             if (tile && step(me, tile)) {
                 count(mem, "hop");
                 return `leaving: hop to ${tile.x},${tile.y}`;

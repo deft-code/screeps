@@ -646,10 +646,10 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   a fortify per 5 ops, and the ops load is taken whenever a renew or heal
   trip has her home. Leaving with a target close (within 2 of its
   reach) she leapfrogs out (`leaveUnderFire`): in her shield until the
-  shield power is ready, then a hop to a neighbouring tile out of reach
-  and no further from the exit toward home, and the next shield there;
-  with no such tile, on the shield's last tick, a step toward the exit
-  where the fire is no worse. Until 13 Nov 2026 she re-shielded where she
+  shield power is ready, then a hop along a path to the exit toward
+  home (searched in the room, tiles in the targets' reach dear), and the
+  next shield there; while that step is in reach, only on the shield's
+  last tick and where the fire is no worse. Until 13 Nov 2026 she re-shielded where she
   stood while under twice her floor, which mid-room is always: a heal trip
   held her at W5N3's 22,22 for 470 ticks, a shot per shield.
 - The route watch (`routewatch.ts`, `Startup` and `Swipe`) reads the
