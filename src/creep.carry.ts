@@ -314,7 +314,9 @@ export class CreepCarry extends CreepMove {
         !(opts.noSink && s.structureType === STRUCTURE_CONTAINER && s.mode === 'sink') &&
         // A room with a boost pad (optboost.ts, Nov 2026): its labs' energy
         // is the boost's, the Chemist's to keep.
-        !(s.structureType === STRUCTURE_LAB && Memory.rooms[this.room.name]?.optboost)
+        !(s.structureType === STRUCTURE_LAB && Memory.rooms[this.room.name]?.optboost) &&
+        // A startup room's terminal keeps its deal and send energy (struct.terminal.ts).
+        !(s.structureType === STRUCTURE_TERMINAL && !(s as StructureTerminal).energySpare())
     ))
 
     let e = this.pos.findClosestByRange(all) as any;

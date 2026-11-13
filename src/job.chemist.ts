@@ -1,5 +1,6 @@
 import { JobRole } from "job.role";
 import { register, taskbroken, Task2Ret } from "mycreep";
+import { kStandardPlan, planOf } from "marketcfg";
 
 // A lab is filled up to this much of its planned mineral, and up to
 // kBoostFill while it is boosting. Both sit under the amounts at which
@@ -41,6 +42,10 @@ function nonEnergy(store: StoreDefinition): ResourceConstant | undefined {
 //   4. carry ghodium to the nuker (haulers already bring its energy)
 //   5. gather stray non-energy from the nearest pile, tombstone, ruin or
 //      container (energy is the haulers' business)
+//   6. in a room off the standard market plan (a startup room: no hub creep),
+//      carry the terminal's energy over its band to the storage
+//      (terminal.energyBand, struct.terminal.ts): what the room buys or is
+//      sent lands in the terminal and is burnt from the storage
 //
 // then wait within range 3 of the terminal. With something in hand it goes to
 // whatever wants it (lab, nuker) and otherwise back into the terminal, storage
@@ -159,6 +164,14 @@ export class Chemist extends JobRole {
         if (room.storage?.my) {
             const stray = this.findStray();
             if (stray) return this.gather(stray);
+        }
+
+        const term = room.terminal, stor = room.storage;
+        if (term?.my && stor?.my && planOf(room.name) !== kStandardPlan && term.energyDrain() &&
+            stor.store.getFreeCapacity() >= c.store.getCapacity()) {
+            // As a gathered load: storage first (deliver()).
+            this.memory.stray = true;
+            return this.fetch(term, RESOURCE_ENERGY, term.store.energy - term.energyBand()[0]);
         }
 
         // Nothing to do: keep off the spawn's doorstep.

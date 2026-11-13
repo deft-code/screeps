@@ -134,6 +134,16 @@ the first `TStruct` subclass of the wrapper migration; also unused so far.
 
 ## Terminal (`src/struct.terminal.ts`)
 
+`energyBand()` is the terminal's `[fill under, drain over]` energy pair, the
+hauler's thresholds (`energyFill`/`energyDrain`): 50k / 60k in a room on the
+standard market plan, where the hub creep levels storage and terminal, and
+10k / 15k in a room off it (a startup room with a boost pad, which has no
+hub creep). There the terminal keeps only what its deals and sends cost:
+the Chemist carries what is over 15k down to 10k into the storage (its
+last rung, `job.chemist.ts`), which is how bought and shared energy reaches
+the creeps, and a recharging creep draws from the terminal only over the
+low mark (`energySpare()`, `taskRechargeLimit`).
+
 Prototype helpers: `energyFill()` (< 50k), `energyDrain()` (> 60k), `sell`,
 `buy`, `safeBuy`, `deal`, `buyOrder`, `sellOrder`, `order`, `autoBuy` (needs
 `Game.market.credits >= 4,000,000`), `requestMineral(mineral)` (pulls from

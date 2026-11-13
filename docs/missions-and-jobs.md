@@ -464,7 +464,7 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 50 TTL, or with container and mineral both empty, it recycles at the nearest spawn
          ├─ Chemist @register              (job.chemist.ts) pure Task2 port of role.chemist.ts (overrides start()); Hub mission only, Chemist.want(room) = 1 with a terminal and a lab;
          │                                                 body 'chemist' (10C/5M, local). Empty: @task drain a lab whose mineralDrain() says so, energy for a claimed boost lab under 1000 (1 Nov 2026), fetch a lab's planType (labWant: up to 800, 2400 boosting; claimed boost labs first, emptiest first, then reaction labs emptiest first)
-         │                                                 from terminal then storage, fetch lab energy from the richer depot (> 5k), fetch G for the nuker, @task gather stray non-energy (nearest pile/tombstone/ruin/container; sets memory.stray); loaded: @task fill the lab/nuker wanting it, else stash in terminal/storage (storage first for a gathered load)
+         │                                                 from terminal then storage, fetch lab energy from the richer depot (> 5k), fetch G for the nuker, @task gather stray non-energy (nearest pile/tombstone/ruin/container; sets memory.stray), in a room off the standard market plan carry the terminal's energy over its band to the storage (terminal.energyBand: over 15k, down to 10k; as a gathered load); loaded: @task fill the lab/nuker wanting it, else stash in terminal/storage (storage first for a gathered load)
          ├─ Upgrader @register priority -1 (job.upgrader.ts) port of role.upgrader.ts; surplus sink: taskRecharge then goUpgradeController,
          │                                                 after() idleNom + idleRecharge; body 'upgrader' (2W/1C per level) via "local";
          │                                                 Upgrader.want(room) = 0 at RCL8, without storage, or below 100k, else storage energy / 100k (linear, fractional: 150k = 1.5)
@@ -992,6 +992,12 @@ without one behaves as before (every function below returns at once).
   pioneer's life ends unboost -> renew -> boost.
 - In a pad room the labs are no energy source: `taskRecharge` (creep.carry.ts)
   and `Ctrl.pickSource` skip them.
+- Energy bought or shared lands in the terminal, and the room has no hub
+  creep: on the startup plan the terminal's energy band is 10k / 15k
+  (`terminal.energyBand`, struct.terminal.ts) instead of 50k / 60k, so
+  haulers do not park energy in it, the Chemist carries what is over the
+  band to the storage, and recharging creeps leave the terminal its last
+  10k for the cost of its deals and sends.
 
 ## MyCreep.run() and Task2
 

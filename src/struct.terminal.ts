@@ -3,6 +3,7 @@ import * as k from 'constants';
 import { extender } from 'roomobj';
 import { mineralPlan } from 'struct.lab';
 import { legacyInfo } from 'market';
+import { kStandardPlan, planOf } from 'marketcfg';
 
 // Terminal helpers of the 2017 base. energyFill/energyDrain are the hauler's
 // thresholds (live); the rest is the market automation of 2017-2020, dead
@@ -11,6 +12,14 @@ import { legacyInfo } from 'market';
 
 const kEnergyLow = 50000
 const kEnergyHi = 60000
+// A room off the standard market plan (a startup room with a boost pad,
+// stockrules.ts kPlans) has no hub creep levelling storage and terminal,
+// and what its terminal buys or is sent is meant for the storage: the
+// terminal keeps only what its deals and sends cost. Haulers fill it under
+// the low mark and drain it over the high one, and the Chemist carries
+// what is over the low mark to the storage (job.chemist.ts).
+const kPlanEnergyLow = 10000
+const kPlanEnergyHi = 15000
 const kMaxMineral = 35000
 const kMaxEnergy = 100000
 
@@ -22,6 +31,8 @@ declare global {
     // requestMineral and autoBuy: types.d.ts
     energyFill(): boolean
     energyDrain(): boolean
+    energyBand(): [number, number]
+    energySpare(): boolean
     sell(resource: ResourceConstant, amount?: number, safe?: number): ScreepsReturnCode
     buy(resource: ResourceConstant, amount?: number, max?: number): ScreepsReturnCode
     safeBuy(resource: ResourceConstant, amount?: number): ScreepsReturnCode
@@ -35,12 +46,25 @@ declare global {
 
 @extender
 class TerminalExtra extends StructureTerminal {
+  // [fill under, drain over], by the room's market plan.
+  energyBand(): [number, number] {
+    return planOf(this.room.name) === kStandardPlan ? [kEnergyLow, kEnergyHi] : [kPlanEnergyLow, kPlanEnergyHi]
+  }
+
   energyFill() {
-    return this.store.energy < kEnergyLow
+    return this.store.energy < this.energyBand()[0]
+  }
+
+  // Whether a recharging creep may draw energy here (taskRechargeLimit):
+  // always in a standard room, where the hub creep keeps the terminal
+  // level; off the standard plan only what is over the low mark, which is
+  // what the terminal's deals and sends are paid from.
+  energySpare() {
+    return planOf(this.room.name) === kStandardPlan || !this.energyFill()
   }
 
   energyDrain() {
-    return this.store.energy > kEnergyHi
+    return this.store.energy > this.energyBand()[1]
   }
 
   sell(resource: ResourceConstant, amount = 1000, safe = -Infinity) {
