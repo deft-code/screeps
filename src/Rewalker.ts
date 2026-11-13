@@ -1127,10 +1127,23 @@ export class Rewalker {
     // routes were found on a stale price. Until Oct 2026 a route stood for
     // 500 ticks whatever a room turned out to be, so a walk planned before
     // a base's towers were seen kept sending creeps through it.
+    //
+    // A room that got cheaper makes the other routes stale too, the ones
+    // that go round it: those within reach of it are dropped as well (the
+    // room no further off the route's ends, in rooms, than the route is
+    // long plus kDetourSlack). Until 13 Nov 2026 they stood out their 500
+    // ticks: W4N4's murder mark (28) sent the W3N4 > W5N1 walk round by
+    // W2N3, a room with a 10 RANGED_ATTACK guard, and the walk stayed
+    // there after W4N4 was back at 8.
     purgeRoutes(roomName: string, before: number, after: number) {
+        const kDetourSlack = 2
+        const near = (entry: { route: string[], start: string, end: string }) =>
+            Game.map.getRoomLinearDistance(entry.start, roomName) + Game.map.getRoomLinearDistance(roomName, entry.end)
+                <= entry.route.length + 1 + kDetourSlack
         let dropped = 0
         for (const [key, entry] of this._routes) {
-            if (entry.start !== roomName && entry.end !== roomName && !_.includes(entry.route, roomName)) continue
+            const through = entry.start === roomName || entry.end === roomName || _.includes(entry.route, roomName)
+            if (!through && !(after < before && near(entry))) continue
             this._routes.delete(key)
             dropped++
         }

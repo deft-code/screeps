@@ -189,7 +189,12 @@ cached routes`; a first look compares against the blind or guessed cost), or
 its blind entry lapsing (`blindRoomCost`, since 7 Nov 2026; before, a murder
 mark lapsing out of sight left the detour it had caused cached), so a base's
 towers coming into view reroute the next plan instead of the one 500 ticks
-later.
+later. A room that got cheaper also drops the cached routes that go round
+it (since 13 Nov 2026): every route with the room no further off its two
+ends, in rooms, than the route is long plus 2. Until then only the routes
+through the room went, so the detour a murder mark had caused outlived the
+mark by up to 500 ticks: W4N4 back at 8 from 28, and the W3N4 > W5N1 walk
+still went round by W2N3 and its guard.
 `calcRoomCost(room)` returns the cost with a
 `ttl` (how long to trust it blind: 20000 for a base, the collapse timer for
 a core, the reservation's `ticksToEnd`, 2000 for a murder) and a visible
