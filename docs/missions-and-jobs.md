@@ -252,8 +252,11 @@ Process                      run(): Priority; kill()           (process.ts)
                                                                      and four trips carried home muscle 2, tissue 2, phlegm 171, cell 2 and ~3100 units of bars, composite, battery,
                                                                      crystal, ghodium_melt, liquid and oxidant. Cost: two drills and 1.17M credits of XLHO2/XKHO2 for the second.
          ├─ Assault          @register  (ms.assault.ts)        "Assault <room> <home>"; vision of the room (theRadar.observeNow, else nJobs(Scout, 1) from home), then with it in sight
-         │                                                     counts the hostile towers and evolve()s into the sibling for that count (2: "AssaultTwo <room> <home>", 3: "AssaultThree <room> <home>"; a count with no
+         │                                                     counts the hostile towers and evolve()s into the sibling for that count (1: "AssaultOne <room> <home>", 2: "AssaultTwo <room> <home>", 3: "AssaultThree <room> <home>"; a count with no
          │                                                     sibling is logged every 100 ticks and the mission waits). The scout goes along with the evolve.
+         ├─ AssaultOne       @register  (ms.assaultone.ts)     "AssaultOne <room> <home>" (12 Nov 2026): AssaultTwo with wickClass = Wickone (job.wickone.ts), for one-tower rooms;
+         │                                                     baseTargets() adds the room's invader cores after the towers and spawns, and finished() also waits for no core to stand, so it takes
+         │                                                     a level 1 stronghold (one tower and the core under 100k ramparts, no defenders). The loot is then Loot's.
          ├─ AssaultThree     @register  (ms.assaultthree.ts)   "AssaultThree <room> <home>" (1 Nov 2026): AssaultTwo with wickClass = Wickthree (job.wickthree.ts), for three-tower rooms;
          │                                                     every rule below is shared.
          ├─ AssaultTwo       @register  (ms.assaulttwo.ts)     "AssaultTwo <room> <home>" (31 Oct 2026); one boosted wick (wickClass: Wicktwo, job.wicktwo.ts) at a time against a two-tower room, from the home
@@ -491,6 +494,8 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 the id goes bad (gone or nothing lootable) as the largest of the mission room's energy piles (by energy) and tombstones with loot (by lootable store); else follow the mission's Skhunter
          │                                                 within 2, else sit within 3 of the room centre; outside home, after() idleNoms energy within reach. laid by SkFarm (paceNJobs(Skvulture, 1, 1450))
          ├─ Pup @register                  (job.pup.ts)    Wolf with memory.size ATTACK + MOVE pairs; suppress.ts suppressPup (same missions): paceNJobs(Pup, 3) while enemies with HEAL and no hostiles are in the room, size = ceil(heal power / ATTACK_POWER / 2) set on the egg
+         ├─ Wickone @register              (job.wickone.ts) AssaultOne's fighter (12 Nov 2026): Wicktwo on 2 TOUGH, 25 MOVE, 18 RANGED_ATTACK, 5 HEAL (5220): one tower's 600 lands
+         │                                                 as 180 on the two XGHO2 TOUGH, under the 240 the five XLHO2 heals restore. Nothing else of its own.
          ├─ Wickthree @register            (job.wickthree.ts) AssaultThree's fighter (1 Nov 2026): Wicktwo on 6 TOUGH, 10 MOVE, 21 RANGED_ATTACK, 13 HEAL (6960; the 50-part cap, so
          │                                                 not the 22 RANGED_ATTACK asked for) with static boosts() = XZHO2 on the MOVE first (nearSpawn) then Wicktwo's, and
          │                                                 spawnNearLabs = true. Nothing else of its own.
