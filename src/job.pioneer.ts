@@ -14,6 +14,9 @@ import { findSpawns } from "spawnold";
 //   than a small pioneer can spend);
 // - hops swamp tiles (MyCreep.idleSwampHop) ahead of the role's after(),
 //   which noms;
+// - runs that after() (nom, recharge, harvest) only in the mission room or
+//   a room beside it, so it walks out empty and unfatigued: fedexes carry
+//   energy in far cheaper than a pioneer's TTL (Nov 2026);
 // - on the way to the mission room waits in the room before a route room
 //   where the mission's route watch has just seen an armed player creep
 //   (JobCreep.gate), and walks on once that room is seen clear;
@@ -38,7 +41,13 @@ export class Pioneer extends Startup {
 
     // As MyCreep.start (the role's run and after), with the swamp hop
     // between them: a tick that drops the load to hop skips the after(),
-    // whose idleNom would pick something up into the hop.
+    // whose idleNom would pick something up into the hop. Short of the
+    // rooms beside the mission room the after() is skipped too: its
+    // idleNom/idleRecharge/idleHarvest filled the pioneer on the walk out
+    // (the home storage, piles and sources beside the road), and a loaded
+    // pioneer walks fatigued, spending TTL to carry what a fedex carries
+    // for a fraction of the body. It fills up in the last room of the walk
+    // or the mission room.
     start(): Task2Ret {
         if (!this.c.getActiveBodyparts(WORK)) return this.crippled();
         // On the way out: stop short of a route room an armed player creep
@@ -46,8 +55,16 @@ export class Pioneer extends Startup {
         const gate = this.gate(this.mission.roomName);
         if (gate) return this.gateWait(gate);
         this.c.run();
-        if (!this.idleSwampHop()) this.c.after();
+        if (!this.idleSwampHop() && this.nearMission()) this.c.after();
         return "wait";
+    }
+
+    // In the mission room or a room with an exit into it.
+    nearMission(): boolean {
+        const here = this.pos.roomName;
+        const target = this.mission.roomName;
+        if (here === target) return true;
+        return _.contains(_.values(Game.map.describeExits(target) || {}), here);
     }
 
     // Shot down to no WORK part (the body leads with them; pioneer0 reached
