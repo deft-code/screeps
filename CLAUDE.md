@@ -149,7 +149,7 @@ main.ts
  │   ├─ metactrlwall.ts Meta_ctrlwall: ClaimedRemote's ring of 8000-hit walls on the tiles beside the controller, one of them the door
  │   ├─ metabubble.ts   Meta_bubble: the rampart shell around a base, planned by a generator 1 CPU a tick (MetaCtor.resume); the bubble child flag's secondary colour is the planning state (GREY idle, WHITE planning)
  │   ├─ entrances.ts    roomEntrances(room): the runs of adjacent exit tiles per edge, entranceTiles/entranceMiddle/roomExitTiles/edgeRange
- │   │   metastruct.ts walkAvoid(): (a meta the Rewalker charges 25 for: the hub's shovel spot, so walks reach the terminal by its open side)
+ │   │   (MetaStructure.walkAvoid(): pocket tiles a meta names, which the Rewalker charges 25 for; the hub names its shovel spot, so walks reach the terminal by its open side)
  │   ├─ metatraffic.ts  road planner: metas declare traffic nodes (trafficRoots/trafficLeaves: a road between every two roots and from every root to every leaf, MetaManager.nodeTraffic) and traffic() src/dest entries, MetaManager plans the room's roads; the shared road weights (2:3:6)
  │   └─ roadplan.ts     room-to-room road planner on those weights (RoadPlanner): Remote legs, Startup's road, the Experiment service
  ├─ struct.link/tower/lab/factory/terminal/container/controller/observer  structure logic and prototype helpers
