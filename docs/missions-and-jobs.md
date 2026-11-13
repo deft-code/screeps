@@ -162,6 +162,16 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               claimed instead of reserved. Overrides reserve(): controller ours -> upkeep rule; free and GCL has a slot ->
                                                               nJobs(Claimer, 1, 600) (none while armed hostiles are there, none for a room someone owns); GCL full ->
                                                               Remote.reserve(). Upkeep rule: nJobs(Upkeep, 1) while level < 2 or ticksToDowngrade < 3000 (needsUpkeep; kDowngradeSoon, 500 until 12 Nov 2026, when two 19-CLAIM creeps of Robalian's took W4N1 from RCL2 at 2215 to RCL1 at 816 in one tick and the 1000-tick block outlasted it: a timer of T leaves T - 2400 when the block lifts), and none while upgradeBlocked exceeds 50 x route distance from home (blockedWait; a flat 150 before).
+                                                              Controller wall (keepWall, every tick the room is ours): planWall() plans Meta_ctrlwall
+                                                              (metactrlwall.ts) as ctrlwall_<room> once memory.metas exists; staffWall(): nJobs(Graffiti, 1)
+                                                              at RCL2+, no armed hostile, while a ring wall is missing or under 8000 hits (wallLeft, counted
+                                                              every 20 ticks); at RCL1 with ticksToDowngrade <= 10 (kDoorTicks) openDoor() destroys the door's
+                                                              wall and removes our site there instead (destroy() answers ERR_BUSY while a hostile creep or
+                                                              power creep is in the room: logged, tried again the next tick). windDown(), and evolve() into
+                                                              anything but a ClaimedRemote of the same room, call dropWall(): open the door, then remove the
+                                                              meta and its sites (the other walls stand); with the door still shut (ERR_BUSY) memory.unwall
+                                                              is set and run() tries again every tick of the wind-down. status() adds wall:<standing>/<planned>
+                                                              door:x,y, "(open)" without its wall.
                                                               schedulePavers() also requests PaveAll for the claimed room itself while it has a site of ours that is not
                                                               a wall (Remote skips owned rooms; this one has no worker). The room runs ClaimedStrat, so MetaManager.run()
                                                               places the level-0 container and road sites. status adds rcl/downgrade or unclaimed gcl:n/m. windDown()

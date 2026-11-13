@@ -52,6 +52,7 @@ the energy buy order `buyEnergy()` keeps for a room held over an energy floor
 ```
 
 ### `Memory.missions` (`mission.ts`)
+`ClaimedRemote`: `unwall` (a wind-down could not destroy the controller wall's door yet, hostile creeps in the room; retried every tick). The ring itself is the meta `ctrlwall_<room>` in `Memory.rooms[x].meta.metas`, its door tile in the meta's `door`.
 Mission knobs kept here: `Hub`: `ctrls` (fixed Ctrl head count in a room with several ctrl spots); `Startup`: `fedexes` (fixed fedex head count), `homeFloor` (home energy floor kept by buying, default 200k, 0 = never), `razed` (leftover structures destroyed since the claim).
 `Startup` also keeps `recruit` (name of the power creep it drives as a fedex), `operator` (name of the power creep it drives with the startup quest) and `pioneers`; `guard` (route rooms held by an armed player creep, `routewatch.ts`) is shared with `Swipe`. `Memory.powerCreeps[name]`: `recruit: {by, at}` (the mission driving it, stale after 3 ticks), `fedexq` (the fedex quest's latch, container and `trips`/`hauled` totals), `startq` (the startup quest, `startupquest.ts`: `room` the task belongs to, `task: {k, id?, at, unload?, fromStore?}` with `k` one of enable/regen/spawn/extn/haul/idle, `renew` the renew-trip latch, `n` the running totals `enable`/`regen`/`spawn`/`extn`/`ops`/`hauled`), `shields`.
 ```

@@ -336,6 +336,31 @@ mission's count of walls left skips it). `setSealed(xys)` (from
 within range of any more; `maxHits` answers `MAXHITS.Skip` for those, and
 the mission drops the manager's maxHits cache when the set changes.
 
+### The controller wall (`src/metactrlwall.ts`)
+
+`Meta_ctrlwall` (`ctrlwall_<room>`, priority 0) is planned by
+`ClaimedRemote` once the room is ours and the remote's own metas are
+planned: a constructed wall at level 2 on every tile beside the controller,
+so no creep gets within `attackController`'s range 1 (two 19-CLAIM creeps
+of Robalian's took W4N1 from RCL2 to neutral that way, 12 Nov 2026). Left
+out and counted by `make()`: terrain walls, tiles one step from the room's
+edge (the game refuses a wall there unless the edge beside it is terrain
+wall) and tiles another planned meta keeps for a standing spot or a
+structure other than a road. `maxHits` answers 8 (8000 hits) at any RCL: a
+wall in a room that is no longer ours can only be dismantled, and 8000 is
+160 ticks of one WORK part. `mem.door` is the ring tile a claimer walks
+onto: the last ring tile of a PathFinder walk over terrain from the
+controller to the nearest exit tile on the home side (`pickDoor`; the
+first wall with open ground beside it when there is no such walk).
+`findSite` puts a site on the first ring tile with no wall and no site,
+treats a road or rampart there as no obstacle (the game allows a wall on a
+road), never answers a blocker, and remembers an empty pass for 20 ticks.
+`has()` answers for its walls at every level, so at RCL1 the upkeep does
+not destroy a ring wall standing where another plan wants a road
+(`protectedBlocker`); `fillMatrix` is empty, so the ring blocks no planner
+(`Remote`'s controller leg ends at range 1). The mission, not the meta,
+opens the door (`ClaimedRemote.openDoor`).
+
 ## Upkeep (`MetaManager.run()`, every tick for owned rooms; `runUnowned()` every 10 ticks from `ActiveStrat`)
 
 `runUnowned()` keeps the two-site gate and only calls `makeSite` for

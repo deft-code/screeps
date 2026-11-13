@@ -449,6 +449,9 @@ export interface MetaMem {
     // The source tile of a source meta whose anchor is not the source
     // (Meta_spawnsrc: its flag stands on the spawn).
     src?: number
+    // Meta_ctrlwall (metactrlwall.ts): the wall tile opened to let a creep
+    // reach the controller.
+    door?: number
 }
 
 // MetaManager's traffic plan, Memory.rooms[x].meta.traffic: a MetaMem named
