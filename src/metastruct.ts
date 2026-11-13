@@ -328,7 +328,7 @@ export type PlanLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | "0" | "1" | "2" 
 // Optional level: offered at every RCL, but only by makeSite's second pass,
 // after every required tile the room can build (levels 0..RCL) is placed.
 export const kAllLvls = 9;
-type legend = {
+export type legend = {
     [tile: string]: [PlanLevel, BuildableStructureConstant]
 }
 
@@ -343,7 +343,7 @@ function rotate(x: number, y: number, color: ColorConstant): [number, number] {
     return [x, y]
 }
 
-function makeTemplate(mem: MetaMem, l: legend, points: string[], tmpl: string) {
+export function makeTemplate(mem: MetaMem, l: legend, points: string[], tmpl: string) {
     const [x, y] = coordsFromXY(mem.xy);
     const rows = _(tmpl.split('\n'))
         .map(s => s.trim())

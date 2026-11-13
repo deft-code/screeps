@@ -311,7 +311,10 @@ export class CreepCarry extends CreepMove {
         STRUCTURE_TERMINAL
       ) as XferStruct[],
       s => isStoreStruct(s) && s.store.energy >= limit &&
-        !(opts.noSink && s.structureType === STRUCTURE_CONTAINER && s.mode === 'sink')
+        !(opts.noSink && s.structureType === STRUCTURE_CONTAINER && s.mode === 'sink') &&
+        // A room with a boost pad (optboost.ts, Nov 2026): its labs' energy
+        // is the boost's, the Chemist's to keep.
+        !(s.structureType === STRUCTURE_LAB && Memory.rooms[this.room.name]?.optboost)
     ))
 
     let e = this.pos.findClosestByRange(all) as any;

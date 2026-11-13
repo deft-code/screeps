@@ -21,8 +21,17 @@ class Container extends StructureContainer {
   // sink: within 4 of the controller (upgrader buffer, haulers fill it and
   //       only withdraw from it when nothing else in the room has energy).
   // hub: anything else (haulers fill it, never drain it).
+  // A boost pad's unboost container (Meta_boost's `unboost` spot, Nov 2026)
+  // is 'src' too: nothing fills it with energy, the drains take only
+  // energy, and the Chemist gathers the mineral the unboosts leave in it.
+  // (No version bump for that: no container stood on such a spot before.)
   calcMode (): ContainerMode {
     if (_.any(this.room.find(FIND_SOURCES), src => this.pos.inRangeTo(src, 2))) {
+      return 'src'
+    }
+
+    const unboost = this.room.meta.getSpot('unboost')
+    if (unboost && unboost.isEqualTo(this.pos)) {
       return 'src'
     }
 

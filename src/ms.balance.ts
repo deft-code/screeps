@@ -1,5 +1,8 @@
 import { register, Priority, Service } from "process";
 import * as debug from "debug";
+import { kStandardPlan, planOf, planResources, ruledResources, ruleForPlan } from "stockrules";
+import { padStock } from "optboost";
+import { terminalBusy, useTerminal } from "marketcfg";
 
 // Smallest energy gap between the fullest and emptiest terminal that is
 // worth a send; half the gap goes.
@@ -36,11 +39,37 @@ const kThoriumRoom = "W25S7";
 // RCL at which a room has labs and shares base minerals with its peers.
 const kLabRCL = 8;
 
+// Share declarations (the share pass, Nov 2026): what a terminal wants
+// kept (resource -> amount, terminal + storage, plus a boost pad's lab for
+// its boost) and what it gives away above that ("all" = anything it holds
+// over its want, 0 for what it does not want; {except} = all but those;
+// a list = only those). A preset is resolved from the room's market plan
+// every time it is read (sharePresets).
+export interface ShareDecl {
+    preset?: string
+    want?: { [res: string]: number }
+    give?: "all" | { except: string[] } | string[]
+}
+
+// Sends kept for status().
+const kShareLog = 20;
+// A share is sent once the wanting room is this share of its want short: a
+// room using a resource steadily would otherwise draw a send every time it
+// was TERMINAL_MIN_SEND down, and every send is ten ticks the giving
+// terminal cannot deal in (W3N4's is the live trader's).
+const kShareMinFrac = 0.1;
+// Energy a giving terminal keeps for itself: its fees, the trader's.
+const kShareKeepEnergy = 20000;
+
 declare global {
     interface Memory {
         balance?: {
             // Rooms whose terminals share energy and minerals (addRoom / removeRoom).
             rooms: string[]
+            // Rooms opted in to the share pass (share / unshare), and the
+            // last kShareLog sends it made.
+            share?: { [room: string]: ShareDecl }
+            shared?: string[]
             // Room every other terminal sends its thorium to (setThoriumRoom);
             // kThoriumRoom when unset.
             thorium?: string
@@ -83,6 +112,22 @@ declare global {
 // inactive (an unclaimed room keeps our structures: W27S5, Oct 2026; a send
 // into such a terminal destroys the energy) are skipped (logged every
 // kLogPace ticks), so a room may be added before its terminal stands.
+//
+// The share pass (Nov 2026), after all of the above, for the terminals
+// opted in to it (Memory.balance.share, a ShareDecl each; independent of
+// the rooms list: a room only opted in is touched by this pass alone):
+// each one off cooldown that did not send this tick sends one resource it
+// gives and holds a surplus of (over its own want) to the opted-in
+// terminal furthest under its want of it, min(deficit, surplus) (sharePass).
+// Presets come from the market plans (stockrules.ts): `startup` wants the
+// standard amount (`stock`) of the plan's resources and gives everything
+// else, `standard` wants the `stock` of every ruled resource and gives what
+// it holds above it. The Startup mission opts its room in (startup) and its
+// home (standard, unless it already has a declaration).
+//
+//   getService('Balance').share('W5N1', 'startup')   // preset, or a ShareDecl; default preset = the room's plan
+//   getService('Balance').unshare('W5N1')
+//   getService('Balance').shares()                   // declarations, resolved, and the last sends
 @register
 export class Balance extends Service {
     get memory(): NonNullable<Memory["balance"]> {
@@ -265,7 +310,7 @@ export class Balance extends Service {
     // (receiving needs no cooldown).
     levelEnergy(terms: StructureTerminal[], sent: Set<string>) {
         if (terms.length < 2) return;
-        const senders = terms.filter(t => !t.cooldown && !sent.has(t.id));
+        const senders = terms.filter(t => !terminalBusy(t) && !sent.has(t.id));
         if (!senders.length) return;
         const high = _.max(senders, t => t.store.energy);
         const low = _.min(terms, t => t.store.energy);
@@ -285,6 +330,9 @@ export class Balance extends Service {
             debug.log(this.name, "send failed", err, amount, high.room.name, "->", dest);
         } else {
             debug.log(this.name, "sent", amount, high.room.name, "->", dest, "gap was", gap);
+            // The share pass runs after this in the same tick.
+            sent.add(high.id);
+            useTerminal(high);
         }
     }
 
@@ -306,7 +354,126 @@ export class Balance extends Service {
             if (went) sent.add(term.id);
         }
         this.levelEnergy(terms, sent);
+        this.sharePass(sent);
         return "low";
+    }
+
+    // ---- the share pass (Nov 2026)
+
+    // Our active terminal in each opted-in room that is visible and has one.
+    shareTerminals(): StructureTerminal[] {
+        const out: StructureTerminal[] = [];
+        for (const name in this.memory.share || {}) {
+            const term = Game.rooms[name]?.terminal;
+            if (term?.my && term.isActive() && term.room.controller?.my) out.push(term);
+        }
+        return out;
+    }
+
+    // Each opted-in terminal off cooldown that did not send this tick sends
+    // at most one resource: the first resource it holds that it gives and
+    // holds a surplus of (stock over its own want, 0 when it wants none),
+    // to the opted-in terminal furthest under its want of it, min(deficit,
+    // surplus) within ship()'s caps (destination room, the fee from the
+    // sender's energy, TERMINAL_MIN_SEND); energy goes with its fee paid
+    // from the same store (affordable).
+    sharePass(sent: Set<string>) {
+        const terms = this.shareTerminals();
+        if (terms.length < 2) return;
+        const decls = new Map(terms.map(t => [t.id, resolveShare(t.room.name, this.memory.share![t.room.name])] as [string, ResolvedShare]));
+        for (const term of terms) {
+            if (terminalBusy(term) || sent.has(term.id)) continue;
+            const mine = decls.get(term.id)!;
+            for (const res of Object.keys(term.store) as ResourceConstant[]) {
+                if ((term.store[res] || 0) < TERMINAL_MIN_SEND || !mine.gives(res)) continue;
+                const surplus = padStock(term.room, res) - (mine.want[res] || 0);
+                if (surplus < TERMINAL_MIN_SEND) continue;
+                let best: StructureTerminal | null = null;
+                let deficit = 0;
+                for (const other of terms) {
+                    if (other.id === term.id) continue;
+                    const want = decls.get(other.id)!.want[res];
+                    if (!want) continue;
+                    const short = want - padStock(other.room, res);
+                    // Worth a send (kShareMinFrac), and the most short wins.
+                    if (short < Math.max(TERMINAL_MIN_SEND, kShareMinFrac * want)) continue;
+                    if (short > deficit) {
+                        deficit = short;
+                        best = other;
+                    }
+                }
+                if (!best) continue;
+                const amount = Math.min(deficit, surplus);
+                const why = `share ${res}: ${best.room.name} short ${deficit}, ${term.room.name} spare ${surplus}`;
+                if (this.shareSend(term, res, amount, best, why)) {
+                    sent.add(term.id);
+                    break;
+                }
+            }
+        }
+    }
+
+    shareSend(term: StructureTerminal, res: ResourceConstant, amount: number, dest: StructureTerminal, why: string): boolean {
+        let went = false;
+        if (res === RESOURCE_ENERGY) {
+            // The giver's terminal keeps kShareKeepEnergy for its own fees.
+            const spare = term.store.energy - kShareKeepEnergy;
+            const n = this.affordable(term, Math.min(amount, spare, dest.store.getFreeCapacity(RESOURCE_ENERGY) || 0), dest.room.name);
+            if (n < TERMINAL_MIN_SEND) return false;
+            const err = term.send(RESOURCE_ENERGY, n, dest.room.name, this.name);
+            if (err !== OK) {
+                debug.log(this.name, "send failed", err, n, res, term.room.name, "->", dest.room.name, `(${why})`);
+                return false;
+            }
+            debug.log(this.name, "sent", n, res, term.room.name, "->", dest.room.name, `(${why})`);
+            amount = n;
+            went = true;
+        } else {
+            const before = term.store[res] || 0;
+            went = this.ship(term, res, amount, dest, why);
+            amount = Math.min(amount, before);
+        }
+        if (went) {
+            useTerminal(term);
+            const log = this.memory.shared = this.memory.shared || [];
+            log.push(`${Game.time} ${term.room.name}->${dest.room.name} ~${amount} ${res}`);
+            if (log.length > kShareLog) log.splice(0, log.length - kShareLog);
+        }
+        return went;
+    }
+
+    // Console: opt a room in to the share pass with a preset ('startup',
+    // 'standard'; default: the room's market plan) or a declaration of its
+    // own ({ want: { energy: 50000 }, give: 'all' | { except: [...] } |
+    // [...] }); unshare(room) opts it out. Shows the declarations.
+    //   getService('Balance').share('W3N4')
+    //   getService('Balance').share('W5N1', 'startup')
+    //   getService('Balance').unshare('W5N1')
+    share(roomName: string, decl?: string | ShareDecl): string {
+        shareOptIn(roomName, decl);
+        return this.shares();
+    }
+
+    unshare(roomName: string): string {
+        shareOptOut(roomName);
+        return this.shares();
+    }
+
+    // Console: every declaration, resolved: wants (with the room's stock)
+    // and gives; then the last sends.
+    shares(): string {
+        const lines: string[] = [];
+        for (const name in this.memory.share || {}) {
+            const decl = this.memory.share![name];
+            const r = resolveShare(name, decl);
+            const room = Game.rooms[name];
+            const wants = _.map(r.want, (n, res) => `${res}:${room ? padStock(room, res as ResourceConstant) : "?"}/${n}`).join(" ");
+            const term = room?.terminal;
+            const what = decl.preset ? `preset ${decl.preset}` : "own";
+            lines.push(`${name} (${what}${term?.my && term.isActive() ? "" : ", no active terminal"}) gives ${r.desc}; wants ${wants || "nothing"}`);
+        }
+        const log = this.memory.shared || [];
+        return (lines.length ? lines.join("\n") : "no room shares") + (log.length ? "\nlast sends:\n" + log.slice(-10).join("\n") : "");
     }
 
     // Console: base mineral stock (terminal + storage) per RCL8 room.
@@ -331,6 +498,78 @@ export class Balance extends Service {
             const rcl = term?.room.controller?.level ?? "?";
             return `${name}:${!term?.my ? "-" : term.isActive() ? term.store.energy : "inactive"}(${rcl})`;
         });
-        return super.status() + " terminals " + (levels.join(",") || "none") + ` thorium:${this.thoriumRoom} floor:${kBaseFloor}`;
+        const shares = _.keys(this.memory.share || {}).map(name => {
+            const decl = this.memory.share![name];
+            return `${name}:${decl.preset || "own"}`;
+        });
+        const last = _.last(this.memory.shared || []);
+        return super.status() + " terminals " + (levels.join(",") || "none") + ` thorium:${this.thoriumRoom} floor:${kBaseFloor}` +
+            (shares.length ? ` share:${shares.join(",")}${last ? ` last:[${last}]` : ""}` : "");
     }
+}
+
+interface ResolvedShare {
+    want: { [res: string]: number }
+    gives: (res: string) => boolean
+    desc: string
+}
+
+// A declaration with its preset resolved (the room's market plan's rules,
+// stockrules.ts ruleForPlan): `startup` (any plan but the standard one)
+// wants the `stock` of each resource the plan lists and gives everything
+// else it holds; `standard` wants the `stock` of every ruled resource that
+// has one and gives whatever it holds above its want. A declaration's own
+// want/give fields override the preset's.
+export function resolveShare(roomName: string, decl: ShareDecl): ResolvedShare {
+    // The standard preset walks every ruled resource: kept kShareCache ticks.
+    const key = `${roomName}|${planOf(roomName)}|${JSON.stringify(decl)}`;
+    const hit = shareCache.get(key);
+    if (hit && Game.time - hit[0] < kShareCache) return hit[1];
+    const out = resolveShareNow(decl);
+    shareCache.set(key, [Game.time, out]);
+    return out;
+}
+
+const kShareCache = 100;
+const shareCache = new Map<string, [number, ResolvedShare]>();
+
+function resolveShareNow(decl: ShareDecl): ResolvedShare {
+    let want: { [res: string]: number } = {};
+    let give: ShareDecl["give"] = "all";
+    if (decl.preset) {
+        const plan = decl.preset;
+        const list = planResources(plan) || ruledResources();
+        for (const res of list) {
+            const stock = ruleForPlan(res, plan).stock;
+            if (stock) want[res] = stock;
+        }
+        if (plan !== kStandardPlan) give = { except: list };
+    }
+    if (decl.want) want = decl.want;
+    if (decl.give) give = decl.give;
+    const g = give;
+    const gives = (res: string) => g === "all" ? true : Array.isArray(g) ? _.contains(g, res) : !_.contains(g.except, res);
+    const desc = g === "all" ? "all over its want" : Array.isArray(g) ? g.join(",") : `all but ${g.except.join(",")}`;
+    return { want, gives, desc };
+}
+
+function balanceMem(): NonNullable<Memory["balance"]> {
+    return Memory.balance = Memory.balance || { rooms: [] };
+}
+
+// The room's share declaration, or undefined.
+export function shareDecl(roomName: string): ShareDecl | undefined {
+    return Memory.balance?.share?.[roomName];
+}
+
+// Opt a room in (a preset name, default its market plan, or a declaration).
+export function shareOptIn(roomName: string, decl?: string | ShareDecl) {
+    const mem = balanceMem();
+    const all = mem.share = mem.share || {};
+    all[roomName] = typeof decl === "object" ? decl : { preset: decl || planOf(roomName) };
+}
+
+export function shareOptOut(roomName: string) {
+    const all = Memory.balance?.share;
+    if (all) delete all[roomName];
 }

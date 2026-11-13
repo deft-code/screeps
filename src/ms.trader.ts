@@ -1,7 +1,7 @@
 import * as debug from "debug";
 import { Priority, register, Service } from "process";
 import { getAllOrders, getOrderById, marketDisabled } from "markethack";
-import { isSuspect } from "marketcfg";
+import { isSuspect, kStandardPlan, planOf, terminalBusy, useTerminal } from "marketcfg";
 import { RoomIntel } from "intel";
 import { Band, BandInfo, bandOf, bandStr, roomStock, ruleFor, ruledResources, StockRule } from "stockrules";
 import { energyValue, oldestOf, slowOf, trackOf, transferRate, tryGetBuyOrderPrice, tryGetSellOrderPrice } from "market";
@@ -272,6 +272,15 @@ function liveState(): Live {
 
 const isVariant = (name: string | null | undefined): name is Variant => !!name && kVariantNames.indexOf(name as Variant) >= 0;
 
+// The rooms the trader works: ours with a terminal of ours, on the standard
+// market plan. A room on any other plan (stockrules.ts kPlans: the startup
+// room buys for itself, energybuy.ts) is left alone entirely: no paper or
+// live candidates, no deals, no emergency energy order (Nov 2026).
+function traderRooms(): Room[] {
+    return _.filter(Game.rooms, r => !!r.terminal && r.terminal.my && !!r.controller && r.controller.my &&
+        planOf(r.name) === kStandardPlan);
+}
+
 // The bands replaced the four scenarios (fairA, fourState, fairB, fourGap) on
 // 8 Nov 2026: their paper ledgers are dropped, and a live trader on one of
 // them moves to vg15 with the same floor so live trading carries on.
@@ -310,7 +319,7 @@ export class Trader extends Service {
             this.migrated = true;
         }
         const cpu = Game.cpu.getUsed();
-        const rooms = _.filter(Game.rooms, r => !!r.terminal && r.terminal.my && !!r.controller && r.controller.my);
+        const rooms = traderRooms();
         if (rooms.length) {
             this.verifyPending();
             this.evaluateSome(rooms);
@@ -609,7 +618,9 @@ export class Trader extends Service {
         const fresh = this.fresh();
         for (const room of rooms) {
             const term = room.terminal!;
-            if (term.cooldown) continue;
+            // Off cooldown and not used this tick by a send or a buy
+            // (marketcfg.terminalBusy).
+            if (terminalBusy(term)) continue;
             if (_.any(live.pending, p => p.room === room.name)) continue;
             const mine = Array.from(this.candidates.values())
                 .filter(c => c.live && c.room === room.name && c.qty > 0 && Game.time - c.tick <= fresh);
@@ -646,6 +657,7 @@ export class Trader extends Service {
             debug.log(`TRADER LIVE deal ${c.dir} ${qty} ${c.res} @ ${order.price} ${c.orderRoom} ${c.orderId} -> ${debug.errStr(err)}`);
             return false;
         }
+        useTerminal(term);
         live.pending.push({ tick: Game.time, room: c.room, res: c.res, dir: c.dir, kind: c.kind, orderId: c.orderId, orderRoom: c.orderRoom, price: order.price, qty, delta: c.delta });
         const used = live.ledger.consumed[c.res] = live.ledger.consumed[c.res] || {};
         used[order.id] = (used[order.id] || 0) + qty;
@@ -846,7 +858,7 @@ export function report(scn?: string, fills = 0): string {
     const sims: { [name: string]: Ledger } = Object.assign({}, (Memory.trader && Memory.trader.sim) || {});
     const live = Memory.trader && Memory.trader.live;
     if (live && live.scenario) sims[`live(${live.scenario})`] = live.ledger;
-    const rooms = _.filter(Game.rooms, r => !!r.terminal && r.terminal.my && !!r.controller && r.controller.my);
+    const rooms = traderRooms();
     const lines: string[] = [];
     if (live && live.scenario) {
         lines.push(`live ${live.scenario}: floor ${live.floor.toLocaleString()}, ${live.halted ? "HALTED (" + live.halted + ")" : "running"}, ${live.failed} failed, ${live.pending.length} pending, credits ${Math.round(Game.market.credits).toLocaleString()}`);

@@ -66,15 +66,17 @@ global.statusServices = () => liveServices().map(svc => svc.toString());
 // ticks short/long, for everything, each room and each spawn.
 global.spawnLoads = () => require('spawnload').report();
 // Boot layouts (metaboot.ts): the genesis, dumper, spawnsrc and bsrc flags
-// of a new room, and extension fields placed by flee.
+// of a new room, and extension fields and the boost pad placed by flee.
 global.layoutBoot = (room: string, genesis: string, x: number, y: number) => require('metaboot').layoutBoot(room, genesis, x, y);
 global.placeExtns = (genesis: string, n?: number, role?: string) => require('metaboot').placeExtns(genesis, n, role);
+global.placeBoost = (genesis: string) => require('metaboot').placeBoost(genesis);
 global.createFlagAt = (...args: any[]) => require('flag').createFlagAt(...args);
 
 // Market console (docs/market-design.md): the price tracker table, the stock
 // rules, the manipulation suspects and blacklist, the dry-run trader's ledgers.
 global.market = (res?: string) => require('market').table(res);
-global.stockRule = (res: string, patch?: any) => require('stockrules').stockRule(res, patch);
+global.stockRule = (res: string, patch?: any, plan?: string) => require('stockrules').stockRule(res, patch, plan);
+global.marketPlan = (room?: string, plan?: string | null) => require('stockrules').marketPlan(room, plan);
 global.stockRules = (format?: string) => require('stockrules').stockRules(format);
 global.blacklist = (player?: string, res?: string | null, days?: number) => require('marketwatch').blacklist(player, res, days);
 global.suspects = () => require('marketwatch').listSuspects();

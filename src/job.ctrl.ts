@@ -4,6 +4,7 @@ import { register, Task2Ret } from "mycreep";
 import { Mission } from "mission";
 import { buildBody, findSpawns } from "spawnold";
 import { isStoreStruct } from "guards";
+import { optBoost } from "optboost";
 
 declare global {
     interface CreepMemory {
@@ -34,7 +35,11 @@ const kFullEnough = 5000;
 //      scored the full 4 GCL instead of 0);
 //   3. upgrade.
 //
-// No boosts. Spawns only with the room full (energyAvailable at least
+// No boosts, except in a room whose optboost config lists `ctrl` (not in
+// Startup's default `boostRoles`; Nov 2026): then, ahead of step 1, the
+// pad's optional boost while young and its unboost near the end
+// (optboost.ts optBoost), and no lab of such a room is drawn from (the
+// boost lab's energy is the boost's). Spawns only with the room full (energyAvailable at least
 // min(capacity, kFullEnough)), sized by Hub.ctrlCap or the RCL/storage rules
 // in spawn().
 @register
@@ -88,6 +93,8 @@ export class Ctrl extends JobCreep {
             this.dlog("no controller of ours in", c.room.name);
             return "wait";
         }
+        // The pad's optional boost and unboost, where `ctrl` is configured.
+        if (optBoost(this, this.role)) return "wait";
         const spot = this.spot();
         if (spot) {
             if (!this.pos.isEqualTo(spot)) {
@@ -157,7 +164,7 @@ export class Ctrl extends JobCreep {
         const near = c.room.lookForAtRange(LOOK_STRUCTURES, c.pos, 1, true)
             .map(spot => spot[LOOK_STRUCTURES])
             .filter(s => s.structureType !== STRUCTURE_TOWER && s.structureType !== STRUCTURE_EXTENSION
-                && s.structureType !== STRUCTURE_SPAWN)
+                && s.structureType !== STRUCTURE_SPAWN && !(s.structureType === STRUCTURE_LAB && Memory.rooms[c.room.name]?.optboost))
             .filter(s => isStoreStruct(s) && s.store.energy > 0) as AnyStoreStructure[];
         const pick = near.find(s => s.structureType === STRUCTURE_STORAGE)
             || near.find(s => s.id === this.sourceId)

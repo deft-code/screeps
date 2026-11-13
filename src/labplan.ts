@@ -1,6 +1,7 @@
 import { register, Priority, Service } from "process";
 import * as debug from "debug";
 import * as k from "constants";
+import { ruleForRoom } from "stockrules";
 
 // LabPlan <room>: a stock-aware chooser for the room's labs, in place of
 // struct.lab.js's autoReactAll (which picks from a fixed boost list and
@@ -14,11 +15,18 @@ import * as k from "constants";
 //   getService('LabPlan W25S7').add('XZHO2', 3000)          // append a target (or set its quota)
 //   getService('LabPlan W25S7').setQuota('XLHO2', 6000)
 //   getService('LabPlan W25S7').remove('XGHO2')
-//   getService('LabPlan W25S7').reset()                     // the default plan
+//   getService('LabPlan W25S7').reset()                     // back to the default plan
 //   getService('LabPlan W25S7').replan()                    // choose again now
 //
-// The plan (Memory.labplan[room].plan, console-edited, kDefaultPlan to
-// start) is an ordered list of products with quotas: a static ladder,
+// The plan is an ordered list of products with quotas: the console-edited
+// one (Memory.labplan[room].plan, written on the first add/remove/
+// setQuota) when there is one, else the default derived from the room's
+// market plan every time it is read (defaultPlan, 13 Nov 2026: every lab
+// product with a `stock` boundary at that quota; before, a hardcoded
+// four-entry plan copied into memory, so every room planned before then
+// keeps its copy as a console plan until reset()). A room whose market
+// plan has no lab product (startup) and no console plan is left alone. It
+// is a static ladder,
 // new targets appended at the end (an insert-ahead argument on add() was
 // dropped 31 Oct 2026 as unneeded; two boosts put ahead of XLHO2 with it
 // had every room making them first). Every kPace ticks the
@@ -55,7 +63,9 @@ export interface LabPlanEntry {
 }
 
 interface LabPlanMem {
-    plan: LabPlanEntry[]
+    // The console-edited plan; absent = the default derived from the room's
+    // market plan (defaultPlan), read afresh every time.
+    plan?: LabPlanEntry[]
     // The product the labs are set to (null: cleared), since when, and why.
     current?: ResourceConstant | null
     since?: number
@@ -85,14 +95,35 @@ const Reactions = (k as any).Reactions as { [res: string]: string[] };
 // resource variable (its declared type is a literal map per reagent).
 const ReactionOf = REACTIONS as unknown as { [a: string]: { [b: string]: ResourceConstant } };
 
-const kDefaultPlan: LabPlanEntry[] = [
-    // XLHO2 and XGHO2 at 3000 each until 27 Oct 2026 (10000 by console edit
-    // before that), 20000 until 31 Oct 2026, when XZHO2 and XKHO2 joined.
-    { res: RESOURCE_CATALYZED_LEMERGIUM_ALKALIDE, quota: 10000 },
-    { res: RESOURCE_CATALYZED_GHODIUM_ALKALIDE, quota: 10000 },
-    { res: RESOURCE_CATALYZED_ZYNTHIUM_ALKALIDE, quota: 1000 },
-    { res: RESOURCE_CATALYZED_KEANIUM_ALKALIDE, quota: 2000 },
+// The head of the default plan, in this order (the hardcoded plan until 13
+// Nov 2026, quotas 10000, 10000, 1000, 2000; XLHO2 and XGHO2 at 3000 each
+// until 27 Oct 2026, 20000 until 31 Oct 2026, when XZHO2 and XKHO2 joined).
+const kDefaultHead: ResourceConstant[] = [
+    RESOURCE_CATALYZED_LEMERGIUM_ALKALIDE,
+    RESOURCE_CATALYZED_GHODIUM_ALKALIDE,
+    RESOURCE_CATALYZED_ZYNTHIUM_ALKALIDE,
+    RESOURCE_CATALYZED_KEANIUM_ALKALIDE,
 ];
+
+// The default plan of a room (since 13 Nov 2026), derived from its market
+// plan's stock rules (stockrules.ts ruleForRoom, console overrides
+// included) every time it is read: every lab product whose rule has a
+// `stock` boundary, quota = that boundary; kDefaultHead first in its order,
+// then the rest by tier, deepest last (tier 3, 2, 1, then G) and by name.
+// A plan with no lab products (startup) gives an empty plan.
+export function defaultPlan(roomName: string): LabPlanEntry[] {
+    const out: LabPlanEntry[] = [];
+    const quota = (res: string) => ruleForRoom(res, roomName).stock;
+    const products = Object.keys(Reactions).filter(r => (Reactions[r] || []).length > 0);
+    const tier = (r: string) => r === RESOURCE_GHODIUM ? 9 : r.length >= 5 ? 0 : r.length === 4 ? 1 : 2;
+    const rest = _.sortBy(products.filter(r => !_.contains(kDefaultHead, r)), r => `${tier(r)}${r}`);
+    for (const res of [...kDefaultHead, ...rest]) {
+        if (!_.contains(products, res)) continue;
+        const q = quota(res);
+        if (q) out.push({ res: res as ResourceConstant, quota: q });
+    }
+    return out;
+}
 // Stock to build of an intermediate with no entry of its own before the
 // step above it runs.
 const kIntermediate = 2000;
@@ -141,18 +172,38 @@ export class LabPlan extends Service {
 
     get mem(): LabPlanMem {
         const all = Memory.labplan = Memory.labplan || {};
-        return all[this.roomName] = all[this.roomName] || { plan: _.cloneDeep(kDefaultPlan) };
+        return all[this.roomName] = all[this.roomName] || {};
     }
 
+    private derived?: [number, LabPlanEntry[]];
+
+    // The console-edited plan when there is one, else the default derived
+    // from the room's market plan (defaultPlan; memoised for the tick).
     get plan(): LabPlanEntry[] {
-        return this.mem.plan;
+        const mine = this.mem.plan;
+        if (mine) return mine;
+        if (!this.derived || this.derived[0] !== Game.time) this.derived = [Game.time, defaultPlan(this.roomName)];
+        return this.derived[1];
+    }
+
+    // Is the plan in force the derived default?
+    get isDefault(): boolean {
+        return !this.mem.plan;
+    }
+
+    // The plan to edit: the console plan, made from the default on the
+    // first edit.
+    edited(): LabPlanEntry[] {
+        const mem = this.mem;
+        return mem.plan = mem.plan || _.cloneDeep(defaultPlan(this.roomName));
     }
 
     // Console: edit the plan. add() appends; an existing entry has its
-    // quota updated in place.
+    // quota updated in place. The first edit copies the default plan into
+    // memory, and from then on the console plan wins until reset().
     add(res: ResourceConstant, quota: number): LabPlanEntry[] {
         if (!Reactions[res]) throw new Error(`${res} is not a lab product`);
-        const plan = this.plan;
+        const plan = this.edited();
         const have = _.find(plan, e => e.res === res);
         if (have) have.quota = quota;
         else plan.push({ res, quota });
@@ -160,16 +211,19 @@ export class LabPlan extends Service {
     }
 
     remove(res: ResourceConstant): LabPlanEntry[] {
-        _.remove(this.plan, e => e.res === res);
-        return this.plan;
+        const plan = this.edited();
+        _.remove(plan, e => e.res === res);
+        return plan;
     }
 
     setQuota(res: ResourceConstant, quota: number): LabPlanEntry[] {
         return this.add(res, quota);
     }
 
+    // Back to the default plan derived from the room's market plan.
     reset(): LabPlanEntry[] {
-        return this.mem.plan = _.cloneDeep(kDefaultPlan);
+        delete this.mem.plan;
+        return this.plan;
     }
 
     replan(): string {
@@ -286,6 +340,12 @@ export class LabPlan extends Service {
             if (Game.time % kLogPace === 0) debug.log(this.name, "no owned room with a terminal at", this.roomName);
             return "low";
         }
+        // A room whose market plan makes nothing (the startup plan: its labs
+        // are a boost pad's, optboost.ts) and no console plan: hands off.
+        if (this.isDefault && !this.plan.length) {
+            if (Game.time % kLogPace === 0) debug.log(this.name, "no lab products on", this.roomName, "'s market plan; leaving its labs alone");
+            return "low";
+        }
         const labmem = room.memory.labs = room.memory.labs || {};
         labmem.managed = true;
         if (room.findStructs(STRUCTURE_LAB).length < 3) {
@@ -361,6 +421,7 @@ export class LabPlan extends Service {
         const cur = mem.current ? `${mem.current} since:${Game.time - (mem.since || 0)}` : "idle";
         const plan = this.plan.map(e => `${e.res}:${this.stock(e.res)}/${e.quota}`).join(" ");
         const stock = this.chain().map(r => `${r}:${this.stock(r)}`).join(" ");
-        return super.status() + ` room:${this.roomName} labs:${cur} (${mem.why || "-"}) plan: ${plan || "none"} | stock: ${stock}`;
+        const which = this.isDefault ? "default (market plan)" : "console";
+        return super.status() + ` room:${this.roomName} labs:${cur} (${mem.why || "-"}) plan[${which}]: ${plan || "none"} | stock: ${stock}`;
     }
 }

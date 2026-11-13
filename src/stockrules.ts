@@ -1,4 +1,6 @@
-import { cfg } from "marketcfg";
+import { cfg, kStandardPlan, planOf } from "marketcfg";
+
+export { kStandardPlan, planOf };
 
 // Stock rules: what the trader may do with each resource, by how much of it
 // a room holds. Design: docs/market-design.md, section 8 (bands, 8 Nov 2026).
@@ -168,6 +170,30 @@ const kRules: Partial<Record<ResourceConstant, StockRule>> = {
     K: { glut: 150000 },
 };
 
+// Market plans (Nov 2026): which resources a room trades and on what rule.
+// Every room is on the standard plan (the rules above, for every ruled
+// resource) unless Memory.marketcfg.plans names another for it
+// (marketPlan()). Any other plan lists the only resources the room has a
+// rule for, each the standard rule (console overrides included) overlaid
+// by the plan's patch here, overlaid by the plan's console patch
+// (Memory.marketcfg.planRules, stockRule(res, patch, plan)); everything
+// else has no tradeable rule there. The trader (ms.trader.ts) leaves a room
+// on any plan but the standard one alone; the startup room buys for itself
+// (energybuy.ts buyPlanStock), and Balance's share presets and LabPlan's
+// default read a room's plan.
+//
+//   startup  energy and the boost pad's boost XGH2O (Startup's room with a
+//            terminal, ms.startup.ts). XGH2O is tier3unused on the standard
+//            plan, which has no `stock` boundary (the standard amount the
+//            startup room buys and wants is `stock`); there it is a used
+//            boost, so it gets the tier3used class rule.
+export const kPlans: { [plan: string]: { [res: string]: StockRule } } = {
+    startup: {
+        [RESOURCE_ENERGY]: {},
+        [RESOURCE_CATALYZED_GHODIUM_ACID]: { need: 1000, stock: 3000, hold: 3000, goodbuy: 6000, arb: 10000, clear: 15000, glut: 25000 },
+    },
+};
+
 const kFields: (keyof StockRule)[] = [...kBounds, "floor", "ceil", "depth", "chunk", "start"];
 
 let classes: Map<string, ResClass> | undefined;
@@ -239,6 +265,65 @@ export function ruleFor(res: string): StockRule {
     return rule;
 }
 
+// The resources a plan has rules for; null for the standard plan (every
+// ruled resource).
+export function planResources(plan: string): string[] | null {
+    if (plan === kStandardPlan) return null;
+    return Object.keys(kPlans[plan] || {});
+}
+
+// The merged rule for a resource in a room, by the room's plan (kPlans). A
+// resource the plan does not list keeps only its tracking fields (depth):
+// not tradeable there.
+export function ruleForRoom(res: string, roomName: string): StockRule {
+    return ruleForPlan(res, planOf(roomName));
+}
+
+// The same by plan name.
+export function ruleForPlan(res: string, plan: string): StockRule {
+    if (plan === kStandardPlan) return ruleFor(res);
+    const patch = (kPlans[plan] || {})[res];
+    const base = ruleFor(res);
+    if (!patch) return { depth: base.depth };
+    const rule: StockRule = Object.assign({}, base, patch, ((cfg().planRules || {})[plan] || {})[res]);
+    const why = invalid(rule);
+    if (why) {
+        const who = `${plan} ${res}`;
+        if (!complained.has(who + why)) {
+            complained.add(who + why);
+            console.log(`stockrules: rule for ${who} rejected (${why}): ${JSON.stringify(rule)}`);
+        }
+        return { depth: rule.depth };
+    }
+    return rule;
+}
+
+// Console: marketPlan() lists the rooms on a plan other than the standard
+// one and the plans; marketPlan('W5N1') shows the room's plan;
+// marketPlan('W5N1', 'startup') puts it on that plan; marketPlan('W5N1',
+// null) (or 'standard') back on the standard plan.
+export function marketPlan(roomName?: string, plan?: string | null): string {
+    const c = cfg();
+    const plans = c.plans = c.plans || {};
+    if (roomName && plan !== undefined) {
+        if (plan && plan !== kStandardPlan && !kPlans[plan]) return `no plan ${plan}; plans: ${[kStandardPlan, ...Object.keys(kPlans)].join(", ")}`;
+        setPlan(roomName, plan);
+    }
+    const desc = (p: string) => p === kStandardPlan ? p : `${p} (${(planResources(p) || []).join(", ")})`;
+    if (roomName) return `${roomName}: ${desc(planOf(roomName))}`;
+    const rooms = Object.keys(plans).map(r => `${r}: ${desc(plans[r])}`);
+    return (rooms.length ? rooms.join("\n") : "every room on the standard plan") +
+        `\nplans: ${[kStandardPlan, ...Object.keys(kPlans)].join(", ")}`;
+}
+
+// Put a room on a plan; null or "standard" clears it.
+export function setPlan(roomName: string, plan: string | null) {
+    const c = cfg();
+    const plans = c.plans = c.plans || {};
+    if (!plan || plan === kStandardPlan) delete plans[roomName];
+    else plans[roomName] = plan;
+}
+
 export function depthFor(res: string): number {
     const override = (cfg().rules || {})[res];
     if (override && override.depth > 0) return override.depth;
@@ -279,7 +364,10 @@ function terminalRooms(): Room[] {
 
 // Console: stockRule("H") shows the merged rule; stockRule("H", {glut:
 // 60000}) overrides fields; stockRule("H", null) drops the override.
-export function stockRule(res: string, patch?: { [field: string]: number } | null): string {
+// stockRule("XGH2O", {stock: 5000}, "startup") patches that plan's rule
+// (null drops the patch) and shows it with the rooms on the plan.
+export function stockRule(res: string, patch?: { [field: string]: number } | null, plan?: string): string {
+    if (plan && plan !== kStandardPlan) return planRule(res, patch, plan);
     const all = cfg().rules = cfg().rules || {};
     if (patch === null) {
         delete all[res];
@@ -289,9 +377,29 @@ export function stockRule(res: string, patch?: { [field: string]: number } | nul
         all[res] = Object.assign(all[res] || {}, patch);
     }
     const rule = ruleFor(res);
-    const bands = terminalRooms().map(r => { const s = roomStock(r, res as ResourceConstant); return `${r.name} ${s} ${bandStr(bandOf(rule, s))}`; });
+    const bands = terminalRooms().filter(r => planOf(r.name) === kStandardPlan)
+        .map(r => { const s = roomStock(r, res as ResourceConstant); return `${r.name} ${s} ${bandStr(bandOf(rule, s))}`; });
     return `${res} [${classOf(res)}] ${JSON.stringify(rule)}` + (all[res] ? ` override ${JSON.stringify(all[res])}` : "") +
         (bands.length ? ` | ${bands.join(", ")}` : "");
+}
+
+// stockRule's plan form: patch a plan's rule for one resource.
+function planRule(res: string, patch: { [field: string]: number } | null | undefined, plan: string): string {
+    if (!kPlans[plan]) return `no plan ${plan}; plans: ${[kStandardPlan, ...Object.keys(kPlans)].join(", ")}`;
+    if (!kPlans[plan][res]) return `plan ${plan} has no rule for ${res}: ${(planResources(plan) || []).join(", ")}`;
+    const c = cfg();
+    const all = c.planRules = c.planRules || {};
+    const mine = all[plan] = all[plan] || {};
+    if (patch === null) {
+        delete mine[res];
+    } else if (patch) {
+        const bad = Object.keys(patch).filter(f => !_.contains(kFields, f) || typeof patch[f] !== "number");
+        if (bad.length) return `unknown or non-numeric fields: ${bad.join(", ")} (fields: ${kFields.join(", ")})`;
+        mine[res] = Object.assign(mine[res] || {}, patch);
+    }
+    const rooms = terminalRooms().filter(r => planOf(r.name) === plan);
+    const shown = rooms.length ? rooms.map(r => { const rule = ruleForRoom(res, r.name); const s = roomStock(r, res as ResourceConstant); return `${r.name} ${s} ${bandStr(bandOf(rule, s))} ${JSON.stringify(rule)}`; }).join(", ") : "no room on it";
+    return `${res} on plan ${plan}: patch ${JSON.stringify(kPlans[plan][res])}` + (mine[res] ? ` console ${JSON.stringify(mine[res])}` : "") + ` | ${shown}`;
 }
 
 // Console: stockRules() lists every tradeable rule, overridden fields
@@ -307,7 +415,8 @@ export function stockRules(format?: string): string {
         });
         return lines.length ? lines.join("\n") : "no overrides";
     }
-    const rooms = terminalRooms();
+    const all = terminalRooms();
+    const rooms = all.filter(r => planOf(r.name) === kStandardPlan);
     const lines: string[] = [];
     for (const res of ruledResources().sort((a, b) => classOf(a).localeCompare(classOf(b)) || a.localeCompare(b))) {
         const rule = ruleFor(res);
@@ -315,6 +424,21 @@ export function stockRules(format?: string): string {
         const cells = kFields.filter(f => rule[f] !== undefined).map(f => `${f}${f in over ? "*" : ""}:${rule[f]}`);
         const bands = rooms.map(r => { const s = roomStock(r, res as ResourceConstant); return `${r.name}:${s} ${bandStr(bandOf(rule, s))}`; });
         lines.push(`${res} [${classOf(res)}] ${cells.join(" ")}${bands.length ? " | " + bands.join(", ") : ""}`);
+    }
+    // The rooms on another plan (marketPlan()): their plan's rules, with
+    // console-patched fields starred.
+    const planned = Object.keys(cfg().plans || {});
+    for (const name of planned) {
+        const plan = planOf(name);
+        const room = Game.rooms[name];
+        lines.push(`-- ${name} on plan ${plan}: ${(planResources(plan) || []).join(", ")} only`);
+        for (const res of planResources(plan) || []) {
+            const rule = ruleForRoom(res, name);
+            const patched = ((cfg().planRules || {})[plan] || {})[res] || {};
+            const cells = kFields.filter(f => rule[f] !== undefined).map(f => `${f}${f in patched ? "*" : ""}:${rule[f]}`);
+            const s = room ? roomStock(room, res as ResourceConstant) : undefined;
+            lines.push(`${res} [${plan}] ${cells.join(" ")}${s === undefined ? "" : ` | ${name}:${s} ${bandStr(bandOf(rule, s))}`}`);
+        }
     }
     return lines.join("\n");
 }

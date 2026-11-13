@@ -26,6 +26,12 @@ declare global {
     interface MarketCfg {
         // Partial StockRule per resource, merged over the hardcoded table.
         rules?: { [res: string]: { [field: string]: number } }
+        // Room -> market plan (stockrules.ts kPlans) for a room that is not
+        // on the standard plan (marketPlan()).
+        plans?: { [roomName: string]: string }
+        // Plan -> resource -> partial StockRule, merged over the plan's own
+        // rule for that resource (stockRule(res, patch, plan)).
+        planRules?: { [plan: string]: { [res: string]: { [field: string]: number } } }
         suspects?: { [res: string]: MarketSuspect }
         // player -> resource -> expiry (Date.now() ms).
         blacklist?: { [player: string]: { [res: string]: number } }
@@ -55,6 +61,28 @@ export function wallClock(): number {
         nowMs = Date.now();
     }
     return nowMs;
+}
+
+// The market plan a room is on: "standard" unless Memory.marketcfg.plans
+// names another (stockrules.ts kPlans).
+export const kStandardPlan = "standard";
+export function planOf(roomName: string): string {
+    const plans = Memory.marketcfg && Memory.marketcfg.plans;
+    return (plans && plans[roomName]) || kStandardPlan;
+}
+
+// One use of a terminal a tick. A send or a deal puts the terminal on
+// cooldown when the tick is processed, and a second one issued in the same
+// tick fails there without a word (the trader then books a deal that never
+// happened as failed). Whoever uses a terminal marks it (useTerminal) and
+// everybody asks first (terminalBusy): the trader's live deals, Balance's
+// sends, the energy and plan buying (Nov 2026). Heap, this tick only.
+const termUse = new Map<string, number>();
+export function terminalBusy(term: StructureTerminal): boolean {
+    return term.cooldown > 0 || termUse.get(term.id) === Game.time;
+}
+export function useTerminal(term: StructureTerminal) {
+    termUse.set(term.id, Game.time);
 }
 
 export function isSuspect(res: string): boolean {

@@ -1,6 +1,7 @@
 import { Startup } from "job.startup";
 import { register, Task2Ret } from "mycreep";
 import { findSpawns } from "spawnold";
+import { optBoostTake, optUnboost } from "optboost";
 
 // A startup creep for a room other than the one that spawns it. Laid by the
 // Startup mission (ms.startup.ts); behaviour is role.bootstrap.js via
@@ -33,7 +34,15 @@ import { findSpawns } from "spawnold";
 //   work and tries again kRetry ticks later, while one near its end waits
 //   beside it. A boosted pioneer keeps its boosts until it is near its
 //   end: renewCreep strips them. Off with the mission's `renewPioneers =
-//   false`, and while it winds down.
+//   false`, and while it winds down;
+// - in a room whose optboost config lists `pioneer` (Startup's `boost`,
+//   Nov 2026), runs the boost pad's cycle around the renew: once its ticks
+//   to live are down to kRenewBelow plus the walk to the unboost spot, it
+//   is unboosted there if a pad lab is off cooldown in time (one creep at
+//   the spot at a time); then the renew as above (a boosted pioneer never
+//   takes the arrival renew, and one that could not be unboosted loses its
+//   boost to the renew); then, back over 1400 ticks to live, it takes the
+//   boost again when the boost lab holds enough (optboost.ts).
 const kRenewBelow = 250;
 const kBusyWait = 30;
 const kRetry = 100;
@@ -85,7 +94,13 @@ export class Pioneer extends Startup {
         // was just seen in (JobCreep.gate).
         const gate = this.gate(this.mission.roomName);
         if (gate) return this.gateWait(gate);
+        // The boost pad's cycle (optboost.ts): near the end the unboost (a
+        // trip started only kRenewBelow plus the walk before the end, never
+        // from inside a renew session), then the renew, then the boost again
+        // once over kBoostTTL.
+        if (optUnboost(this, this.role, { lead: kRenewBelow, start: !this.memory.pren?.on })) return "wait";
         if (this.renewing()) return "wait";
+        if (optBoostTake(this, this.role)) return "wait";
         this.c.run();
         if (!this.idleSwampHop() && this.nearMission()) this.c.after();
         return "wait";

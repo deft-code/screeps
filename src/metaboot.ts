@@ -1,7 +1,7 @@
 import { FlagExtra, createFlagAt } from "flag";
 import {
     MAXHITS, MetaStructure, MetaManager, MetaMem, PlanLevel, addMemStruct, addMemRetire, calcRole,
-    getMetaManager, kAllLvls, registerMeta, roomLevel, storageOrParent, TrafficNode,
+    getMetaManager, kAllLvls, legend, makeTemplate, registerMeta, roomLevel, storageOrParent, TrafficNode,
 } from "metastruct";
 import { TrafficMem, kOrigin, kTrafficLevel } from "metatraffic";
 import { coordsFromXY, coordsToXY, fromXY, toXY } from "Rewalker";
@@ -20,6 +20,10 @@ import * as debug from "debug";
 //   placeExtns()        extension fields (extna child flags) on the open
 //                       ground nearest the spawnminer, found by fleeing from
 //                       walls and plans as the 2017 planner.ts did.
+//   boost_<genesis>     the boost pad (Nov 2026): a lab, an unboost spot,
+//                       the terminal and the second tower, placed by flee
+//                       from the storage with placeBoost() (optboost.ts
+//                       runs it).
 //
 // Flag workflow as for every meta (docs/metastruct.md): genesis flag on the
 // tile the dumper's storage will take (Meta_dumper.site answers it blind),
@@ -593,18 +597,14 @@ export function placeExtns(genesis: string, n = 1, role = "extna"): string {
     const roomName = flag.pos.roomName;
     const man = getMetaManager(roomName);
     const from = man.getSpot("spawnsrc") || man.getSite(STRUCTURE_STORAGE) || flag.pos;
-    const avoid = plannedTiles(man, true);
-    // Child flags of fields not planned yet count as their footprint.
+    // Child flags of fields (and a boost pad) not planned yet count as
+    // their footprint.
+    const avoid = avoidTiles(man, genesis, roomName);
     const footprint = (pos: RoomPosition, r: number) => {
         for (let dx = -r; dx <= r; dx++) {
             for (let dy = -r; dy <= r; dy++) avoid.push(coordsToXY(pos.x + dx, pos.y + dy));
         }
     };
-    for (const child of _.values<FlagExtra>(Game.flags)) {
-        if (child.pos.roomName !== roomName || child.parentName !== genesis) continue;
-        const r = kFieldRadius[calcRole(child.self)];
-        if (r && !man.getMeta(child.self)) footprint(child.pos, r);
-    }
     const placed: string[] = [];
     let k = 1;
     for (let i = 0; i < n; i++) {
@@ -625,6 +625,190 @@ export function placeExtns(genesis: string, n = 1, role = "extna"): string {
         k++;
     }
     return `${roomName} from ${from.x},${from.y}: ${placed.join(" ")}`;
+}
+
+// ---- boost pad
+
+// The pad's levels: its tower is the room's second (RCL5 allows two, the
+// spawnsrc holds the first); the lab, the terminal and the unboost
+// container come with RCL6. The roads inside go in with the tower.
+const kPadTowerLevel: PlanLevel = 5;
+const kPadLabLevel: PlanLevel = 6;
+const kPadTerminalLevel: PlanLevel = 6;
+const kPadContainerLevel: PlanLevel = 6;
+const kPadRoadLevel: PlanLevel = 5;
+// Half-width of the template (3x3) for the flee placer.
+const kPadRadius = 1;
+// The unboost spot's point name (MetaManager.getSpot('unboost')).
+export const kUnboostPoint = "unboost";
+
+// A boost pad for a room booted without a hub (Nov 2026, W5N1;
+// optboost.ts and the Startup mission's `boost` switch run it). The flag
+// stands on the UNBOOST spot, the middle of a 3x3 template:
+//
+//   o a r      a  the boost lab (RCL6), held for the room's boost
+//   r 0 T      0  the unboost spot: a container (RCL6) creeps stand ON
+//   o t r         while a lab beside it unboosts them (unboostCreep drops
+//                 what it returns on the creep's tile, into the container)
+//              o  two more lab tiles beside the spot at the optional level
+//                 (kAllLvls), offered to the upkeep only as far as the
+//                 room's optboost config asks (`labs`, Startup's
+//                 `unboosters`): bare unboosters, never built by default
+//              T  the terminal (RCL6), t the room's second tower (RCL5)
+//              r  roads (RCL5): three ways onto the spot; the corner road
+//                 beside both the lab and the terminal is where the
+//                 Chemist reaches both without a step
+//
+// The child flag's secondary colour rotates it as any template. Ramparts
+// over the lab, terminal and tower from their levels. Traffic: a road from
+// the origin (the storage) to beside the spot; the planner rings the
+// terminal by itself (kRingTypes). placeBoost() finds the flag's tile by
+// flee from the storage.
+@registerMeta
+export class Meta_boost extends MetaStructure {
+    static plan(f: FlagExtra, man: MetaManager) {
+        const l: legend = {
+            a: [kPadLabLevel, STRUCTURE_LAB],
+            o: [kAllLvls, STRUCTURE_LAB],
+            T: [kPadTerminalLevel, STRUCTURE_TERMINAL],
+            t: [kPadTowerLevel, STRUCTURE_TOWER],
+            r: [kPadRoadLevel, STRUCTURE_ROAD],
+        };
+        const layout = `
+            oar
+            r0T
+            otr`;
+        const mem = MetaStructure.makeMem(f);
+        makeTemplate(mem, l, [kUnboostPoint], layout);
+        const t = Game.map.getRoomTerrain(man.name);
+        const tiles: number[] = [mem.points[kUnboostPoint]];
+        _.forEach(mem.structs, lvls => _.forEach(lvls!, xys => { tiles.push(...xys!); }));
+        const walled = tiles.filter(xy => {
+            const [x, y] = coordsFromXY(xy);
+            return x < 1 || x > 48 || y < 1 || y > 48 || !!(t.get(x, y) & TERRAIN_MASK_WALL);
+        });
+        if (walled.length) {
+            f.log("boost: template tiles on terrain wall or the edge:", walled.map(xy => coordsFromXY(xy).join(",")).join(" "));
+            return null;
+        }
+        const spot = mem.points[kUnboostPoint];
+        addMemStruct(mem, STRUCTURE_CONTAINER, kPadContainerLevel, spot);
+        for (const [stype, lvl] of [[STRUCTURE_LAB, kPadLabLevel], [STRUCTURE_TERMINAL, kPadTerminalLevel], [STRUCTURE_TOWER, kPadTowerLevel]] as [BuildableStructureConstant, PlanLevel][]) {
+            for (const xy of mem.structs[stype]?.[lvl] || []) addMemStruct(mem, STRUCTURE_RAMPART, lvl, xy);
+        }
+        f.log("boost: spot", fromXY(spot, man.name), "lab", mem.structs[STRUCTURE_LAB]?.[kPadLabLevel]?.map(xy => coordsFromXY(xy).join(",")).join(" "),
+            "optional labs", (mem.structs[STRUCTURE_LAB]?.[kAllLvls] || []).map(xy => coordsFromXY(xy).join(",")).join(" "));
+        return new this(mem, man);
+    }
+
+    // The unboost spot.
+    get spotPos(): RoomPosition | null {
+        const xy = this.mem.points[kUnboostPoint];
+        return xy ? fromXY(xy, this.manager.name) : null;
+    }
+
+    // Every lab tile, the boost lab first, then the optional ones in plan
+    // order.
+    labTiles(): number[] {
+        const lvls = this.mem.structs[STRUCTURE_LAB] || {};
+        return [...(lvls[kPadLabLevel] || []), ...(lvls[kAllLvls] || [])];
+    }
+
+    // The optional lab tiles the room asks for (optboost config `labs`).
+    enabledOptional(): number[] {
+        const n = Memory.rooms[this.manager.name]?.optboost?.labs || 0;
+        return (this.mem.structs[STRUCTURE_LAB]?.[kAllLvls] || []).slice(0, Math.max(0, n));
+    }
+
+    // An optional lab tile not asked for: no site is offered.
+    private idleOptional(stype: BuildableStructureConstant, xy: number): boolean {
+        if (stype !== STRUCTURE_LAB) return false;
+        if (!_.contains(this.mem.structs[STRUCTURE_LAB]?.[kAllLvls] || [], xy)) return false;
+        return !_.contains(this.enabledOptional(), xy);
+    }
+
+    findOptional(stype: BuildableStructureConstant, room: Room): [RoomPosition | null, Structure | ConstructionSite | null] {
+        if (stype !== STRUCTURE_LAB) return super.findOptional(stype, room);
+        return this.findXys(this.enabledOptional(), stype, room);
+    }
+
+    // An optional lab tile not asked for is still this meta's while a lab
+    // of ours stands on it, so the purge (MetaManager.purge on a lab site's
+    // ERR_RCL_NOT_ENOUGH) never destroys an unbooster once built, whatever
+    // the config says later; requestSite never offers it.
+    has(stype: BuildableStructureConstant, maxLvl: number, xy: number): boolean {
+        if (this.idleOptional(stype, xy)) {
+            const room = this.room;
+            if (!room) return false;
+            const [x, y] = coordsFromXY(xy);
+            return _.any(room.lookForAt(LOOK_STRUCTURES, x, y), s => s.structureType === STRUCTURE_LAB && (s as StructureLab).my);
+        }
+        return super.has(stype, maxLvl, xy);
+    }
+
+    traffic() {
+        return this.originTraffic(this.mem.points[kUnboostPoint] || null, 1, Number(kPadRoadLevel));
+    }
+
+    maxHits(stype: BuildableStructureConstant, xy: number, rcl: number): MAXHITS {
+        return this.calcStructHits(stype, xy, rcl) ||
+            this.calcRampBldgHits([STRUCTURE_LAB, STRUCTURE_TERMINAL, STRUCTURE_TOWER], xy, rcl);
+    }
+}
+
+// Every planned tile, roads included, plus the footprint (a square of
+// `kFieldRadius` or kPadRadius) of each child flag of `genesis` whose meta
+// is not planned yet: what a flee placement keeps clear of.
+function avoidTiles(man: MetaManager, genesis: string, roomName: string): number[] {
+    const avoid = plannedTiles(man, true);
+    for (const child of _.values<FlagExtra>(Game.flags)) {
+        if (child.pos.roomName !== roomName || child.parentName !== genesis) continue;
+        const role = calcRole(child.self);
+        const r = role === "boost" ? kPadRadius : kFieldRadius[role];
+        if (r === undefined || man.getMeta(child.self)) continue;
+        for (let dx = -r; dx <= r; dx++) {
+            for (let dy = -r; dy <= r; dy++) avoid.push(coordsToXY(child.pos.x + dx, child.pos.y + dy));
+        }
+    }
+    return avoid;
+}
+
+// Console: the boost pad's child flag (boost_<genesis>) for the genesis flag
+// `genesis`, on the open ground nearest the dumper's storage (the genesis
+// flag in a room without one): one flee search as placeExtns makes for a
+// 3x3 field, with one clear tile between the template and terrain walls
+// (else touching them, when no site has that room), every tile a saved
+// meta or the traffic plan claims and unplanned child flags' footprints,
+// and 4 tiles from the exits. The flag is GREY: set the genesis YELLOW to plan it, check
+// the log and the drawing, then GREEN; recolour the child (RED, ORANGE,
+// BLUE, YELLOW, PURPLE) and YELLOW again for another rotation. The flag
+// may be moved by hand before GREEN.
+//
+//   placeBoost('Dawn')       (console global, main.ts)
+export function placeBoost(genesis: string): string {
+    const flag = Game.flags[genesis] as FlagExtra | undefined;
+    if (!flag) return `no flag ${genesis}`;
+    const name = flag.childName("boost");
+    const roomName = flag.pos.roomName;
+    const man = getMetaManager(roomName);
+    const have = Game.flags[name];
+    if (have) return `${name} already stands at ${have.pos.x},${have.pos.y}${man.getMeta("boost") ? " (saved)" : ""}; remove it to place it again`;
+    const from = man.getSite(STRUCTURE_STORAGE) || flag.pos;
+    const avoid = avoidTiles(man, genesis, roomName);
+    const block = plannedTiles(man, false);
+    // One clear tile between the template and every terrain wall and plan,
+    // so a walk goes all round it; with no such site, terrain walls may
+    // touch it (the roads inside still reach the lab, spot and terminal).
+    const search = (wall: number) => fleePath(roomName, from, {
+        from: kPadRadius + 2, wall, exit: kPadRadius + kFieldExit, radius: 0,
+        avoid, avoidRange: kPadRadius + 2, block,
+    });
+    let ret = search(kPadRadius + 2);
+    if (ret.incomplete || !ret.path.length) ret = search(kPadRadius + 1);
+    if (ret.incomplete || !ret.path.length) return `${roomName}: no room for the pad (${ret.path.length} steps${ret.incomplete ? ", incomplete" : ""})`;
+    const pos = _.last(ret.path);
+    const err = createFlagAt(roomName, pos.x, pos.y, name, COLOR_GREY, COLOR_GREY);
+    return `${roomName} from ${from.x},${from.y}: ${name}@${pos.x},${pos.y}${typeof err === "string" ? "" : " ERR " + err}`;
 }
 
 // Console: the flags of a boot layout in `roomName`, vision or not: the

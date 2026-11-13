@@ -594,6 +594,47 @@ other. `live(variant, floor)` as before. `status()`, `stockRules()` and
 `traderReport()` show the band a room's stock is in and the multipliers in
 force, and each candidate's `why` names the band.
 
+### Market plans per room (13 Nov 2026)
+
+The rules above are the **standard** plan. A room is on it unless
+`Memory.marketcfg.plans[room]` names another plan of `stockrules.ts`
+`kPlans`; console `marketPlan()` lists, `marketPlan('W5N1', 'startup')` sets,
+`marketPlan('W5N1', null)` clears. A plan other than the standard one lists
+the only resources the room has a rule for: each is the standard rule
+(class default, `kRules`, console override) overlaid by the plan's patch in
+`kPlans`, overlaid by the plan's console patch
+(`Memory.marketcfg.planRules[plan][res]`, `stockRule(res, patch, plan)`);
+anything else has no tradeable rule there (`ruleForRoom`, `ruleForPlan`).
+
+| plan | resources | patch |
+|---|---|---|
+| startup | energy, XGH2O | energy: none; XGH2O: the tier3used boundaries (1k/3k/3k/6k/10k/15k/25k). On the standard rules XGH2O is tier3unused and has no `stock` boundary, while the startup room's buying and its share want read `stock`: in a pad room it is a used boost. |
+
+- **The trader** works only the rooms on the standard plan
+  (`traderRooms()`): a room on any other plan gets no paper or live
+  candidates, no deals, no emergency energy order.
+- **The startup room buys for itself** (`energybuy.ts` `buyPlanStock`, driven
+  by `Startup` while `boost` is set and the room has a terminal): for each
+  resource of its plan, while its stock (storage + terminal, plus the pad's
+  boost lab for the boost) is under the rule's `stock`, every 10 ticks a
+  standing buy order one 1% step over the best other bid (at the cap with
+  none) for the shortfall, and with the terminal off cooldown one deal with
+  the cheapest sell order by effective price (energy: price / (1 - transfer
+  rate); else price + transfer energy at `market.energyValue`). The cap is
+  `kPlanBuyMult` (1 - kVeryGood / 2 = 0.925) x fair buy (min of the ask
+  side's mid and slow), and the rule's `ceil`: under the going rate, but
+  above the 0.85 the standard plan's stock band pays, which in a quiet book
+  rarely fills. Never a suspect resource, nothing from a blacklisted room,
+  nothing off-market, nothing while credits are under Startup's
+  `creditFloor` (1e9), never a sell. State in `Memory.planbuy[room][res]`
+  (bid id, bought, spent, last action). The home room's `buyEnergy` is
+  unchanged.
+- **Balance's share presets** and **LabPlan's default plan** read a room's
+  plan (balance-design.md).
+- `stockRules()` shows the standard-plan rooms' bands as before, then one
+  block per room on another plan with that plan's rules (console-patched
+  fields starred) and the room's band.
+
 ## Notes for the intershard triage (deferred)
 
 Kept from the first draft so the later work starts from facts (6 Nov 2026):

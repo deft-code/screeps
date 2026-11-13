@@ -1,6 +1,7 @@
 import { JobRole } from "job.role";
 import { register, Task2Ret } from "mycreep";
 import { CreepRepair } from "creep.repair";
+import { optBoost } from "optboost";
 
 // Storage energy needed before the first upgrader; the count then scales
 // linearly, one per kEnergyPer (150k = 1.5, 200k = 2; nCreeps takes fractions). want() is 0 at RCL 8 or without storage; Hub adds one
@@ -20,6 +21,11 @@ const kFullEnough = 4000;
 //
 // Spawns "local" with body 'upgrader' (spawnold.buildBody): WORK-heavy,
 // sized from the room's energy. Priority -1: every other egg goes first.
+//
+// In a room whose optboost config lists `upgrader` (Startup's `boost`,
+// Nov 2026) it takes the room's boost at the pad when young and the lab is
+// loaded, and is unboosted there near its end when a pad lab is free in
+// time (optboost.ts optBoost); otherwise as above.
 @register
 export class Upgrader extends JobRole {
     priority = -1;
@@ -56,6 +62,9 @@ export class Upgrader extends JobRole {
     // the storage is full of energy, so it never needs to mine.
     start(): Task2Ret {
         const c = this.cc;
+        // A room with a boost pad (optboost.ts): the optional boost while
+        // young, the unboost near the end; both only when ready, never a wait.
+        if (optBoost(this, this.role)) return "wait";
         const what = c.taskTask();
         if (what) return "wait";
 

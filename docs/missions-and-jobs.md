@@ -14,11 +14,18 @@ Process                      run(): Priority; kill()           (process.ts)
      ├─ Balance      @register  (ms.balance.ts)   "Balance"; no creeps (docs/balance-design.md, 27 Oct 2026). Rooms come from addRoom(room)/removeRoom(room) (Memory.balance.rooms). Each tick every listed terminal off cooldown makes at most one send, the first rule that applies: all its thorium to the thorium room (Memory.balance.thorium, default W25S7, setThoriumRoom); a room under RCL8: one non-energy resource to the nearest RCL8 terminal in the list, only what it holds more of than that room (terminal + storage, Balance.stock), at most the gap; an RCL8 room: a base mineral (H O U L K Z X) it holds the most of among the RCL8 rooms and more than 10k of (kBaseFloor), to the RCL8 room holding the least while that is under 10k, keeping 10k itself. Every send (ship) is capped by the destination's room and the fee the sender's energy pays, never under TERMINAL_MIN_SEND, and never a partial send that would strand under TERMINAL_MIN_SEND (the lot goes when it fits and the fee covers it, else the terminal holds until it can). The old single mineral room (setMineralRoom, Memory.balance.minerals) is gone; the thorium room defaults to the scheduled ReactorDepot's home.
      │                                            Then the fullest terminal off cooldown that did not send this tick sends half the
      │                                            energy gap to the emptiest when the gap is at least 5k, shrunk to what it can pay with the transfer fee. stocks() prints the base minerals per RCL8 room.
+     │                                            Then the share pass (13 Nov 2026), for the terminals opted in to it (Memory.balance.share, independent of the rooms
+     │                                            list): each one off cooldown that did not send sends one resource it gives and holds a surplus of (stock over its own
+     │                                            want) to the opted-in terminal furthest under its want of it, min(deficit, surplus), within ship()'s caps (energy with
+     │                                            its fee from the same store). Presets from the market plans: `startup` wants the plan's resources at their `stock`
+     │                                            and gives everything else, `standard` wants every ruled resource's `stock` and gives what is above it. share(room,
+     │                                            preset | decl), unshare(room), shares(); Startup opts its room (startup) and its home (standard) in.
      ├─ Trader       @register  (ms.trader.ts)    "Trader"; no creeps; the market trader (docs/market-design.md section 8, bands): evaluates the ruled
      │                                            resources (stockrules.ts) five a tick and books, per variant (vg15, vg10) and room with a terminal, the
      │                                            trade the stock's band allows into a paper ledger (Memory.trader.sim), one fill per paper terminal per 10 ticks,
      │                                            each order's taken quantity remembered so it is not filled twice. live(variant, floor) deals one variant
-     │                                            for real; while live, the emergency energy sell order. status(), traderReport().
+     │                                            for real; while live, the emergency energy sell order. status(), traderReport(). Only rooms on the standard
+     │                                            market plan (stockrules.ts kPlans, marketPlan(); 13 Nov 2026): a room on any other plan is left alone entirely.
      ├─ Selloff      @register  (ms.selloff.ts)   "Selloff <room>"; no creeps, so a purple flag "Selloff_<room>" may run it. To be replaced by Trader.
      ├─ Experiment   @register  (ms.experiment.ts) "Experiment"; road weight comparison from a purple flag "Experiment" to its child "dest_Experiment" (roadplan.ts).
      │                                            Kills itself when the room is not ours or has no terminal (room invisible counts).
@@ -332,7 +339,17 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               spawned outside the room; while ours and below RCL3 (kHarvesterRCL), nJobs(Harvester, one per
                                                               asrc/bsrc meta of the room: `sourceMetas()`, none until genesis has planned) from the home room,
                                                               drop-mining on the planned container tiles; at RCL3 no more are laid and the living ones work on; at RCL4 no more pioneers, but the fedexes go on until the room has a terminal of ours (20 Oct 2026), then windDown(): the living creeps live
-                                                              out their lives, then the mission kills and deschedules itself. Distinct from
+                                                              out their lives, then the mission kills and deschedules itself, unless `boost` is set (below), when it runs on until wound down by hand.
+                                                              (13 Nov 2026) the boost pad: `boost = 'XGH2O'` (persisted, null = off; must be a boost), `boostRoles = [...]` (upgrader, pioneer, ctrl;
+                                                              default upgrader + pioneer; null restores), `unboosters = n` (0-2 of the pad's optional labs offered to the upkeep), `creditFloor = n`
+                                                              (default 1e9). runBoostPad() every tick while ours and running: writes Memory.rooms[room].optboost (optboost.ts setBoostConfig) and
+                                                              runPad() (the pad's boost lab claimed for the boost, lab.boost, every tick; labs.managed set so runLabs never autoReacts there; a
+                                                              lapsed unboost claim dropped); once the room has an active terminal of ours: marketPlan startup (the trader leaves the room alone),
+                                                              Balance share declaration `startup` for the room and `standard` for the home when it has none, and energybuy.buyPlanStock(room,
+                                                              creditFloor, optboost.padStock): energy and the boost bought into the room's terminal up to their rule's `stock` (a bid one 1% step
+                                                              over the best other bid and deals within the cap 0.925 x fair buy). windDown() and an evolve into anything but a Startup of the same
+                                                              room clear the config, the plan and the room's share declaration (an evolve into a Startup of the same room carries the four fields).
+                                                              status adds ` boost:<res>[<roles> lab:<mineral>/<energy>e cd:<cooldowns> unboosting:<creep> boosted:n unboosted:n/<parts>p] plan:<plan> buy <res>[..]`. Distinct from
                                                               the `Startup` job class (separate registries).
                                                               "Startup <room> [home]": while not ours and GCL is full (owned rooms >= gcl.level) no
                                                               claimer; instead `planRoad`: PathFinder controller -> home spawn (home = args[2], else the
@@ -937,6 +954,44 @@ The mission class is `Hub` in the process registry and the job class is `Hub`
 in the creep registry; `nJobs(HubJob, 1)` still lays `hub<n>` eggs because
 `nJobs` uses the constructor's runtime name. `status()` appends `rcl:<level>`,
 the dropped energy and the current hauler target.
+
+## Boost pad (`src/optboost.ts`, 13 Nov 2026)
+
+A room booted without a hub (W5N1 first) boosts its upgrading creeps at a
+pad: the boot meta `Meta_boost` (`metaboot.ts`, placed with
+`placeBoost(genesis)`; [metastruct.md](metastruct.md)) plans a boost lab, an
+unboost spot (a container creeps stand on, two optional labs beside it), the
+terminal and the second tower. `Startup`'s `boost` switch writes the room's
+config, `Memory.rooms[x].optboost = { res, roles, labs?, claim?, n? }`; a room
+without one behaves as before (every function below returns at once).
+
+- `runPad(room)` (Startup, every tick): `labs.managed = true` (runLabs never
+  calls autoReactAll; a one- or two-lab room never reacts anyway), the boost
+  lab claimed for `res` (`lab.boost`, 15-tick claim, so the Chemist fills it
+  to 2400 of the mineral from the terminal, else the storage, and keeps its
+  energy over 1000), a lapsed unboost claim dropped.
+- `optBoostTake(job, role)`: a creep of a configured role in the room with
+  no boost on it and more than 1400 ticks to live (`kBoostTTL`) walks to the
+  boost lab and is boosted when the lab holds `LAB_BOOST_MINERAL` and
+  `LAB_BOOST_ENERGY` for every part the boost applies to (WORK for XGH2O);
+  otherwise it just works (no waiting on a fill). `memory.obgo` keeps the
+  trip going once started while the lab still holds enough.
+- `optUnboost(job, role, {lead, start})`: a boosted creep starts the trip to
+  the unboost spot when its ticks to live are down to `lead` + max(walk
+  estimate, the pad labs' smallest cooldown) + 40, and only when that ends
+  5 ticks before its death; one creep holds the spot at a time (`claim`).
+  On the spot, a pad lab beside it with no cooldown (the optional labs
+  first) unboosts it; the mineral lands in the container (mode `src`:
+  nothing fills it with energy), where the Chemist's stray gathering picks
+  it up and carries it back to the boost lab. A lab's cooldown is read every
+  time, never assumed (an XGH2O unboost puts the lab out for some 420 ticks
+  a part).
+- `optBoost` = unboost, else take: `Upgrader` and `Ctrl` call it first thing.
+  `Pioneer` calls `optUnboost` with `lead = kRenewBelow` (250) and no new
+  trip while in a renew session, then its renew, then `optBoostTake`, so a
+  pioneer's life ends unboost -> renew -> boost.
+- In a pad room the labs are no energy source: `taskRecharge` (creep.carry.ts)
+  and `Ctrl.pickSource` skip them.
 
 ## MyCreep.run() and Task2
 

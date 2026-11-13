@@ -15,7 +15,10 @@ import { getPowerCreep } from "powercreep";
 import { getSpots } from "spots";
 import { getMetaManager, MetaStructure, kSourceRoles } from "metastruct";
 import type { Meta_spawnsrc } from "metaboot";
-import { buyEnergy, energyBuyStatus, roomEnergy } from "energybuy";
+import { buyEnergy, buyPlanStock, dropPlanBids, energyBuyStatus, planBuyStatus, roomEnergy } from "energybuy";
+import { isBoost, kBoostRoles, kKnownRoles, kMaxUnboosters, padStatus, padStock, runPad, setBoostConfig } from "optboost";
+import { kStandardPlan, planOf, setPlan } from "stockrules";
+import { shareDecl, shareOptIn, shareOptOut } from "ms.balance";
 import { Meta_rroad } from "metaremote";
 import { pathTraffic, FarTarget, kTrafficLevel } from "metatraffic";
 import { RoadPlanner } from "roadplan";
@@ -72,6 +75,12 @@ const kHomeEnergyFloor = 200000;
 const kLeftoverPace = 20;
 // Leftovers destroyed per sweep.
 const kLeftoverBatch = 10;
+// The startup room's own buying (energybuy.ts buyPlanStock) stops while the
+// credits are under this (creditFloor = n changes it).
+const kCreditFloor = 1e9;
+// The market plan the mission puts its room on once it has a terminal of
+// ours (stockrules.ts kPlans), and the share preset its home gets.
+const kStartupPlan = "startup";
 
 const kRoadStyle: PolyStyle = { stroke: "yellow", lineStyle: "dashed", strokeWidth: 0.15, opacity: 0.5 };
 
@@ -102,6 +111,14 @@ export interface StartupMemory extends MissionMemory {
     homeFloor?: number
     // Leftover structures destroyed since the claim.
     razed?: number
+    // The boost pad (boost = 'XGH2O'; runBoostPad): the boost, the roles
+    // that take it (boostRoles; kBoostRoles when unset), the optional pad
+    // labs built as unboosters (unboosters = n), and the credits floor of
+    // the startup room's own buying (creditFloor; kCreditFloor when unset).
+    boost?: MineralBoostConstant
+    boostRoles?: string[]
+    unboosters?: number
+    creditFloor?: number
 }
 
 
@@ -182,6 +199,19 @@ export interface StartupMemory extends MissionMemory {
 // way: one per controller spot per CLAIM lifetime, skipped while the
 // reservers alive can already strip it and while armed hostiles are in the
 // room. With GCL free the claimer handles it instead.
+//
+// The boost pad (Nov 2026; `boost` below): with `boost = 'XGH2O'` the
+// mission keeps running past RCL4 with a terminal (it then winds down only
+// by hand) and runs the room's boost pad: the optboost config (the boost,
+// boostRoles, unboosters) that the room's Upgrader/Ctrl/Pioneer jobs read,
+// the pad lab's boost claim, and once the room has a terminal of ours the
+// startup market plan, Balance's share declarations (room and home) and
+// the room's own buying of energy and the boost (creditFloor).
+//
+//   getService('Startup W5N1 W3N4').boost = 'XGH2O'                 // null = off
+//   getService('Startup W5N1 W3N4').boostRoles = ['upgrader', 'pioneer', 'ctrl']   // null = default
+//   getService('Startup W5N1 W3N4').unboosters = 2                 // build the pad's optional labs
+//   getService('Startup W5N1 W3N4').creditFloor = 1.5e9
 @register
 export class Startup extends Mission implements HarvestMission {
     get roomName(): string {
@@ -275,7 +305,9 @@ export class Startup extends Mission implements HarvestMission {
                 this.paceNJobs(Pioneer, this.pioneers);
                 this.feedRoom();
             }
-        } else if (controller.level >= kDoneRCL && room.terminal?.my) {
+        } else if (controller.level >= kDoneRCL && room.terminal?.my && !this.boost) {
+            // With a boost pad (boost set) the mission runs on: the pad is
+            // its job, and it winds down only by hand.
             debug.log(this.name, "reached RCL", controller.level, "with a terminal");
             this.windDown();
         } else {
@@ -285,6 +317,7 @@ export class Startup extends Mission implements HarvestMission {
             if (!held && controller.level < kHarvesterRCL) this.nJobs(Harvester, this.sourceMetas().length);
             if (!held) this.feedRoom();
             if (!room.findStructs(STRUCTURE_TOWER).length) this.nJobs(Guard, 1);
+            this.runBoostPad(room);
         }
         if (this.building()) this.drawRoad();
         this.keepHomeEnergy();
@@ -430,6 +463,11 @@ export class Startup extends Mission implements HarvestMission {
         if (floor <= 0) return null;
         const home = this.getRoom("home");
         if (!home?.controller?.my) return null;
+        // With a boost pad the mission runs on for good, and the home's
+        // energy goes to the room through Balance's share pass as well as
+        // the fedexes: the home's buying then answers to the same credit
+        // floor as the room's own (Nov 2026).
+        if (this.boost && Game.market.credits < this.creditFloor) return null;
         return buyEnergy(home, floor);
     }
 
@@ -747,6 +785,131 @@ export class Startup extends Mission implements HarvestMission {
         super.windDown();
         this.removeRoadMetas();
         this.setPrebuild(false);
+        this.dropBoostPad();
+    }
+
+    // ---- the boost pad (Nov 2026)
+
+    // `boost = 'XGH2O'` (persisted; null = off): the room's boost pad
+    // (Meta_boost, metaboot.ts placeBoost) boosts the room's creeps of
+    // `boostRoles` with it (optboost.ts) and the mission runs on past RCL4
+    // with a terminal (run). While it is set and the room is ours, every
+    // tick (runBoostPad): the room's optboost config is written from these
+    // fields and the pad's lab claimed (runPad); once the room has a
+    // terminal of ours it is put on the startup market plan (energy and the
+    // boost only; the trader leaves it alone), opted in to Balance's share
+    // pass with the startup preset (and the home with the standard preset
+    // when it has no declaration yet), and keeps energy and the boost at
+    // their standard amount by buying (energybuy.ts buyPlanStock, over
+    // `creditFloor` credits). Off (null) clears the config; with a
+    // terminal the mission then winds down as before. windDown() (and an
+    // evolve into anything but a Startup of the same room) clears the
+    // config, the plan and the room's share declaration.
+    get boost(): MineralBoostConstant | null {
+        return this.smem.boost ?? null;
+    }
+
+    set boost(res: MineralBoostConstant | null) {
+        if (res && !isBoost(res)) {
+            debug.log(this.name, "boost:", res, "is not a boost; unchanged");
+            return;
+        }
+        if (res) this.smem.boost = res;
+        else delete this.smem.boost;
+        this.syncBoost();
+    }
+
+    // The roles boosted (optboost.ts kKnownRoles: upgrader, pioneer, ctrl);
+    // null restores kBoostRoles (upgrader, pioneer).
+    get boostRoles(): string[] {
+        return this.smem.boostRoles ?? kBoostRoles;
+    }
+
+    set boostRoles(roles: string[]) {
+        const bad = (roles || []).filter(r => !_.contains(kKnownRoles, r));
+        if (bad.length) {
+            debug.log(this.name, "boostRoles: unknown", bad.join(","), "; known", kKnownRoles.join(","));
+            return;
+        }
+        if (roles) this.smem.boostRoles = roles.slice();
+        else delete this.smem.boostRoles;
+        this.syncBoost();
+    }
+
+    // The pad's optional labs (0 to kMaxUnboosters) offered to the upkeep
+    // as extra unboosters (Meta_boost.enabledOptional); 0 by default.
+    get unboosters(): number {
+        return this.smem.unboosters ?? 0;
+    }
+
+    set unboosters(n: number) {
+        const k = Math.max(0, Math.min(kMaxUnboosters, Math.floor(n || 0)));
+        if (k) this.smem.unboosters = k;
+        else delete this.smem.unboosters;
+        this.syncBoost();
+    }
+
+    get creditFloor(): number {
+        return this.smem.creditFloor ?? kCreditFloor;
+    }
+
+    // null (from the console) restores kCreditFloor.
+    set creditFloor(n: number) {
+        if (n === null || n === undefined) delete this.smem.creditFloor;
+        else this.smem.creditFloor = n;
+    }
+
+    // The room's optboost config from the fields above.
+    syncBoost() {
+        setBoostConfig(this.roomName, this.boost, this.boostRoles, this.unboosters);
+    }
+
+    // Every tick while ours and running (see `boost`).
+    runBoostPad(room: Room) {
+        if (!this.boost) return;
+        this.syncBoost();
+        runPad(room);
+        const term = room.terminal;
+        if (!term?.my || !term.isActive()) return;
+        if (planOf(room.name) !== kStartupPlan) {
+            debug.log(this.name, "putting", room.name, "on the", kStartupPlan, "market plan");
+            setPlan(room.name, kStartupPlan);
+        }
+        if (!shareDecl(room.name)) shareOptIn(room.name, kStartupPlan);
+        const home = this.homeName;
+        if (home && home !== room.name && !shareDecl(home) && Game.rooms[home]?.terminal?.my) shareOptIn(home, kStandardPlan);
+        buyPlanStock(room, this.creditFloor, padStock);
+    }
+
+    // The pad's config, the room's market plan and share declaration go.
+    dropBoostPad() {
+        setBoostConfig(this.roomName, null, [], 0);
+        if (planOf(this.roomName) === kStartupPlan) {
+            debug.log(this.name, "taking", this.roomName, "off the", kStartupPlan, "market plan");
+            setPlan(this.roomName, null);
+        }
+        if (shareDecl(this.roomName)) shareOptOut(this.roomName);
+        // Its standing bids would go on filling with nobody answering for them.
+        dropPlanBids(this.roomName);
+    }
+
+    // Mission.evolve, with the pad handed over to a Startup of the same
+    // room (its fields carried) and dropped for anything else.
+    evolve(cmd: string): Mission | null {
+        const [kind, room] = cmd.split(" ");
+        const same = kind === "Startup" && room === this.roomName;
+        const mem = this.smem;
+        const carry = { boost: mem.boost, boostRoles: mem.boostRoles, unboosters: mem.unboosters, creditFloor: mem.creditFloor };
+        const other = super.evolve(cmd);
+        if (other && !same) this.dropBoostPad();
+        if (other && same && other !== this) {
+            const om = other.memory as StartupMemory;
+            for (const key in carry) {
+                const v = (carry as any)[key];
+                if (v !== undefined) (om as any)[key] = v;
+            }
+        }
+        return other;
     }
 
     get road(): Path | null {
@@ -802,6 +965,9 @@ export class Startup extends Mission implements HarvestMission {
         const home = this.getRoom("home");
         const buy = home ? ` home:${roomEnergy(home)}/${this.homeFloor}${energyBuyStatus(home.name)}` : "";
         const razed = mem.razed ? ` razed:${mem.razed}` : "";
+        const plan = planOf(this.roomName);
+        const pad = mem.boost ? `${padStatus(this.roomName)} plan:${plan}${planBuyStatus(this.roomName)}${mem.creditFloor !== undefined ? ` creditFloor:${mem.creditFloor}` : ""}`
+            : plan !== kStandardPlan ? ` plan:${plan}` : "";
         const pcq = mem.recruit ? Memory.powerCreeps[mem.recruit]?.fedexq : undefined;
         const recruit = mem.recruit ? ` recruit:${mem.recruit}[${this.recruitStatus}${pcq ? `; trips:${pcq.trips || 0} hauled:${pcq.hauled || 0}` : ""}]` : "";
         const opn = mem.operator ? Memory.powerCreeps[mem.operator]?.startq?.n : undefined;
@@ -809,6 +975,6 @@ export class Startup extends Mission implements HarvestMission {
         const operator = mem.operator ? ` operator:${mem.operator}[${this.operatorStatus}${tally}]` : "";
         const guardedBy = routewatch.guardedBy(this);
         const route = ` route:${this.routeRooms().join(">")}${guardedBy ? ` GUARDED:${guardedBy}${routewatch.baited(this) ? " baited" : " holding"}` : ""}`;
-        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${this.decoys ? "" : " decoys:off"}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${operator}${route}${buy}`;
+        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${this.decoys ? "" : " decoys:off"}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${operator}${route}${buy}${pad}`;
     }
 }

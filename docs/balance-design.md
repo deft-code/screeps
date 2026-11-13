@@ -66,6 +66,42 @@ terminal (on cooldown or not) when the gap is 5k+, as before. Until 27 Oct
 2026 it waited for every terminal to be off cooldown, which the mineral
 traffic would now starve.
 
+## The share pass (13 Nov 2026)
+
+Last in `run()`, over a second, independent set of terminals: the rooms
+opted in to sharing (`Memory.balance.share[room]`, a declaration each). A
+room only opted in is touched by this pass alone; rules 1-4 and the energy
+levelling still see only `Memory.balance.rooms`.
+
+A declaration says what a terminal wants kept (resource -> amount; the
+stock counted is terminal + storage, plus a boost pad's lab for the room's
+boost, `optboost.ts padStock`) and what it gives (`all`: anything above its
+want, 0 for what it does not want; `{except: [...]}`; a list). Presets are
+resolved from the market plans (`stockrules.ts` `ruleForPlan`, console
+overrides included) every 100 ticks:
+
+- `startup`: wants each resource the startup plan lists (energy, XGH2O) at
+  its `stock` boundary, gives everything else it holds;
+- `standard`: wants every ruled resource's `stock` (energy 50k, base
+  minerals 6k, the used tier-3 boosts 3k, compounds 1k; the unused tier-3
+  boosts have no `stock` and are wanted at 0), gives what it holds above.
+
+Per terminal off cooldown that did not send this tick: the first resource
+in its terminal (100+) that it gives and holds a surplus of; the opted-in
+terminal furthest under its want of it (100+ short) gets min(deficit,
+surplus), through `ship()` (energy: `affordable`, its fee paid from the
+same store). One send per terminal. The last 20 sends are kept in
+`Memory.balance.shared`.
+
+`Startup` with `boost` set opts its room in (`startup`) once the room has a
+terminal and its home (`standard`) when the home has no declaration yet;
+winding down drops the room's declaration and leaves the home's. Nothing
+moves unless `Balance` is scheduled.
+
+Console: `getService('Balance').share(room, preset | decl)` (default preset:
+the room's market plan), `unshare(room)`, `shares()` (each declaration
+resolved, with stock/want per resource, and the last sends).
+
 ## LabPlan: every RCL8 room, plus the idle ladder
 
 In Season 11 every RCL8 room ran a `LabPlan`, all on the default
@@ -73,6 +109,20 @@ plan (XLHO2 20k, XGHO2 20k; since 31 Oct 2026 XLHO2 10k, XGHO2 10k, XZHO2
 1k, XKHO2 2k, a static ladder that new targets are appended to). The chooser
 is unchanged for the plan: the first entry under quota whose chain has a
 makeable step.
+
+Since 13 Nov 2026 that hardcoded plan is gone as the default. A room's plan
+is its console-edited one (`Memory.labplan[room].plan`, written by the
+first `add`/`remove`/`setQuota`) when there is one, else derived from the
+room's market plan every time it is read (`defaultPlan`): every lab product
+whose rule has a `stock` boundary, quota = that boundary; XLHO2, XGHO2,
+XZHO2, XKHO2 first in that order, then the rest by tier (tier 3, tier 2,
+tier 1, G) and name. On the standard rules that is the seven used tier-3
+products and G at 3000 and every compound at 1000. `reset()` returns to the
+derived plan; `status()` says `plan[default (market plan)]` or
+`plan[console]`. Rooms planned before then had the old default copied into
+memory and keep it as a console plan until `reset()`. A room whose market
+plan lists no lab product (startup) and has no console plan is left alone:
+LabPlan neither sets `labs.managed` nor touches its labs.
 
 When no entry has one (plan done, or blocked on stock), `idle()` climbs:
 

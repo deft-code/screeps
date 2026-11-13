@@ -19,20 +19,26 @@ it works for when a service sets one, `swipe` the swipe quest's state
 
 ### `Memory.labplan` (`labplan.ts`)
 
-`{ [room]: { plan: [{res, quota}], current?: resource | null, since?: tick, why?: string, idle?: boolean } }`:
-the `LabPlan <room>` service's priority list of lab products (console-edited,
-defaults to XLHO2 and XGHO2 at 20000), the product its labs are set to (null
+`{ [room]: { plan?: [{res, quota}], current?: resource | null, since?: tick, why?: string, idle?: boolean } }`:
+the `LabPlan <room>` service's priority list of lab products (console-edited;
+absent = the default derived from the room's market plan, since 13 Nov 2026;
+rooms planned before then hold the old default as a console plan until
+`reset()` deletes it), the product its labs are set to (null
 when cleared), when that was set, the reason, and whether it came from the
 idle ladder rather than the plan (27 Oct 2026). Survives resets; the
 service's `kill()` leaves it.
 
 ### `Memory.balance` (`ms.balance.ts`)
 
-`{ rooms: string[], thorium?: string }`: the rooms whose terminals the
+`{ rooms: string[], thorium?: string, share?: { [room]: { preset?: "startup" | "standard", want?: { [res]: n }, give?: "all" | { except: res[] } | res[] } }, shared?: string[] }`:
+the rooms whose terminals the
 `Balance` service balances energy and minerals across (edited by
 `addRoom`/`removeRoom` on the service) and the room every terminal sends its
 thorium to (`setThoriumRoom`; W25S7 when unset). The pre-27 Oct 2026
-`minerals` key (the single mineral room) is deleted on sight.
+`minerals` key (the single mineral room) is deleted on sight. `share`: the
+rooms opted in to the share pass and their declarations (13 Nov 2026;
+`share`/`unshare` on the service, Startup for its room and home); `shared`:
+the last 20 share sends, `"<tick> <from>-><to> ~<n> <res>"`.
 
 ### `Memory.selloff` (`ms.selloff.ts`)
 
@@ -45,6 +51,13 @@ ours already standing for the room is adopted when the id is missing or stale.
 `{ [roomName]: { bid?: orderId, last?: string, bought?: n, spent?: credits } }`:
 the energy buy order `buyEnergy()` keeps for a room held over an energy floor
 (Startup's home room), its last action, and the totals bought by deals.
+
+### `Memory.planbuy` (`energybuy.ts`, 13 Nov 2026)
+
+`{ [roomName]: { [res]: { bid?: orderId, last?: string, bought?: n, spent?: credits } } }`:
+per resource of a startup-plan room (`buyPlanStock`, driven by Startup while
+`boost` is set) the standing buy order, the last action and the deal totals.
+
 ### `Memory.scheduler` (`process.ts`)
 ```
 { services: ["GlobalRespawn", ...],   // command strings replayed by Service.boot()
@@ -53,7 +66,7 @@ the energy buy order `buyEnergy()` keeps for a room held over an energy floor
 
 ### `Memory.missions` (`mission.ts`)
 `ClaimedRemote`: `unwall` (a wind-down could not destroy the controller wall's door yet, hostile creeps in the room; retried every tick). The ring itself is the meta `ctrlwall_<room>` in `Memory.rooms[x].meta.metas`, its door tile in the meta's `door`.
-Mission knobs kept here: `Hub`: `ctrls` (fixed Ctrl head count in a room with several ctrl spots); `Startup`: `fedexes` (fixed fedex head count), `homeFloor` (home energy floor kept by buying, default 200k, 0 = never), `razed` (leftover structures destroyed since the claim).
+Mission knobs kept here: `Hub`: `ctrls` (fixed Ctrl head count in a room with several ctrl spots); `Startup`: `fedexes` (fixed fedex head count), `homeFloor` (home energy floor kept by buying, default 200k, 0 = never), `razed` (leftover structures destroyed since the claim), and the boost pad's `boost` (the boost, e.g. `XGH2O`), `boostRoles`, `unboosters`, `creditFloor` (13 Nov 2026).
 `Startup` also keeps `recruit` (name of the power creep it drives as a fedex), `operator` (name of the power creep it drives with the startup quest) and `pioneers`; `guard` (route rooms held by an armed player creep, `routewatch.ts`) is shared with `Swipe`. `Memory.powerCreeps[name]`: `recruit: {by, at}` (the mission driving it, stale after 3 ticks), `rbank: {room, xy, exp, home}` (the power bank a renew trip is committed to, `renewbank.ts`; dropped when the bank is gone or renewed at), `fedexq` (the fedex quest's latch, container and `trips`/`hauled` totals), `startq` (the startup quest, `startupquest.ts`: `room` the task belongs to, `task: {k, id?, at, unload?, fromStore?}` with `k` one of enable/regen/spawn/extn/haul/idle, `renew` the renew-trip latch, `n` the running totals `enable`/`regen`/`spawn`/`extn`/`ops`/`hauled`), `baitq` (the bait quest, `baitquest.ts`: `room` and `spot` (its wait tile, x * 50 + y), `renew` and `trip` (`heal`/`reload`, with `load` the room it loads in) latches, `loaded` (tick a reload trip ended still short: no relatch for 100 ticks), `turtle` (shields in a row while leaving), `shot` (the last shield cast and the energy then), `free` (shields learned to cost no energy), `at` and `on` (the last tick the quest ran for the room, and the last tick she was at work in it: read by `routewatch.ts`), `hits`, `seen`, `nopath` (target id -> tick), `n` the totals `shield`/`fortify`/`hop`/`ops`/`dmg`/`baited`/`enable`/`miss`/`trips`), `shields`. `Bait` keeps `paused` in its mission memory.
 ```
 { "GlobalRespawn": { eggs: ["startup2"], hatch: ["hauler0"], creeps: ["startup0", "asrc0", ...],
@@ -87,7 +100,7 @@ After spawn: `nest = spawnName`, `home = roomName`. Roles then add:
 `task` (legacy `{task, id?, flag?, first?, resource?, max?, spot?}`), `task2`
 (`{name, args, id?}`), `_walk` (Rewalker `[destXY, destRoom, [xy, room, dirs], incomplete?]`), `rewalksk` (true: Rewalker walks keeper rooms without their keeper layer, Skhunter),
 `srcid/contid/linkid` (srcer), `struct` (ctrl), `repairid`, `spawnid`, `ecap` (room capacity at the first `idleImmortal`; renewing stops once the room exceeds it),
-`swipe` (Swiper: the swipe quest's state, `swipe.ts`: `{ target, skip: { [id]: untilTick }, dry, unload, dropid }`), `noboost` (Bulldozer: a lab refused it, stop asking), `idle`/`decomm` (Razer: ticks with nothing to do; decommissioning, walking back to its spawn to be recycled), `backoff` (Corecleaner: hit by a tower in the core's room while the core stood, stays out until it is gone), `retire` (Coredrillthree: decided once the core is gone, true = home to be recycled, false = wrecking ramparts), `retreat`/`fled` (Chaos: the owned room it walks into once hurt or old; the tick it last fled), `contid` (Trucker: the remote container it is heading to load from), `tripStart`/`tripLeg` (Fedex: last tick loading at the home storage; ticks the last loaded leg took, which sizes the too-old-for-another-trip check), `size` (Pup: ATTACK parts asked for, set on the egg by `suppressPup` in `suppress.ts`), `stray` (Chemist: the load in hand was gathered off the floor and goes to the storage), `boosts[]`, `debug` (expiry tick), `spot`, `start`, `team`.
+`swipe` (Swiper: the swipe quest's state, `swipe.ts`: `{ target, skip: { [id]: untilTick }, dry, unload, dropid }`), `noboost` (Bulldozer: a lab refused it, stop asking), `idle`/`decomm` (Razer: ticks with nothing to do; decommissioning, walking back to its spawn to be recycled), `backoff` (Corecleaner: hit by a tower in the core's room while the core stood, stays out until it is gone), `retire` (Coredrillthree: decided once the core is gone, true = home to be recycled, false = wrecking ramparts), `retreat`/`fled` (Chaos: the owned room it walks into once hurt or old; the tick it last fled), `contid` (Trucker: the remote container it is heading to load from), `tripStart`/`tripLeg` (Fedex: last tick loading at the home storage; ticks the last loaded leg took, which sizes the too-old-for-another-trip check), `size` (Pup: ATTACK parts asked for, set on the egg by `suppressPup` in `suppress.ts`), `stray` (Chemist: the load in hand was gathered off the floor and goes to the storage), `obgo` (optboost.ts: on its way to the boost pad's lab for the optional boost), `boosts[]`, `debug` (expiry tick), `spot`, `start`, `team`.
 Legacy team eggs used `{ team: flagName, egg: { team, body, laid, spawn, priority, ... } }`
 and are no longer created; `Mission.hatchEggs` treats any `nest !== "egg"` as
 a stuck egg and resets it.
@@ -109,7 +122,8 @@ delete by hand: it restarts from empty.
 | `intel` | `intel.ts` | yes | `{ last, enabled?, owner?: [userIdx, rcl], core?: [lvl, expire], power?: [xy, amount, expire, hits?], deposit?: [xy, cooldown, expire], src?: xy[], ctrl?: xy, min?: xy, thor?: [xy, amount], center?: xy, portal? }` (`src`/`ctrl`/`min` written once on first sight, `thor` rewritten every visit and deleted when the thorium is gone, `owner` deleted when the controller is neither owned nor reserved; `RoomIntel.srcPos`/`ctrlPos`/`minPos`/`thorPos`/`thorAmount` read them; the keeper tiles that were `sk` here until Oct 2026 live in `Memory.Rewalker`; `center` is the room centre from `findRoomCenter` over `src` and `ctrl`, computed and cached on the first `RoomIntel.centerXY`/`centerPos` read, never expires, `recenter()` redoes it) |
 | `meta` | `metastruct.ts` | yes | `{ name?: string, metas: MetaMem[], traffic?: TrafficPlanMem, keep?, drop?, roadkeep?, roaddrop?: xy[], rampart?, constructedWall?: {xy: MAXHITS} }`; `name` is the genesis flag's name (stamped by every `runGenesis` pass) and names the room's spawns; `MetaMem.retire?: {xy: rcl}` retires a tile from that RCL; `MetaMem.traffic?: [{src, dest, range?, rcl, swamp?, swampCost?}]` are stored traffic entries (`rroad_*`; `src: -1` is the room's traffic origin); `traffic` is the manager's road plan, a `MetaMem` named `traffic` with `structs.road` by level plus `sig` (input hash, `""` = replan pending), `at` (tick) and `fail?: string[]`; see [metastruct.md](metastruct.md) |
 | `links` | `struct.link.ts` | yes | `{ [xy]: { mode: "^"|"+"|"-"|"="|"x" } }` (old entries may still say `"src"`/`"sink"`) |
-| `labs` | `struct.lab.ts`, `labplan.ts` | yes | `{ current?: resource, order?: labId[], managed?: true (a LabPlan chooses here; autoReactAll stays off), [labId]: { note, planType?, boost?, boostTime? } }` |
+| `labs` | `struct.lab.ts`, `labplan.ts`, `optboost.ts` | yes | `{ current?: resource, order?: labId[], managed?: true (a LabPlan chooses here, or the room has a boost pad config; autoReactAll stays off), [labId]: { note, planType?, boost?, boostTime? } }` |
+| `optboost` | `optboost.ts` (written by `Startup`'s `boost`) | yes | `{ res, roles: string[], labs?: n, claim?: { name, until }, n?: { boosted?, unboosted?, parts? } }`: the room's boost pad config (13 Nov 2026): the boost, the job roles that take it, the optional unbooster labs offered to the upkeep, the creep holding the unboost spot (until its death at the latest), tallies. Absent = no pad behaviour anywhere in the room |
 | `spots` | `room.ts` | yes (read) | `{ [name]: xy }` manual standing spots; metastruct points are the usual source |
 | `containers` | `struct.container.ts` | yes | `{ [id]: { v: 2, mode: "src"|"sink"|"hub" } }` |
 | `strat` | `strat.ts` (`setRoomStrat`), `strat.thor.ts` | yes | name of a registered strat override for an owned room (`"thorclaimed"`); absent = `ClaimedStrat` |
@@ -159,7 +173,7 @@ code; effectively unused.
 | key | writer | notes |
 |---|---|---|
 | `Memory.market` | `market.ts`: on-demand pricing and the `MarketTracker` daemon (milli-credits; energy = effective price for our terminal room) | `{ [resource]: { v: 2, b: SideTrack, s: SideTrack, due, hdue } }` with `SideTrack = { now, mid, h: [[1h,1h],[2h,2h],[4h,4h],[8h,8h]] }`: `now` the last price, `mid` the moving average folded at each refresh (`due`, 100 +- 20 ticks), `h` the round-robin hourly history (`hdue`) whose duration-weighted mean is `slow`. The 2020 layout (`buy`, `buy95`, `buy99`, `x9500`...) is migrated at load. Read by `swipeworth.ts` (`buyOrderPriceEma` = `b.mid`). ~200 bytes a resource. |
-| `Memory.marketcfg` | `marketcfg.ts`, written by `stockrules.ts`, `marketwatch.ts` and the console | `{ rules: { [res]: partial StockRule }, suspects: { [res]: { since, base, txBase, why, seen, lifeSum, rooms } }, blacklist: { [player]: { [res]: expiryMs } }, blocked: { [res]: { [room]: expiryMs } } }`. `blocked` is derived from `blacklist` by the detector (rooms of the player in that resource's book). |
+| `Memory.marketcfg` | `marketcfg.ts`, written by `stockrules.ts`, `marketwatch.ts` and the console | `{ rules: { [res]: partial StockRule }, plans?: { [room]: plan } (rooms not on the standard market plan, marketPlan(); 13 Nov 2026), planRules?: { [plan]: { [res]: partial StockRule } } (stockRule(res, patch, plan)), suspects: { [res]: { since, base, txBase, why, seen, lifeSum, rooms } }, blacklist: { [player]: { [res]: expiryMs } }, blocked: { [res]: { [room]: expiryMs } } }`. `blocked` is derived from `blacklist` by the detector (rooms of the player in that resource's book). |
 | `Memory.trader` | `ms.trader.ts` | `{ sim: { [variant]: { start, cash, energy, deals, cool: { [room]: tick }, delta: { [room]: { [res]: units } }, consumed: { [res]: { [orderId]: units } }, stats: { [res]: [bought, spent, sold, earned, deals] }, fills: [[tick, res, dir, band, orderId, orderRoom, price, qty, delta, room]...] } } }`: the paper ledgers per band variant (`vg15`, `vg10`; ledgers under the old scenario names `fairA`/`fourState`/`fairB`/`fourGap` are dropped on the first load after 8 Nov 2026); `getService('Trader').reset()` starts them over. `Memory.trader.live = { scenario (the live variant; an old scenario name migrates to `vg15`), floor, halted?, pending: [{ tick, room, res, dir, kind, orderId, orderRoom, price, qty, delta }], failed, ledger, watch: [[tick, player, res, dir, qty, price, orderRoom, orderId, ok]...] }` is the live side. `Memory.trader.eorders = { [room]: { id?, made, priced? } }`: the emergency energy sell order per room (id once it shows in `Game.market.orders`, tick created, tick last repriced). |
 | `Memory.evil`, `Memory.client`, `Memory.theMatrix`, `Memory.logo` | `main.ts` hacks, `console.ts`, `team.ts` | dead paths |
 | `Memory.servers` | `server.ts` | orphan module |
