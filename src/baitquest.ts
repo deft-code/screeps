@@ -65,14 +65,17 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 // the home room before setting out: kEnergyLoad energy and kOpsLoad ops
 // (three shields, sixty fortifies, kSpareRoom left for GENERATE_OPS), or
 // with free shields no energy and kOpsLoadFree ops. A reload trip is
-// latched (memory.baitq.trip) when she is short (under one shield's energy
-// with shields not free, or under one fortify's ops) and nothing reaches
-// her: for ops alone or both to the home room, for energy alone to the
-// nearest room of ours (route from the target) whose storage, terminal or a
-// container holds kEnergyLoad. Without a store that can refill her she
-// carries on short (a shield still goes up while free; fortifies stop); a
-// trip that ends still short (memory.baitq.loaded) is not latched again for
-// kReloadRetry ticks. GENERATE_OPS leaves the room the energy load needs.
+// latched (memory.baitq.trip) when she is under one shield's energy with
+// shields not free and nothing reaches her: to the home room when she is
+// out of ops as well, else to the nearest room of ours (route from the
+// target) whose storage, terminal or a container holds kEnergyLoad. Without
+// a store that can refill her she carries on short; a trip that ends still
+// short (memory.baitq.loaded) is not latched again for kReloadRetry ticks.
+// Ops alone send her nowhere (since 12 Nov 2026; before, under one
+// fortify's ops was a trip home): the shield holds without the fortify, so
+// she baits on with what GENERATE_OPS gives her, a fortify per 5 ops, and
+// takes the ops load whenever a renew or heal trip has her home.
+// GENERATE_OPS leaves the room the energy load needs.
 //
 // Survival. A power creep heals only in a room whose towers heal it
 // (struct.tower.ts heals our power creeps, a hurt one before anything but
@@ -655,10 +658,36 @@ function loadUp(me: MyPowerCreep, room: Room, load: Load): string | null {
 
 // Waiting at home: beside the storage (else the power spawn) where the
 // towers can reach her.
-function homeWait(me: MyPowerCreep, home: Room, s: string): string {
+function homeAnchor(home: Room): RoomPosition | null {
     const anchor = home.storage || powerSpawnIn(home.name);
-    if (anchor) me.walkTo(anchor.pos, 3);
+    return anchor ? anchor.pos : null;
+}
+
+function homeWait(me: MyPowerCreep, home: Room, s: string): string {
+    const anchor = homeAnchor(home);
+    if (anchor) me.walkTo(anchor, 3);
     return s;
+}
+
+// Walks between rooms go to the tile she is after there, from wherever she
+// is, and to the room itself (walkRoom) only when that tile is not known:
+// a walk to a room ends in the corner she comes in by, which can be a
+// pocket the target is reached from only by leaving again (see walkRoom in
+// mybasecreep.ts).
+function walkHome(me: MyPowerCreep, home: string) {
+    const room = Game.rooms[home];
+    const anchor = room && homeAnchor(room);
+    if (anchor) me.walkTo(anchor, 3);
+    else me.walkRoom(home);
+}
+
+// The target room's tile: the controller while power is not enabled there
+// (seen), else the wait spot of the last visit.
+function walkTarget(me: MyPowerCreep, mem: BaitQuestMemory, roomName: string) {
+    const ctrl = Game.rooms[roomName]?.controller;
+    if (ctrl && !ctrl.isPowerEnabled) me.walkTo(ctrl.pos, 1);
+    else if (mem.spot !== undefined) me.walkTo(new RoomPosition(Math.floor(mem.spot / 50), mem.spot % 50, roomName), 0);
+    else me.walkRoom(roomName);
 }
 
 function towersHeal(room: Room): boolean {
@@ -711,7 +740,8 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
         count(mem, "trips");
     }
     if (mem.loaded !== undefined && Game.time - mem.loaded >= kReloadRetry) delete mem.loaded;
-    if (!mem.trip && mem.loaded === undefined && !reaching.length && (energyShort(me, mem) || opsShort(me))) {
+    // Out of ops is no reason to leave (see Supplies): only the shield's energy.
+    if (!mem.trip && mem.loaded === undefined && !reaching.length && energyShort(me, mem)) {
         const at = reloadRoom(me, mem, roomName, opts.home);
         if (at) {
             mem.trip = "reload";
@@ -739,7 +769,9 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
         if (mem.renew && renewAt) return me.runRenew(renewAt);
         if (mem.trip === "reload" && mem.load) {
             if (here !== mem.load) {
-                me.walkRoom(mem.load);
+                const store = Game.rooms[mem.load]?.storage;
+                if (store?.my) me.walkTo(store.pos, 1);
+                else me.walkRoom(mem.load);
                 return `reload: to ${mem.load}`;
             }
             const busy = loadUp(me, room, loadOf(mem));
@@ -748,14 +780,14 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
             delete mem.load;
             // Nothing more to take here (no room aboard, the stores ran
             // dry) and still short: no relatch every tick.
-            if (energyShort(me, mem) || opsShort(me)) {
+            if (energyShort(me, mem)) {
                 mem.loaded = Game.time;
                 return "reload: loaded short";
             }
             return "reload: loaded";
         }
         if (here !== opts.home) {
-            me.walkRoom(opts.home);
+            walkHome(me, opts.home);
             return `${mem.trip === "heal" ? "heal" : "paused"}: to ${opts.home}`;
         }
         if (mem.trip === "heal") {
@@ -778,13 +810,13 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
             // home; else wait well off the border the targets would come
             // in by, so one that does is seen with room to spare.
             if (_.any(hs, h => h.pos.getRangeTo(pos) <= reachOf(h) + kHoldMargin)) {
-                me.walkRoom(opts.home);
+                walkHome(me, opts.home);
                 return `${hold}; armed here too, backing off`;
             }
             me.walkTo(new RoomPosition(25, 25, here), kHoldRange);
             return hold;
         }
-        me.walkRoom(roomName);
+        walkTarget(me, mem, roomName);
         return `to ${roomName}`;
     }
     return inRoom(me, mem, room, hs, reaching, floor, opts.home);
@@ -812,7 +844,7 @@ function inRoom(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[],
     if (ctrl && ctrl.safeMode && !ctrl.my) return waitOrFlee(me, mem, room, hs, reaching, "safe mode");
     if (ctrl && !ctrl.isPowerEnabled) {
         if (hs.length && !me.isNearTo(ctrl)) {
-            me.walkRoom(home);
+            walkHome(me, home);
             return `enable: ${hs.length} armed here and no power yet, backing out`;
         }
         if (!me.isNearTo(ctrl)) {

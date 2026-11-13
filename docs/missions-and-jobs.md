@@ -623,8 +623,11 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   under the floor (half her hits, or the targets' damage for ten ticks plus
   the walk to the nearest exit, so she can leave under fire) at
   `<home>` under its towers until 95%; reload when under one shield's
-  energy or one fortify's ops (ops at `<home>`, energy alone at the nearest
-  room of ours holding 300). Leaving with a target in reach she stays in a
+  energy while shields cost energy (at `<home>` when out of ops too, else
+  at the nearest room of ours holding 300). Out of ops alone she stays
+  (since 12 Nov 2026): the shield holds unfortified, GENERATE_OPS pays for
+  a fortify per 5 ops, and the ops load is taken whenever a renew or heal
+  trip has her home. Leaving with a target in reach she stays in a
   standing shield and raises up to three more before walking out.
 - `pause()` = go home and wait there; `resume()` lifts it (and a
   wind-down). `windDown()` walks the creep home, drops the stamp and kills

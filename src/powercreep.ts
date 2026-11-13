@@ -534,15 +534,19 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
         if (!roomName) return "renew: no home room";
         const pos = this.pos;
         if (!pos) return "renew: not spawned";
-        if (pos.roomName !== roomName) {
+        // The power spawn is the target from wherever she is, one walk all
+        // the way: a walk to the room first ends in the corner she comes
+        // in by (see walkRoom in mybasecreep.ts).
+        const room = Game.rooms[roomName];
+        const ps = room && _.find(room.findStructs(STRUCTURE_POWER_SPAWN) as StructurePowerSpawn[], s => s.my);
+        if (!ps) {
+            if (room) return `renew: no power spawn in ${roomName}`;
             this.walkRoom(roomName);
             return `renew: to ${roomName}`;
         }
-        const ps = _.find(this.room!.findStructs(STRUCTURE_POWER_SPAWN) as StructurePowerSpawn[], s => s.my);
-        if (!ps) return `renew: no power spawn in ${roomName}`;
         if (!pos.isNearTo(ps)) {
             this.walkTo(ps.pos, 1);
-            return "renew: to power spawn";
+            return pos.roomName === roomName ? "renew: to power spawn" : `renew: to ${roomName}`;
         }
         const err = this.renew(ps);
         return err === OK ? "renewed" : `renew failed ${err}`;

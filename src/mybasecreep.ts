@@ -119,7 +119,27 @@ export function walkTo(me: Issuer, pos: RoomPosition, range = 1, opts: WalkOptio
     return ret;
 }
 
+// Walk to a room: any tile within `range` of its middle. A room is not a
+// target, so the walk ends in whatever corner the creep comes in by, and
+// that may be a pocket the job's real target is only reached from by
+// leaving again (W3N4's west exit at y 37-44: terrain walls it off from the
+// base). So a caller that knows its target in the room walks to that from
+// wherever it is, and walkRoom is for the rooms it cannot see into.
+// The hold: outside the room with a walk stored to a target inside it, the
+// creep keeps that walk. The stored walk is the last one asked for, so the
+// job picked that target in the room and its path led out again (through a
+// neighbour and back in by another exit); planning to the room's middle
+// from there turned the creep round onto the tile it came out by, and it
+// stood on the border flipped between the two rooms each tick (the power
+// creep Magellan between W4N4 and W3N4 for 500 ticks, 12 Nov 2026).
 export function walkRoom(me: Issuer, roomName: string, range = 20, opts: WalkOptions | null = null): WalkReturnCode {
+    const c = me.tryc;
+    const held = c.pos.roomName === roomName ? null : rewalker.walkDest(c);
+    if (held && held.roomName === roomName && !(held.x === 25 && held.y === 25)) {
+        // The range only matters to a replan: the arrival check is the
+        // job's, back in the room.
+        return walkTo(me, held, 1, opts);
+    }
     return walkTo(me, new RoomPosition(25, 25, roomName), range, opts);
 }
 

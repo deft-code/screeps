@@ -238,3 +238,29 @@ toward the room's middle, and the next approach took it out again. Not the
 default, because a pocket behind an exit is only reached through the next
 room (W3N4's west edge at y 39).
 
+## `walkRoom` and the border flip (Nov 2026)
+
+`walkRoom(room, range = 20)` (`mybasecreep.ts`, behind `MyCreep.walkRoom`
+and `MyPowerCreep.walkRoom`) is `walkTo` to within 20 of the room's middle.
+It ends in whatever corner the creep comes in by. Where that corner is a
+pocket (the same W3N4 west edge), the job's walk to its real target leads
+back out through the neighbour, and there the job, seeing the creep outside
+its room, called `walkRoom` again: a new destination, a replan, and a first
+step back onto the border tile. The creep stood on the exit tiles flipped
+between the rooms every tick (the power creep Magellan, W4N4 49,39 and
+W3N4 0,39, 500 ticks on 12 Nov 2026, on a renew trip).
+
+Two rules since:
+
+- A job that knows its target in the other room walks to the target from
+  wherever the creep is, one destination the whole way:
+  `MyPowerCreep.runRenew` walks to the power spawn, the bait quest's trips
+  to the home storage, the reload store, the controller or its wait spot.
+  `walkRoom` is for rooms the job cannot pick a target in yet.
+- `walkRoom` holds: called outside the room while the stored walk
+  (`memory._walk`, the last walk asked for) has its destination inside it,
+  it keeps walking that walk instead of planning to the middle. So a job
+  that picks its target only once inside, and whose path then leaves the
+  room, is carried round by the same path. A stored destination of exactly
+  25,25 is not held (that is `walkRoom`'s own).
+
