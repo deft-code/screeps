@@ -1,5 +1,6 @@
 import type { Mission } from "mission";
 import { Toxic } from "job.toxic";
+import { baitAssigned, baiters } from "baitquest";
 import { getMyCreep } from "mycreep";
 import { theRadar } from "radar";
 import { defaultRewalker, kInvaderUser } from "Rewalker";
@@ -22,13 +23,19 @@ import * as debug from "debug";
 //   toxic(m, rooms)  one Toxic (job.toxic.ts, a bait mini; the egg's
 //       memory.troom = its room) per guarded room, one egg at a time,
 //       re-aimed when a guard moves.
-//   baited(m)  a toxic of the mission stands in every guarded room.
+//       A room a power creep is assigned to bait (the Bait mission,
+//       baitquest.baitAssigned) gets none: she is its decoy, and a toxic
+//       beside her only splits the guard's attention.
+//   baited(m)  a decoy stands in every guarded room: a toxic of the
+//       mission, or a power creep at work as bait there (baitquest.baiters;
+//       on a trip home she is not, and the hold is back until she returns).
 //   hold(m)  guardedBy until baited (and never while winding down): what
 //       keeps the mission's civilians at home. The decoy does not beat a
 //       healing guard, it only draws it while the others run past.
 //   gated(m, pos, dest)  for a civilian already on the road to room `dest`:
 //       the next room on its way when an armed player creep was seen there
-//       within kGateFresh ticks, unless a toxic has every guard there well
+//       within kGateFresh ticks, unless a decoy (toxic or baiting power
+//       creep) has every guard there well
 //       away from the crossing (decoyed); null otherwise, and in a room the
 //       guard's player owns or reserves: there it keeps running. The job
 //       waits where it stands (JobCreep.gateWait) and the radar is asked
@@ -104,7 +111,7 @@ export function baited(m: Mission): boolean {
     const rooms = guardedRooms(m);
     if (!rooms.length) return false;
     const standing = toxics(m).map(t => t.c?.pos.roomName);
-    return rooms.every(r => _.contains(standing, r));
+    return rooms.every(r => _.contains(standing, r) || baiters(r).length > 0);
 }
 
 export function hold(m: Mission): string | null {
@@ -138,9 +145,10 @@ export function crossing(pos: RoomPosition, next: string, after: string | undefi
     return tiles;
 }
 
-// The decoy has the guards of `next`: a toxic of the mission stands in the
+// The decoy has the guards of `next`: a toxic of the mission or a power
+// creep at work as bait (baitquest.baiters) stands in the
 // room, and every guard there is at least kGateClear from the crossing and
-// nearer the toxic than the crossing by kDecoyMargin. That is the one case
+// nearer the decoy than the crossing by kDecoyMargin. That is the one case
 // seen to work: fedex1, pioneer2 and fedex10 crossed W5N3's east side alive
 // while its ranger chased a toxic twenty-five tiles west of them, and
 // pioneer5 was shot down with the toxic at the far end of the room and the
@@ -148,10 +156,10 @@ export function crossing(pos: RoomPosition, next: string, after: string | undefi
 function decoyed(m: Mission, next: string, tiles: number[]): boolean {
     const room = Game.rooms[next];
     if (!room || !tiles.length) return false;
-    const decoys: Creep[] = [];
+    const decoys: RoomPosition[] = baiters(next).map(pc => pc.pos);
     for (const t of toxics(m)) {
         const c = t.c;
-        if (c && !c.spawning && c.pos.roomName === next) decoys.push(c);
+        if (c && !c.spawning && c.pos.roomName === next) decoys.push(c.pos);
     }
     if (!decoys.length) return false;
     const guards = room.find(FIND_HOSTILE_CREEPS).filter(isGuard);
@@ -191,6 +199,7 @@ export function recall(m: Mission) {
 }
 
 export function toxic(m: Mission, rooms: string[]) {
+    rooms = rooms.filter(r => !baitAssigned(r));
     const role = Toxic.name.toLowerCase();
     const all = toxics(m);
     if (all.length < rooms.length && !m.hasEgg(role)) all.push(m.layEgg(role));

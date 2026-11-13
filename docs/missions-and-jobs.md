@@ -629,6 +629,12 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   a fortify per 5 ops, and the ops load is taken whenever a renew or heal
   trip has her home. Leaving with a target in reach she stays in a
   standing shield and raises up to three more before walking out.
+- The route watch (`routewatch.ts`, `Startup` and `Swipe`) reads the
+  quest's stamps: `baitq.at` (the quest ran for the room: no toxic is laid
+  for it) and `baitq.on` (she is in the room, powers working, no trip or
+  pause: she counts as its decoy, so the hold lifts and the gate opens
+  while every guard is 10 or more from the civilians' crossing and nearer
+  her than the crossing by 3). On a trip home the hold is back.
 - `pause()` = go home and wait there; `resume()` lifts it (and a
   wind-down). `windDown()` walks the creep home, drops the stamp and kills
   the mission. `status()`: the quest's status, hits, ttl and the totals

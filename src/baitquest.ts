@@ -166,6 +166,36 @@ export interface BaitQuestMemory {
     // Running totals: shield, fortify, hop, ops, dmg, baited (ticks), enable,
     // miss (a shield that did not go up), trips.
     n?: { [what: string]: number }
+    // Stamps for the route watch (baitAssigned, baiters): the last tick the
+    // quest ran for the room, and the last tick she was at work in it (in
+    // the room, powers working, no trip or pause).
+    at?: number
+    on?: number
+}
+
+// A stamp counts this many ticks (a tick or two lost to the CPU gate).
+const kStampTicks = 5;
+
+function stamped(roomName: string, field: "at" | "on"): PowerCreep[] {
+    const out: PowerCreep[] = [];
+    for (const name in Game.powerCreeps) {
+        const q = Memory.powerCreeps?.[name]?.baitq as BaitQuestMemory | undefined;
+        if (!q || q.room !== roomName || (q[field] || 0) + kStampTicks < Game.time) continue;
+        out.push(Game.powerCreeps[name]);
+    }
+    return out;
+}
+
+// A bait quest is running for the room, wherever its power creep is: the
+// room's decoy is hers to be (routewatch.toxic lays no toxic for it).
+export function baitAssigned(roomName: string): boolean {
+    return stamped(roomName, "at").length > 0;
+}
+
+// The power creeps at work as bait in the room: what routewatch counts as
+// its decoys beside a mission's toxics.
+export function baiters(roomName: string): PowerCreep[] {
+    return stamped(roomName, "on").filter(pc => pc.ticksToLive !== undefined && pc.pos.roomName === roomName);
 }
 
 declare global {
@@ -709,6 +739,7 @@ export function questBait(me: MyPowerCreep, roomName: string, opts: BaitQuestOpt
         delete mem.nopath;
         mem.room = roomName;
     }
+    mem.at = Game.time;
     if (mem.hits !== undefined && me.hits < mem.hits) count(mem, "dmg", mem.hits - me.hits);
     mem.hits = me.hits;
     checkShot(me, mem);
@@ -856,6 +887,7 @@ function inRoom(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[],
         count(mem, "enable");
         return "enable: done";
     }
+    mem.on = Game.time;
     if (reaching.length) return guard(me, mem, room, hs, floor);
     const nopath = mem.nopath || {};
     for (const id in nopath) if (nopath[id] <= Game.time) delete nopath[id];
