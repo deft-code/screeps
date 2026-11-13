@@ -1,6 +1,6 @@
 import { FlagExtra } from "flag";
 import { merge } from "lib";
-import { coordsToXY, coordsFromXY, toXY, fromXY, Goal } from "Rewalker";
+import { coordsToXY, coordsFromXY, toXY, fromXY, Goal, setWalkAvoid } from "Rewalker";
 import { canRun } from "shed";
 import { isSType, isOwnedStruct } from "guards";
 import { Mode } from "struct.link";
@@ -44,6 +44,11 @@ export interface TrafficNode {
     rcl?: number
     swamp?: number
 }
+
+// What the walks pay to enter a tile a meta names in walkAvoid() (Rewalker
+// costs: road 1, plain 2, swamp 10): a dozen tiles of detour before a walk
+// takes it.
+export const kPocketCost = 25;
 
 // Ticks between passes that destroy structures on retired tiles.
 const kRetirePace = 10;
@@ -910,6 +915,8 @@ export class MetaManager {
     // The sites the new plan drops are still removed against the old plan.
     updateTraffic(now = false, fresh = false): boolean {
         flushTrafficDrops();
+        // The metas changed (or the global is new): the walks' pockets too.
+        if (this.trafficDirty) this.syncWalkAvoid();
         const room = this.room;
         if (!room) return false;
         // A dirty room is hashed once, ahead of the pacing and bucket gates,
@@ -953,6 +960,15 @@ export class MetaManager {
             (Game.cpu.getUsed() - start).toFixed(1), "cpu");
         for (const e of result.fail) room.log("traffic entry reached no goal", describeTraffic(e));
         return true;
+    }
+
+    // Hand the Rewalker the tiles the metas want walks kept off (walkAvoid).
+    syncWalkAvoid() {
+        const tiles = new Map<number, number>();
+        for (const meta of this.metas) {
+            for (const xy of meta.walkAvoid()) tiles.set(xy, kPocketCost);
+        }
+        setWalkAvoid(this.name, tiles);
     }
 
     // Console: replan now (bucket and vision permitting), whatever the signature.
@@ -1557,6 +1573,14 @@ export class MetaStructure {
         return [];
     }
 
+    // Tiles (xy) the creeps' walks keep off while there is another way
+    // (kPocketCost in the Rewalker's matrix, MetaManager.syncWalkAvoid): a
+    // pocket whose one way in jams. None by default. The traffic planner
+    // already keeps its roads off every standing spot (fillMatrix, 0xFE).
+    walkAvoid(): number[] {
+        return [];
+    }
+
     // A road from the room's traffic origin (kOrigin: the storage, else the
     // genesis flag, resolved when the traffic is planned) to within `range`
     // of `dest`; none without a dest.
@@ -1952,6 +1976,15 @@ class Meta_hub extends MetaStructure {
         return new this(mem, man);
     }
 
+    // The shovel spot lies between the storage, the terminal and the hub
+    // spot with one way in, the road west of it: a creep on it and one
+    // coming for the terminal lock each other there (the chemists from the
+    // labs, W3N4, Nov 2026). Walks reach the terminal by its open side.
+    walkAvoid(): number[] {
+        const xy = this.getSpot('shovel');
+        return xy ? [xy] : [];
+    }
+
     // Two roots: the storage (the traffic origin) and the terminal. The
     // rings (planTraffic) wrap both.
     trafficRoots(): TrafficNode[] {
@@ -2048,8 +2081,15 @@ class Meta_lab extends MetaStructure {
         addMemRamparts(mem, STRUCTURE_SPAWN);
         return new this(mem, man);
     }
+    // To the storage, and to the terminal the chemists carry between (from
+    // the labs' and the terminal's level on): a road of its own to the
+    // terminal's open side, which the planner finds by itself, the shovel
+    // spot being a standing spot (0xFE) it does not cross.
     traffic(): TrafficMem[] {
-        return this.originTraffic(this.mem.xy, 1);
+        const out = this.originTraffic(this.mem.xy, 1);
+        const term = this.manager.getSite(STRUCTURE_TERMINAL);
+        if (term) out.push({ src: toXY(term), dest: this.mem.xy, range: 1, rcl: 6, swamp: 6 });
+        return out;
     }
     spawnEnergyLast() {
         return this.getSpawnEnergies();

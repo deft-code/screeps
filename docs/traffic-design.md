@@ -409,3 +409,25 @@ since the rroad metas hold no tiles.
   is found to purge.
 - GREY makes bogus child flags for mission metas (`rroad_W26S9_1417_Home` has
   parent `W26S9_1417_Home`), which FlagService deletes the next tick.
+
+## The labs' road to the terminal and the shovel pocket (13 Nov 2026)
+
+The chemists carry between the labs and the terminal, and the plan only
+tied the labs to the storage. Coming from the labs they reached the
+terminal by the nearest tile beside it, the hub's `shovel` spot: a tile
+between the storage, the terminal and the hub spot whose one way in is the
+road west of it. A creep on it and one coming for it locked each other
+there (W3N4).
+
+- `Meta_lab.traffic()` adds an entry from the planned terminal to beside
+  the lab anchor (level 6, the labs' and the terminal's). The planner
+  never crosses a standing spot it can go round (`fillMatrix`, 0xFE), so
+  the road leaves the terminal by its ring's open side (W3N4: 20,10, then
+  19,11 > 18,12 > 17,13 > 15,13 onto the storage's lab road at 14,13).
+- A road does not move a walk that is a tile shorter through the pocket,
+  so the walks get the weight too: `MetaStructure.walkAvoid()` (the hub
+  answers its shovel spot) -> `MetaManager.syncWalkAvoid()` (whenever the
+  metas may have changed, and once after a global reset) ->
+  `Rewalker.setWalkAvoid(room, tiles)` -> `calcMatrix` charges
+  `kPocketCost` (25) for the tile. Measured after the replan: every walk
+  to within 1 of the terminal ends on its east side.

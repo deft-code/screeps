@@ -132,7 +132,7 @@ so the replan happens early. A walk whose start and goal share a room but
 whose path leaves it is logged (`Rewalker intra-room walk leaves ...`) with
 the rooms, cost and ops, since that only happens when the room's own tiles
 were made expensive. Room matrices (`calcMatrix`) mark: foreign ramparts and all
-non-walkable structures `0xFF`, roads `1`, keeper lairs avoided at range 3 (by `applyKeepers`, with the keeper rings; `calcMatrix` leaves the lair tile alone),
+non-walkable structures `0xFF`, roads `1`, the pockets the room's metas name (`setWalkAvoid`, from `MetaStructure.walkAvoid()`: the hub's shovel spot) `25`, keeper lairs avoided at range 3 (by `applyKeepers`, with the keeper rings; `calcMatrix` leaves the lair tile alone),
 stuck creeps `10+ticks` capped at `kMyStuckCap` 50 (own, since `bump()` can
 move them) or `100+ticks` (others: `CostMatrix.set` clamps at 255, so one
 parked over 155 ticks is a wall; never on a tile already `0xFF`: until 5 Nov

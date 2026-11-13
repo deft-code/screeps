@@ -630,6 +630,20 @@ const kMyStuckCap = 50
 // distance gates fail and restrictedRoomCallback confines the search.
 const kNoRouteDist = 100
 
+// Tiles the walks keep off while there is another way: room -> packed xy
+// -> the matrix cost of the tile (calcMatrix; a tile that is closed stays
+// closed, a dearer one stays dearer). For a standing pocket: a tile beside
+// what many creeps want that has one way in, so a creep on it and one
+// coming for it lock each other (the hub's shovel spot beside the storage
+// and the terminal, Nov 2026). Filled by the room's MetaManager from its
+// metas' walkAvoid() (metastruct.ts imports this module, never the other
+// way round). Heap: set again after a global reset.
+const walkAvoid = new Map<string, Map<number, number>>()
+export function setWalkAvoid(roomName: string, tiles: Map<number, number>) {
+    if (tiles.size) walkAvoid.set(roomName, tiles)
+    else walkAvoid.delete(roomName)
+}
+
 let _rewalker: Rewalker | null = null
 export function defaultRewalker() {
     if (!_rewalker) {
@@ -923,6 +937,16 @@ export class Rewalker {
                     if (site.my || this.isAllied(site))
                         mat.set(x, y, 0xff)
                     break
+            }
+        }
+
+        // The pockets the metas name (setWalkAvoid), over whatever road or
+        // terrain is there.
+        const avoid = walkAvoid.get(room.name)
+        if (avoid) {
+            for (const [xy, cost] of avoid) {
+                const [x, y] = coordsFromXY(xy)
+                if (mat.get(x, y) < cost) mat.set(x, y, cost)
             }
         }
 
