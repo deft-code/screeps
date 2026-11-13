@@ -1,5 +1,6 @@
 import type { MyPowerCreep } from "powercreep";
-import { defaultRewalker } from "Rewalker";
+import { defaultRewalker, WalkOptions, WalkReturnCode } from "Rewalker";
+import { walkTo } from "mybasecreep";
 import { roomCenterPos } from "intel";
 import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest";
 
@@ -84,7 +85,8 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 // standing shield while a target reaches her and raises up to kMaxTurtle
 // more in a row (the renew trip only while its ticks allow), then walks out.
 // Away from the target room she does not raise shields: walks go through
-// the Rewalker, which keeps clear of hostile reach by cost.
+// the Rewalker, which keeps clear of hostile reach by cost. Walks inside
+// the target room are searched in that room alone (walkIn).
 
 // Loads (see the header).
 const kEnergyLoad = 300;
@@ -96,6 +98,10 @@ const kSpareRoom = 100;
 const kFloorFrac = 0.5;
 // ...or this many ticks of the targets' damage, whichever is larger.
 const kExposeTicks = 10;
+// Holding next door (entryHold): within this range of that room's centre,
+// and backing off from a target there this far outside its reach.
+const kHoldRange = 15;
+const kHoldMargin = 3;
 // The walk out counted when no exit is found.
 const kNoExitRange = 25;
 // A heal trip ends with this share of her hits back.
@@ -275,6 +281,19 @@ function neighbours(room: Room, me: MyPowerCreep): RoomPosition[] {
         }
     }
     return out;
+}
+
+// A walk inside the target room is searched in that room alone
+// (WalkOptions.stayInRoom). The Rewalker prices a room another player holds
+// well over an empty one, and from W5N3's east entrance it planned the walk
+// to the controller, 32 tiles away, as 109 steps out through W4N3 and two
+// keeper rooms and back in from the north; the quest, finding her outside,
+// sent her back in by the nearest exit, and she crossed that border every
+// tick (12 Nov 2026).
+const kRoomWalk: Readonly<WalkOptions> = Object.freeze({ stayInRoom: true });
+
+function walkIn(me: MyPowerCreep, pos: RoomPosition, range: number): WalkReturnCode {
+    return walkTo(me, pos, range, kRoomWalk);
 }
 
 function rampartAt(pos: RoomPosition): StructureRampart | undefined {
@@ -504,7 +523,7 @@ function goTo(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], t
         // hold rather than let the Rewalker (which only prices reach) take it.
         if (closer.length) return "moving";
     }
-    return me.walkTo(to, 0) === ERR_NO_PATH ? null : "moving";
+    return walkIn(me, to, 0) === ERR_NO_PATH ? null : "moving";
 }
 
 // --- supplies and trips ---------------------------------------------------------------------
@@ -724,8 +743,15 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
         }
         const hold = entryHold(here, roomName);
         if (hold) {
-            // Off the border tile: one left on an exit is carried across.
-            if (isExit(pos.x, pos.y)) me.walkTo(new RoomPosition(25, 25, here), 22);
+            // She has no shield here either (powers may not work in this
+            // room): with a target of this room near its reach, on toward
+            // home; else wait well off the border the targets would come
+            // in by, so one that does is seen with room to spare.
+            if (_.any(hs, h => h.pos.getRangeTo(pos) <= reachOf(h) + kHoldMargin)) {
+                me.walkRoom(opts.home);
+                return `${hold}; armed here too, backing off`;
+            }
+            me.walkTo(new RoomPosition(25, 25, here), kHoldRange);
             return hold;
         }
         me.walkRoom(roomName);
@@ -760,7 +786,7 @@ function inRoom(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[],
             return `enable: ${hs.length} armed here and no power yet, backing out`;
         }
         if (!me.isNearTo(ctrl)) {
-            if (me.walkTo(ctrl.pos, 1) === ERR_NO_PATH) return waitOrFlee(me, mem, room, hs, reaching, "enable: no path to controller");
+            if (walkIn(me, ctrl.pos, 1) === ERR_NO_PATH) return waitOrFlee(me, mem, room, hs, reaching, "enable: no path to controller");
             return "enable: to controller";
         }
         const err = me.enableRoom(ctrl);
