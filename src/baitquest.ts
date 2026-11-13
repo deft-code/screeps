@@ -645,20 +645,19 @@ function exitsToward(room: Room, dest: string): RoomPosition[] {
     return room.find(dir as ExitConstant);
 }
 
-// A tile in a target's reach costs this much on the way out.
+// A tile in a target's reach costs this much when the way out is planned.
 const kReachCost = 10;
+// A way out whose next step is in reach is planned afresh once it is this old.
+const kOutReplan = 50;
 
-// The leapfrog's next tile: the first step of a path from her tile to
-// `exits`, searched in this room with the tiles in the targets' reach at
-// kReachCost (the way out bends round them where it can) and obstacle
-// structures closed. Out of reach, that step is taken; in reach only on
-// the shield's last tick (`last`) and where the targets deal no more than
-// here, the one shot a shield renewed in place costs too. null: stay.
-// A path, not the range to the exit: by range she hopped up against the
-// wall east of W5N3's 24,18 and stood there, a shot a shield, for 300
-// ticks (13 Nov 2026).
-function leaveTile(me: MyPowerCreep, room: Room, hs: Creep[], exits: RoomPosition[], last: boolean): RoomPosition | null {
-    if (!exits.length) return null;
+// The way out she is on, per power creep (heap: a global reset plans again).
+const outPlans = new Map<string, { room: string, dest: string, at: number, tiles: number[] }>();
+
+// Plan the way out: a path from her tile to `exits`, searched in this room
+// with obstacle structures closed and the tiles in the targets' reach at
+// kReachCost, so it bends round where they stand now. Packed x * 50 + y,
+// her own tile first.
+function planOut(me: MyPowerCreep, room: Room, hs: Creep[], exits: RoomPosition[]): number[] {
     const here = me.pos!;
     const terrain = room.getTerrain();
     const mat = new PathFinder.CostMatrix();
@@ -683,9 +682,42 @@ function leaveTile(me: MyPowerCreep, room: Room, hs: Creep[], exits: RoomPositio
         swampCost: 1,
         roomCallback: name => name === room.name ? mat : false,
     });
-    const next = ret.path[0];
-    if (!next || !standable(room, next.x, next.y, me)) return null;
-    if (!_.any(hs, h => reaches(h, next))) return next;
+    return [here.x * 50 + here.y, ...ret.path.map(q => q.x * 50 + q.y)];
+}
+
+// The leapfrog's next tile: the next step of the way out she is on
+// (outPlans), planned when she has none for this room and destination or
+// has left it. Out of reach, that step is taken; in reach only on the
+// shield's last tick (`last`) and where the targets deal no more than
+// here, the one shot a shield renewed in place costs too. null: stay.
+// The plan is kept, not searched each time: with the reach priced in, a
+// fresh search changed sides of the wall east of W5N3's 24,18 each time
+// the ranger followed her and she hopped between 24,18 and 25,19; by the
+// range to the exit she stood against that wall; and over terrain alone
+// the way led through the ranger's reach, a shot a tile (13 Nov 2026). A
+// plan whose next step is in reach is redone, but only once it is
+// kOutReplan old.
+function leaveTile(me: MyPowerCreep, room: Room, hs: Creep[], exits: RoomPosition[], dest: string, last: boolean): RoomPosition | null {
+    if (!exits.length) return null;
+    const here = me.pos!;
+    const xy = here.x * 50 + here.y;
+    const reached = (n: number) => _.any(hs, h => h.pos.getRangeTo(Math.floor(n / 50), n % 50) <= reachOf(h));
+    let plan = outPlans.get(me.name);
+    let i = plan && plan.room === room.name && plan.dest === dest ? plan.tiles.indexOf(xy) : -1;
+    const stale = !!plan && i >= 0 && Game.time - plan.at >= kOutReplan && plan.tiles[i + 1] !== undefined && reached(plan.tiles[i + 1]);
+    if (!plan || i < 0 || stale) {
+        plan = { room: room.name, dest, at: Game.time, tiles: planOut(me, room, hs, exits) };
+        outPlans.set(me.name, plan);
+        i = 0;
+    }
+    const n = plan.tiles[i + 1];
+    if (n === undefined) return null;
+    const next = new RoomPosition(Math.floor(n / 50), n % 50, room.name);
+    if (!standable(room, next.x, next.y, me)) {
+        outPlans.delete(me.name);
+        return null;
+    }
+    if (!reached(n)) return next;
     return last && damageAll(hs, next) <= damageAll(hs, here) ? next : null;
 }
 
@@ -708,7 +740,7 @@ function leaveUnderFire(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: 
     if (shield?.my) {
         if (fortifyDue(me, shield) && me.fortify(shield) === OK) count(mem, "fortify");
         if (me.powerReady(PWR_SHIELD) && energyOf(me) >= shieldEnergy(mem)) {
-            const tile = leaveTile(me, room, hs, exitsToward(room, dest), effectLeft(shield, PWR_SHIELD) <= kSideTicks);
+            const tile = leaveTile(me, room, hs, exitsToward(room, dest), dest, effectLeft(shield, PWR_SHIELD) <= kSideTicks);
             if (tile && step(me, tile)) {
                 count(mem, "hop");
                 return `leaving: hop to ${tile.x},${tile.y}`;
