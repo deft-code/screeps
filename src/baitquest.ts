@@ -101,11 +101,10 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 // the floor: one such tick is 170 hits against a 17 RANGED_ATTACK creep.
 // Renew: under the walk home (route rooms x 50 + 300, startupquest's
 // renewBelow) she latches a renew trip to opts.home's power spawn, until
-// kRenewedTTL. Leaving (renew, heal, reload or a pause) she stays in a
-// standing shield while a target reaches her and raises up to kMaxTurtle
-// more in a row (the renew trip only while its ticks allow), then walks
-// out; under twice the floor she goes on raising them instead, since the
-// walk out under fire is what the floor measures.
+// kRenewedTTL. Leaving (renew, heal, reload or a pause) with a target close
+// she leapfrogs out (leaveUnderFire: a shield, a hop toward the exit when
+// the shield power is ready, the next shield), the renew trip only while
+// its ticks allow; with nothing close she walks.
 // No shield stands one step from the room's edge (shieldable): she does not
 // bait, hop or cast there, and caught there she steps inward first.
 // Away from the target room she does not raise shields: walks go through
@@ -132,8 +131,6 @@ const kNoExitRange = 25;
 const kHealedFrac = 0.95;
 // Ticks of exposure a hop is budgeted (one, and one for a late cast).
 const kHopTicks = 2;
-// Shields raised in a row while leaving with a target in reach.
-const kMaxTurtle = 3;
 // A target whose bait spot has no walk is set aside this many ticks.
 const kNoPathTicks = 20;
 // A reload trip that left her still short is not latched again for this many ticks.
@@ -636,6 +633,72 @@ function goTo(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], t
     return walkIn(me, to, 0) === ERR_NO_PATH ? null : "moving";
 }
 
+// --- leaving under fire ---------------------------------------------------------------------
+
+// The tile of this room the walk to room `dest` leaves by: the exit tile
+// nearest her on the side the route takes. null in `dest` itself, or with
+// no route.
+function exitToward(me: MyPowerCreep, room: Room, dest: string): RoomPosition | null {
+    if (room.name === dest) return null;
+    const next = defaultRewalker().getRoute(room.name, dest)[1];
+    const dir = next ? room.findExitTo(next) : ERR_NO_PATH;
+    if (dir === ERR_NO_PATH || dir === ERR_INVALID_ARGS) return null;
+    return me.pos!.findClosestByRange(dir as ExitConstant);
+}
+
+// The leapfrog's next tile toward `to`: a neighbouring tile a shield can
+// stand on, out of every target's reach and no further from `to` than she
+// is; with none and the shield on its last tick (`last`), the neighbour
+// nearest `to` where the targets deal no more than here (the one shot a
+// shield renewed in place costs too). null: stay.
+function leaveTile(me: MyPowerCreep, room: Room, hs: Creep[], to: RoomPosition, last: boolean): RoomPosition | null {
+    const here = me.pos!;
+    const now = here.getRangeTo(to);
+    const tiles = neighbours(room, me).filter(p => shieldable(p) && !rampartAt(p));
+    const free = tiles.filter(p => p.getRangeTo(to) <= now && !_.any(hs, h => reaches(h, p)));
+    const pick = (list: RoomPosition[]) => {
+        const best = _.min(list, p => p.getRangeTo(to) * 100 + damageAll(hs, p)) as RoomPosition | number;
+        return typeof best === "number" ? null : best;
+    };
+    if (free.length) return pick(free);
+    if (!last) return null;
+    const dmg = damageAll(hs, here);
+    return pick(tiles.filter(p => p.getRangeTo(to) < now && damageAll(hs, p) <= dmg));
+}
+
+// Leaving (a renew, heal or reload trip, or a pause) with a target close
+// (within kEarlyRange of its reach): the leapfrog. In a shield of hers she
+// stays until the shield power is ready, then hops a tile toward the exit
+// (leaveTile) and raises the next one there; the target that follows gets
+// at most the one tick at her, and usually none (the early shield). So the
+// way out costs a shield a tile, not a shot a tick. Until 13 Nov 2026 she
+// raised shield after shield where she stood while under twice her floor,
+// which in the middle of a room she always is (the floor counts the walk
+// to the exit): a heal trip latched at W5N3's 22,22 held her there for
+// 470 ticks, a shot each time a shield ran out, 5640 hits down to 3940.
+// A status while it holds her, null to walk on (nothing close, no shield
+// to be had on this tile, or the shield power cooling down in the open).
+function leaveUnderFire(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[], reaching: Creep[], dest: string): string | null {
+    const pos = me.pos!;
+    if (!_.any(hs, h => h.pos.getRangeTo(pos) <= reachOf(h) + kEarlyRange)) return null;
+    const shield = rampartAt(pos);
+    if (shield?.my) {
+        if (fortifyDue(me, shield) && me.fortify(shield) === OK) count(mem, "fortify");
+        if (me.powerReady(PWR_SHIELD) && energyOf(me) >= shieldEnergy(mem)) {
+            const to = exitToward(me, room, dest);
+            const tile = to && leaveTile(me, room, hs, to, effectLeft(shield, PWR_SHIELD) <= kSideTicks);
+            if (tile && step(me, tile)) {
+                count(mem, "hop");
+                return `leaving: hop to ${tile.x},${tile.y}`;
+            }
+        }
+        return `leaving: in shield ${shield.hits}`;
+    }
+    // Reached, or (shields free) about to be: the next shield, here.
+    if ((reaching.length || mem.free) && canShield(me, mem) && castShield(me, mem)) return "leaving: shield";
+    return null;
+}
+
 // --- supplies and trips ---------------------------------------------------------------------
 
 interface Load { energy: number, ops: number }
@@ -803,7 +866,6 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
     const here = pos.roomName;
     const hs = baitTargets(room);
     const reaching = hs.filter(h => reaches(h, pos));
-    if (!reaching.length) delete mem.turtle;
     const floor = floorOf(me, here === roomName ? hs : []);
 
     // Latches.
@@ -833,20 +895,10 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
 
     const leaving = mem.renew || mem.trip || opts.paused;
     if (leaving) {
-        if (reaching.length) {
-            const tight = mem.renew && renewAt && ttl < renewBelow(here, renewAt) - 150;
-            const shield = rampartAt(pos);
-            if (shield?.my) {
-                if (fortifyDue(me, shield) && me.fortify(shield) === OK) count(mem, "fortify");
-                if (!tight) return `leaving: in shield ${shield.hits}`;
-            } else if (!tight && ((mem.turtle || 0) < kMaxTurtle || me.hits < 2 * floor) && canShield(me, mem) && castShield(me, mem)) {
-                // Past kMaxTurtle only while the walk out under this fire
-                // is more than she can spare (twice the floor: the floor is
-                // what that walk costs).
-                mem.turtle = (mem.turtle || 0) + 1;
-                return `leaving: shield ${mem.turtle}`;
-            }
-        }
+        const tight = !!(mem.renew && renewAt && ttl < renewBelow(here, renewAt) - 150);
+        const dest = mem.renew && renewAt ? renewAt : mem.trip === "reload" && mem.load ? mem.load : opts.home;
+        const held = tight ? null : leaveUnderFire(me, mem, room, hs, reaching, dest);
+        if (held) return held;
         if (mem.renew && renewAt) return me.runRenew(renewAt);
         if (mem.trip === "reload" && mem.load) {
             if (here !== mem.load) {

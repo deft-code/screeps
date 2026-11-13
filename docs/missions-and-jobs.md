@@ -644,8 +644,14 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   at the nearest room of ours holding 300). Out of ops alone she stays
   (since 12 Nov 2026): the shield holds unfortified, GENERATE_OPS pays for
   a fortify per 5 ops, and the ops load is taken whenever a renew or heal
-  trip has her home. Leaving with a target in reach she stays in a
-  standing shield and raises up to three more before walking out.
+  trip has her home. Leaving with a target close (within 2 of its
+  reach) she leapfrogs out (`leaveUnderFire`): in her shield until the
+  shield power is ready, then a hop to a neighbouring tile out of reach
+  and no further from the exit toward home, and the next shield there;
+  with no such tile, on the shield's last tick, a step toward the exit
+  where the fire is no worse. Until 13 Nov 2026 she re-shielded where she
+  stood while under twice her floor, which mid-room is always: a heal trip
+  held her at W5N3's 22,22 for 470 ticks, a shot per shield.
 - The route watch (`routewatch.ts`, `Startup` and `Swipe`) reads the
   quest's stamps: `baitq.at` (the quest ran for the room: no toxic is laid
   for it) and `baitq.on` (she is in the room, powers working, no trip or
