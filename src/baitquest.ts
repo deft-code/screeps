@@ -38,7 +38,10 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 //               ranger that kept its range back to the room's edge.
 //             shielded and the shield's rampart under its full hits:
 //               PWR_FORTIFY on it (5 ops, invulnerable 2 ticks at level 2).
-//   bait    targets in the room, none in reach: walk to the bait spot, the
+//   bait    targets in the room, none in reach: within kEarlyRange of the
+//           nearest target's reach, and shields known to cost nothing
+//           (memory.baitq.free), PWR_SHIELD at once (the early shield), and
+//           in a standing shield of hers she waits; else walk to the bait spot, the
 //           tile nearest her at the bait range (reach + 1) of the nearest
 //           target and out of the reach of every target (one ring further
 //           out at a time, up to kBaitRings, when the ring has no such
@@ -127,6 +130,8 @@ const kReloadRetry = 100;
 const kBaitRings = 3;
 // Bait spots this close are walked by single steps, the rest by the Rewalker.
 const kStepRange = 3;
+// The early shield goes up this far outside the nearest target's reach.
+const kEarlyRange = 2;
 // The wait spot: searched this far from the room's centre, this far off the edges.
 const kSpotRange = 15;
 const kSpotEdge = 3;
@@ -825,6 +830,18 @@ function inRoom(me: MyPowerCreep, mem: BaitQuestMemory, room: Room, hs: Creep[],
     const live = hs.filter(h => !nopath[h.id]);
     if (live.length) {
         const n = nearest(me, live);
+        // The early shield: within kEarlyRange of the nearest target's
+        // reach she is bait already, and where shields cost nothing she
+        // raises one before it closes in, so its first shot lands on the
+        // rampart, not on her (cast only once reached, the rampart stands a
+        // tick late and that shot is hers: 170 hits a time against the
+        // W5N3 ranger). In a shield of hers she waits there.
+        const range = me.getRangeTo(n);
+        if (range <= reachOf(n) + kEarlyRange) {
+            const own = rampartAt(me.pos!);
+            if (own?.my) return `bait: shielded ${own.hits} at ${range} from ${n.owner.username} ${n.name}`;
+            if (mem.free && canShield(me, mem) && castShield(me, mem)) return `bait: early shield at ${range} from ${n.owner.username} ${n.name}`;
+        }
         const spot = baitSpot(me, room, hs, n);
         if (spot) {
             const went = goTo(me, mem, room, hs, spot);

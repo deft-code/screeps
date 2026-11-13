@@ -606,7 +606,10 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   on a free tile near the centre (no road, off the edges, not beside the
   controller, a source or the mineral); with targets out of reach, walk to
   the nearest tile at the bait range of the nearest target that no target
-  reaches; reached and unshielded, PWR_SHIELD (else step out of reach);
+  reaches; within 2 of the nearest target's reach and shields known to be
+  free (`baitq.free`), PWR_SHIELD at once and wait in it (the early shield:
+  cast only once reached, the rampart stands a tick late and that shot is
+  hers); reached and unshielded, PWR_SHIELD (else step out of reach);
   shielded, hop to a neighbouring tile just out of every target's reach
   each time the shield power is ready (toward the target until 12 Nov 2026:
   that walked a ranger keeping its range back to the room's edge) and the
