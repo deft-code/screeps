@@ -352,7 +352,8 @@ function checkShot(me: MyPowerCreep, mem: BaitQuestMemory) {
 
 // The shield's full hits: its level's effect.
 function shieldMax(r: StructureRampart): number {
-    const e = _.find(r.effects || [], x => x.effect === PWR_SHIELD) as PowerEffect | undefined;
+    // The shield's effect has `power`, not `effect` (see effectLeft).
+    const e = _.find(r.effects || [], x => (x.effect ?? (x as { power?: number }).power) === PWR_SHIELD) as PowerEffect | undefined;
     const effect = (POWER_INFO[PWR_SHIELD] as { effect: number[] }).effect;
     return e ? effect[e.level - 1] || 0 : r.hitsMax;
 }

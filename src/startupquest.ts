@@ -171,7 +171,10 @@ function opsOf(me: MyPowerCreep): number {
 
 // Ticks the object's effect of `power` has left; 0 when none.
 export function effectLeft(obj: RoomObject, power: PowerConstant): number {
-    const e = _.find(obj.effects || [], x => x.effect === power);
+    // A PWR_SHIELD rampart's effect comes as {power, level, ticksRemaining}
+    // with no `effect` field (shard2, 12 Nov 2026; the engine inserts it
+    // that way), so both names are read.
+    const e = _.find(obj.effects || [], x => (x.effect ?? (x as { power?: number }).power) === power);
     return e ? e.ticksRemaining : 0;
 }
 
