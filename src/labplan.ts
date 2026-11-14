@@ -30,7 +30,8 @@ import { ruleForRoom } from "stockrules";
 // new targets appended at the end (an insert-ahead argument on add() was
 // dropped 31 Oct 2026 as unneeded; two boosts put ahead of XLHO2 with it
 // had every room making them first). Every kPace ticks the
-// first entry whose stock (terminal + storage) is under quota is walked
+// first entry whose stock (terminal, storage, the labs and the loads of our
+// creeps in the room; stock()) is under quota is walked
 // down the Reactions table, deepest first as autoReact did, but a reaction
 // is only chosen when both of its inputs are stocked at kMinInput or more;
 // an intermediate under its quota (its own entry, else kIntermediate) is
@@ -54,7 +55,12 @@ import { ruleForRoom } from "stockrules";
 // current product cannot run (an input gone from stock and labs) or has
 // reached its quota; otherwise the current product holds for kHold ticks
 // before a different choice replaces it, so the Chemist is not sent to
-// refill the labs every cycle.
+// refill the labs every cycle. A choice from the current product's own
+// chain (one of its inputs has dropped under its quota) waits longer, until
+// the current product's inputs are down to kMinInput (14 Nov 2026): a
+// reaction eats its inputs' quotas as soon as it starts, and going down to
+// refill them every kHold ticks spent more time on the Chemist's rounds
+// than on reacting.
 //
 // Idle ladder (idle(), docs/balance-design.md): when no plan entry has a
 // makeable step (plan done, or blocked on stock) the labs run, in order,
@@ -295,12 +301,37 @@ export class LabPlan extends Service {
         return this.status();
     }
 
-    // Terminal plus storage.
+    // Everything of it the room holds: terminal, storage, the labs and the
+    // loads of our creeps there (the Chemist's). Terminal and storage alone
+    // until 14 Nov 2026: a running reaction's inputs sit in the labs, 800 a
+    // lab, so OH at 2105 read 755 once W3N4's GH2O run had loaded it, under
+    // its quota of 1000; the labs went to OH, the Chemist carried the lab's
+    // OH back, OH read over quota, and the labs went back to GH2O.
     stock(res: string): number {
+        return this.tally()[res] || 0;
+    }
+
+    private tallyAt = -1;
+    private tallied: { [res: string]: number } = {};
+
+    tally(): { [res: string]: number } {
+        if (this.tallyAt === Game.time) return this.tallied;
+        const out: { [res: string]: number } = {};
+        const add = (store: StoreDefinition | undefined) => {
+            if (!store) return;
+            for (const r of Object.keys(store) as ResourceConstant[]) out[r] = (out[r] || 0) + store[r];
+        };
         const room = this.room;
-        if (!room) return 0;
-        const r = res as ResourceConstant;
-        return (room.terminal?.store[r] || 0) + (room.storage?.store[r] || 0);
+        if (room) {
+            add(room.terminal?.store);
+            add(room.storage?.store);
+            for (const lab of room.findStructs(STRUCTURE_LAB) as StructureLab[]) {
+                if (lab.mineralType) out[lab.mineralType] = (out[lab.mineralType] || 0) + lab.store[lab.mineralType];
+            }
+            for (const c of room.find(FIND_MY_CREEPS)) add(c.store);
+        }
+        this.tallyAt = Game.time;
+        return this.tallied = out;
     }
 
     inputs(res: string): string[] {
@@ -383,15 +414,18 @@ export class LabPlan extends Service {
         return null;
     }
 
-    // Whether the current product can still run (each input in stock or in
-    // a lab) and is still wanted (under its quota; an idle product has none).
+    // Whether the current product can still run (each input in stock, the
+    // labs included) and is still wanted (under its quota; an idle product
+    // has none).
     viable(res: ResourceConstant): boolean {
-        const room = this.room;
-        if (!room) return false;
+        if (!this.room) return false;
         if (!this.mem.idle && this.stock(res) >= this.quotaOf(res)) return false;
-        const labs = room.findStructs(STRUCTURE_LAB) as StructureLab[];
-        return _.every(this.inputs(res), p =>
-            this.stock(p) + _.sum(labs, l => l.mineralType === p ? l.mineralAmount || 0 : 0) >= LAB_REACTION_AMOUNT);
+        return _.every(this.inputs(res), p => this.stock(p) >= LAB_REACTION_AMOUNT);
+    }
+
+    // Whether `part` is somewhere in the reaction chain under `res`.
+    feeds(part: string, res: string): boolean {
+        return _.any(this.inputs(res), p => p === part || this.feeds(part, p));
     }
 
     // True on the first run after a global reset, so the choice is made at
@@ -441,6 +475,10 @@ export class LabPlan extends Service {
         // An idle choice has no hold: the ladder's answer rules at once.
         const stale = !cur || !!mem.idle || !this.viable(cur) || Game.time - (mem.since || 0) >= kHold;
         if (!force && !stale) return;
+        // A step down the current product's own chain waits while the current
+        // product still has its inputs (file header, Switching).
+        if (!force && cur && want && !mem.idle && !idle && this.viable(cur) && this.feeds(want, cur) &&
+            _.every(this.inputs(cur), p => this.stock(p) >= kMinInput)) return;
         this.apply(want, why, idle);
     }
 

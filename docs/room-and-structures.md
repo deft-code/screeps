@@ -107,7 +107,10 @@ in both stands once at the larger quota; `status()` shows `demand[...]`).
 ticks, at the startup room's own `stock` of it: the boost is no product of
 the standard market plan, and W5N1's pad ran dry with the makings of 3000
 XGH2O in W3N4. Every
-100 ticks the first entry under quota (stock = terminal + storage) is walked
+100 ticks the first entry under quota (stock = terminal, storage, the labs
+and the loads of our creeps in the room, since 14 Nov 2026; terminal +
+storage alone read a running reaction's input as gone once the Chemist had
+loaded it into its lab, and W3N4 hopped between GH2O and OH on that) is walked
 down `Reactions` deepest first; a reaction is chosen only when both inputs
 are stocked at 300 or more, an intermediate under its quota (own entry, else
 2000) is made before the step above it, and an unmakeable one is skipped so
@@ -118,12 +121,22 @@ no quota and no hold, marked `Memory.labplan[room].idle`), and with no rung
 either every `planType` is cleared and the Chemist drains the labs. The
 choice is applied through `terminal.setLabs()` at once when the labs are
 idle, when the current product cannot run or has reached its quota, and
-otherwise only after 500 ticks. It sets `Memory.rooms[x].labs.managed`
+otherwise only after 500 ticks; a choice from the current product's own
+chain (an input of it under its quota) waits until the current product's
+inputs are down to 300 (14 Nov 2026). It sets `Memory.rooms[x].labs.managed`
 (cleared by `kill()`) to keep autoReactAll off. `status()` prints the
 current product, the plan with stocks, and the stock of every mineral in
 the plan's chains.
+`runLabs` reacts in an output lab only when what the two input labs hold
+makes that lab's plan (14 Nov 2026): after a switch they hold the last
+reaction's minerals until the Chemist has been round, and an emptied output
+lab kept making 5 of the old product for the Chemist to drain, one lab a
+trip, until an input ran dry (1300 ticks in W3N4).
 `lab.planType`, `lab.boost` (15-tick claim), `mineralFill()`/`mineralDrain()`
-tell haulers/chemists what to move. `room.requestBoost(boost)` picks a lab
+tell haulers/chemists what to move; an idle Chemist also empties the fullest
+reaction lab holding 100 or more of the product (`mineralDrain()` waits for
+500, which eight labs of a tier-3 product reach together after thousands of
+ticks). `room.requestBoost(boost)` picks a lab
 via `findBoostLab`. Boost requests come from `CreepRole.doBoosts` for creeps
 with `memory.boosts`.
 

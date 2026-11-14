@@ -14,6 +14,9 @@ const kBoostFill = 2400;
 const kBoostEnergy = 50 * LAB_BOOST_ENERGY;
 // Energy is only taken from a store holding more than this.
 const kEnergyReserve = 5000;
+// With nothing else to do, a reaction lab holding this much of the product
+// is emptied (the fullest first), well under mineralDrain()'s 500.
+const kHarvest = 100;
 
 type Depot = StructureStorage | StructureTerminal;
 type Fillable = StructureLab | StructureNuker;
@@ -23,6 +26,8 @@ declare global {
     interface CreepMemory {
         // Chemist: the load in hand was gathered off the floor, it goes to the storage.
         stray?: boolean
+        // Chemist: the reaction lab it is on its way to harvest.
+        ripe?: Id<StructureLab>
     }
 }
 
@@ -46,6 +51,12 @@ function nonEnergy(store: StoreDefinition): ResourceConstant | undefined {
 //      carry the terminal's energy over its band to the storage
 //      (terminal.energyBand, struct.terminal.ts): what the room buys or is
 //      sent lands in the terminal and is burnt from the storage
+//   7. harvest the fullest reaction lab holding kHarvest or more of the
+//      product (14 Nov 2026). mineralDrain() waits for 500, which a tier-3
+//      reaction (5 a lab per 60 to 160 ticks) reaches after thousands of
+//      ticks, in every lab at about the same time: eight labs of XGH2O
+//      would have kept 4000 from the terminal, and from the room that asked
+//      for it, for 8000 ticks
 //
 // then wait within range 3 of the terminal. With something in hand it goes to
 // whatever wants it (lab, nuker) and otherwise back into the terminal, storage
@@ -174,8 +185,42 @@ export class Chemist extends JobRole {
             return this.fetch(term, RESOURCE_ENERGY, term.store.energy - term.energyBand()[0]);
         }
 
+        const ripe = this.ripeLab();
+        if (ripe) return this.reap(ripe);
+
         // Nothing to do: keep off the spawn's doorstep.
         if (room.terminal) this.walkRange(room.terminal);
+        return "wait";
+    }
+
+    // A reaction lab holding the room's current product.
+    isProduct(lab: StructureLab): boolean {
+        const cur = this.mission.room?.memory.labs?.current;
+        return !!cur && !lab.boost && lab.planType === cur && lab.mineralType === cur;
+    }
+
+    // The lab to harvest: the one already picked while it holds anything,
+    // else the fullest one holding kHarvest or more.
+    ripeLab(): StructureLab | null {
+        const mem = this.memory;
+        const picked = mem.ripe ? Game.getObjectById(mem.ripe) : null;
+        if (picked && this.isProduct(picked)) return picked;
+        const ripe = this.labs.filter(l => this.isProduct(l) && (l.mineralAmount || 0) >= kHarvest);
+        const lab = ripe.length ? _.max(ripe, l => l.mineralAmount) : null;
+        if (lab) mem.ripe = lab.id;
+        else delete mem.ripe;
+        return lab;
+    }
+
+    @taskbroken
+    reap(lab: StructureLab): Task2Ret {
+        const c = this.c;
+        const res = lab.mineralType;
+        if (!res || !c.store.getFreeCapacity()) return "start";
+        if (!this.pos.isNearTo(lab)) return this.moveTarget(lab, 1);
+        const err = c.withdraw(lab, res);
+        if (err !== OK) this.log("reap", res, "from", lab, "failed", err);
+        delete this.memory.ripe;
         return "wait";
     }
 

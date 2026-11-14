@@ -319,11 +319,22 @@ export function runLabs(room: Room) {
     }
   }
 
+  // What the two input labs make as they stand. An output lab reacts only
+  // when that is its plan (14 Nov 2026): after a switch the input labs hold
+  // the last reaction's minerals until the Chemist has been round, and an
+  // emptied output lab made 5 of the old product from them, which the
+  // Chemist drained as wrong contents, and so on, one lab and 5 units a
+  // trip, until an input lab ran dry (W3N4 took 1300 ticks to start on GH
+  // with G and O in the input labs).
+  const ina = labs[0]?.mineralType, inb = labs[1]?.mineralType
+  const made = ina && inb ? (REACTIONS as { [a: string]: { [b: string]: string } })[ina]?.[inb] : undefined
+
   let reactions = 0
   for (let i = 2; i < labs.length; i++) {
     const lab = labs[i]
     if (lab.cooldown) continue
     const plan = lab.planType
+    if (!plan || plan !== made) continue
     // A managed room's LabPlan idles the labs itself once a product is at
     // quota; the 10k ceiling is for autoReactAll rooms (27 Oct 2026: the
     // cap held W25S7's outputs idle at 10300 XLHO2 under a 20k quota).
