@@ -98,7 +98,15 @@ quotas rule there; the cap idled W25S7 at 10300 XLHO2 until 27 Oct 2026).
 `LabPlan <room>` (`labplan.ts`, a scheduled Service, one per RCL8 room in
 Season 11) is the stock-aware chooser: `Memory.labplan[room].plan` is an
 ordered list of `{res, quota}` (default XLHO2 20000, XGHO2 20000 (3000 until 27 Oct 2026); console
-`add(res, quota, before?)`, `remove`, `setQuota`, `reset`, `replan`). Every
+`add(res, quota, before?)`, `remove`, `setQuota`, `reset`, `replan`).
+Ahead of that list stand the demands (14 Nov 2026): `labDemand(room, res,
+quota, by)` from another mission puts a product first for as long as it is
+asked for again within 1000 ticks (`Memory.labplan[room].demand`; a product
+in both stands once at the larger quota; `status()` shows `demand[...]`).
+`Startup`'s boost pad asks its home room for the pad's boost every 100
+ticks, at the startup room's own `stock` of it: the boost is no product of
+the standard market plan, and W5N1's pad ran dry with the makings of 3000
+XGH2O in W3N4. Every
 100 ticks the first entry under quota (stock = terminal + storage) is walked
 down `Reactions` deepest first; a reaction is chosen only when both inputs
 are stocked at 300 or more, an intermediate under its quota (own entry, else

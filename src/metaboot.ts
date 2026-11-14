@@ -35,6 +35,19 @@ import * as debug from "debug";
 // times a plain one.
 const kSwampLevel = 2;
 
+// What the boot metas' ramparts (over the spawn, the towers, the pad's lab
+// and terminal) are repaired to, in MAXHITS units of 1000 hits: 100k. The
+// stock ladder (MetaStructure.calcRclHits) asks for 1M at RCL5 and 5M at
+// RCL6, and W5N1's pioneers spent their time and the room's energy on five
+// ramparts at 2.8M (14 Nov 2026) while the room was still being built. A
+// room that outgrows its boot layout gets its walls from the metas planned
+// then; ramparts already over the cap are left to decay to it.
+const kBootRampHits = 100;
+
+function capBootRamp(mh: MAXHITS): MAXHITS {
+    return mh > kBootRampHits ? kBootRampHits : mh;
+}
+
 // ---- Flee: the 2017 planner's way of finding open ground (planner.ts
 // BasePlan.findPath). One PathFinder search in flee mode from `from`: every
 // terrain wall, every exit tile and every tile in `avoid` is a goal to get
@@ -358,7 +371,7 @@ export class Meta_spawnsrc extends MetaStructure {
 
     maxHits(stype: BuildableStructureConstant, xy: number, rcl: number): MAXHITS {
         return this.calcStructHits(stype, xy, rcl) ||
-            this.calcRampBldgHits([STRUCTURE_SPAWN, STRUCTURE_TOWER], xy, rcl);
+            capBootRamp(this.calcRampBldgHits([STRUCTURE_SPAWN, STRUCTURE_TOWER], xy, rcl));
     }
 }
 
@@ -721,7 +734,7 @@ export class Meta_boost extends MetaStructure {
 
     maxHits(stype: BuildableStructureConstant, xy: number, rcl: number): MAXHITS {
         return this.calcStructHits(stype, xy, rcl) ||
-            this.calcRampBldgHits([STRUCTURE_LAB, STRUCTURE_TERMINAL, STRUCTURE_TOWER], xy, rcl);
+            capBootRamp(this.calcRampBldgHits([STRUCTURE_LAB, STRUCTURE_TERMINAL, STRUCTURE_TOWER], xy, rcl));
     }
 }
 

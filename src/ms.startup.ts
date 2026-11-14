@@ -17,8 +17,9 @@ import { getMetaManager, MetaStructure, kSourceRoles } from "metastruct";
 import type { Meta_spawnsrc } from "metaboot";
 import { buyEnergy, buyPlanStock, dropPlanBids, energyBuyStatus, planBuyStatus, roomEnergy } from "energybuy";
 import { isBoost, kBoostRoles, kKnownRoles, padStatus, padStock, runPad, setBoostConfig } from "optboost";
-import { kStandardPlan, planOf, setPlan } from "stockrules";
+import { kStandardPlan, planOf, ruleForRoom, setPlan } from "stockrules";
 import { shareDecl, shareOptIn, shareOptOut } from "ms.balance";
+import { labDemand } from "labplan";
 import { Meta_rroad } from "metaremote";
 import { pathTraffic, FarTarget, kTrafficLevel } from "metatraffic";
 import { RoadPlanner } from "roadplan";
@@ -81,6 +82,9 @@ const kCreditFloor = 1e9;
 // The market plan the mission puts its room on once it has a terminal of
 // ours (stockrules.ts kPlans), and the share preset its home gets.
 const kStartupPlan = "startup";
+// The home's labs are asked for the pad's boost this often (labDemand; the
+// demand lapses after 1000 ticks unasked).
+const kDemandPace = 100;
 
 const kRoadStyle: PolyStyle = { stroke: "yellow", lineStyle: "dashed", strokeWidth: 0.15, opacity: 0.5 };
 
@@ -883,11 +887,19 @@ export class Startup extends Mission implements HarvestMission {
         if (!shareDecl(room.name)) shareOptIn(room.name, kStartupPlan);
         const home = this.homeName;
         if (home && home !== room.name && !shareDecl(home) && Game.rooms[home]?.terminal?.my) shareOptIn(home, kStandardPlan);
+        // The home's labs make the boost too, where a LabPlan runs them
+        // (labplan.ts labDemand): up to this room's own `stock` of it, which
+        // the share pass then carries over.
+        if (home && home !== room.name && Game.time % kDemandPace === 0) {
+            labDemand(home, this.boost, ruleForRoom(this.boost, room.name).stock || null, this.name);
+        }
         buyPlanStock(room, this.creditFloor, padStock);
     }
 
     // The pad's config, the room's market plan and share declaration go.
     dropBoostPad() {
+        const home = this.homeName;
+        if (home && this.boost) labDemand(home, this.boost, null, this.name);
         setBoostConfig(this.roomName, null, []);
         if (planOf(this.roomName) === kStartupPlan) {
             debug.log(this.name, "taking", this.roomName, "off the", kStartupPlan, "market plan");

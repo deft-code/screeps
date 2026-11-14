@@ -453,6 +453,9 @@ repair and no removal.
   (`keep/drop/roadkeep/roaddrop` arrays, `rampart`/`constructedWall` maps) and
   wiped on every `save()`. Ramparts/walls scale with RCL via `calcRclHits`
   (Skip, 100, 1000, 5k, 1M, 5M, 10M, 20M); `Meta_wall` on-ramps use `rcl-3`.
+  The boot metas (`Meta_spawnsrc`, `Meta_boost`, metaboot.ts) cap theirs at
+  100k (`kBootRampHits`, 14 Nov 2026: W5N1's pioneers were building five
+  ramparts toward 5M at RCL6); ramparts already over it are left to decay.
 - `spawnEnergy()` -> extension fill order for `spawnCreep` (see
   [spawning.md](spawning.md)).
 - `getSpot(name)` -> standing tiles for `hub`, `shovel`, `ctrl`, `asrc`, `bsrc`,

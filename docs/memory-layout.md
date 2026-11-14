@@ -19,14 +19,17 @@ it works for when a service sets one, `swipe` the swipe quest's state
 
 ### `Memory.labplan` (`labplan.ts`)
 
-`{ [room]: { plan?: [{res, quota}], current?: resource | null, since?: tick, why?: string, idle?: boolean } }`:
+`{ [room]: { plan?: [{res, quota}], current?: resource | null, since?: tick, why?: string, idle?: boolean, demand?: { [res]: { quota, by, until } } } }`:
 the `LabPlan <room>` service's priority list of lab products (console-edited;
 absent = the default derived from the room's market plan, since 13 Nov 2026;
 rooms planned before then hold the old default as a console plan until
 `reset()` deletes it), the product its labs are set to (null
 when cleared), when that was set, the reason, and whether it came from the
-idle ladder rather than the plan (27 Oct 2026). Survives resets; the
-service's `kill()` leaves it.
+idle ladder rather than the plan (27 Oct 2026). `demand` (14 Nov 2026):
+products other missions asked this room's labs for (`labDemand`; `by` the
+asking mission, `until` the tick it lapses unless asked again), which stand
+ahead of the plan; written for a room with no `LabPlan` too, where nothing
+reads it. Survives resets; the service's `kill()` leaves it.
 
 ### `Memory.balance` (`ms.balance.ts`)
 

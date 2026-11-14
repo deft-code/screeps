@@ -39,6 +39,17 @@ import { ruleForRoom } from "stockrules";
 // chain gives way to the next, and with nothing at all the labs are
 // cleared (the Chemist then drains them).
 //
+// Demands (labDemand, 14 Nov 2026): a product another mission needs made
+// here, standing ahead of the plan, console or default, for as long as the
+// mission keeps asking (it lapses kDemandTTL ticks after the last call).
+// Startup's boost pad asks its home room for the pad's boost this way: the
+// boost is no product of the standard market plan, so the default plan
+// never makes it, and W5N1's pad ran dry with the makings of 3000 XGH2O
+// lying in W3N4. A demand whose product the plan lists too stands once, at
+// the larger quota. Balance's share pass moves what is made (the home gives
+// what is over its own rule's `stock`), so the quota is only reached once
+// the asking room is full.
+//
 // Switching: the choice is applied at once when the labs are idle, the
 // current product cannot run (an input gone from stock and labs) or has
 // reached its quota; otherwise the current product holds for kHold ticks
@@ -72,6 +83,8 @@ interface LabPlanMem {
     why?: string
     // The current product came from the idle ladder, not the plan.
     idle?: boolean
+    // Products asked for by other missions (labDemand), by resource.
+    demand?: { [res: string]: { quota: number, by: string, until: number } }
 }
 
 declare global {
@@ -104,6 +117,31 @@ const kDefaultHead: ResourceConstant[] = [
     RESOURCE_CATALYZED_ZYNTHIUM_ALKALIDE,
     RESOURCE_CATALYZED_KEANIUM_ALKALIDE,
 ];
+
+// A demand lapses this long after it was last asked for.
+const kDemandTTL = 1000;
+
+// Ask `roomName`'s LabPlan to make `res` up to `quota` in its stores, ahead
+// of its plan (file header). Call it again within kDemandTTL to keep it;
+// a null quota withdraws it (only the asker's own). Nothing happens in a
+// room with no LabPlan scheduled but the note in memory.
+export function labDemand(roomName: string, res: ResourceConstant, quota: number | null, by: string) {
+    const all = Memory.labplan = Memory.labplan || {};
+    const have = all[roomName]?.demand?.[res];
+    if (!quota || !(Reactions[res] || []).length) {
+        if (have && have.by === by) dropDemand(all[roomName], res);
+        return;
+    }
+    const mem = all[roomName] = all[roomName] || {};
+    const demand = mem.demand = mem.demand || {};
+    demand[res] = { quota, by, until: Game.time + kDemandTTL };
+}
+
+function dropDemand(mem: LabPlanMem, res: string) {
+    if (!mem.demand) return;
+    delete mem.demand[res];
+    if (!Object.keys(mem.demand).length) delete mem.demand;
+}
 
 // The default plan of a room (since 13 Nov 2026), derived from its market
 // plan's stock rules (stockrules.ts ruleForRoom, console overrides
@@ -179,11 +217,37 @@ export class LabPlan extends Service {
 
     // The console-edited plan when there is one, else the default derived
     // from the room's market plan (defaultPlan; memoised for the tick).
-    get plan(): LabPlanEntry[] {
+    get basePlan(): LabPlanEntry[] {
         const mine = this.mem.plan;
         if (mine) return mine;
         if (!this.derived || this.derived[0] !== Game.time) this.derived = [Game.time, defaultPlan(this.roomName)];
         return this.derived[1];
+    }
+
+    // The demands in force (labDemand), oldest request first; lapsed ones
+    // are dropped here.
+    get demands(): LabPlanEntry[] {
+        const mem = this.mem;
+        const out: LabPlanEntry[] = [];
+        for (const res of Object.keys(mem.demand || {})) {
+            const d = mem.demand![res];
+            if (d.until < Game.time) dropDemand(mem, res);
+            else out.push({ res: res as ResourceConstant, quota: d.quota });
+        }
+        return out;
+    }
+
+    // What the labs work down: the demands, then the base plan. A product
+    // in both stands once, among the demands, at the larger quota.
+    get plan(): LabPlanEntry[] {
+        const base = this.basePlan;
+        const head = this.demands;
+        if (!head.length) return base;
+        const quota = (res: string) => _.find(base, e => e.res === res)?.quota || 0;
+        return [
+            ...head.map(e => ({ res: e.res, quota: Math.max(e.quota, quota(e.res)) })),
+            ...base.filter(e => !_.any(head, h => h.res === e.res)),
+        ];
     }
 
     // Is the plan in force the derived default?
@@ -422,6 +486,8 @@ export class LabPlan extends Service {
         const plan = this.plan.map(e => `${e.res}:${this.stock(e.res)}/${e.quota}`).join(" ");
         const stock = this.chain().map(r => `${r}:${this.stock(r)}`).join(" ");
         const which = this.isDefault ? "default (market plan)" : "console";
-        return super.status() + ` room:${this.roomName} labs:${cur} (${mem.why || "-"}) plan[${which}]: ${plan || "none"} | stock: ${stock}`;
+        const asked = _.map(mem.demand || {}, (d, res) => `${res}:${d.quota} by ${d.by}`).join(", ");
+        const demand = asked ? ` demand[${asked}]` : "";
+        return super.status() + ` room:${this.roomName} labs:${cur} (${mem.why || "-"})${demand} plan[${which}]: ${plan || "none"} | stock: ${stock}`;
     }
 }
