@@ -15,8 +15,9 @@ const kBoostEnergy = 50 * LAB_BOOST_ENERGY;
 // Energy is only taken from a store holding more than this.
 const kEnergyReserve = 5000;
 // With nothing else to do, a reaction lab holding this much of the product
-// is emptied (the fullest first), well under mineralDrain()'s 500.
-const kHarvest = 100;
+// is emptied (the fullest first), well under mineralDrain()'s 500. 100 until
+// 14 Nov 2026: a 700-unit batch of XGH2O over eight labs never got there.
+const kHarvest = 50;
 
 type Depot = StructureStorage | StructureTerminal;
 type Fillable = StructureLab | StructureNuker;

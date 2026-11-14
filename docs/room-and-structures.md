@@ -136,7 +136,7 @@ lab kept making 5 of the old product for the Chemist to drain, one lab a
 trip, until an input ran dry (1300 ticks in W3N4).
 `lab.planType`, `lab.boost` (15-tick claim), `mineralFill()`/`mineralDrain()`
 tell haulers/chemists what to move; an idle Chemist also empties the fullest
-reaction lab holding 100 or more of the product (`mineralDrain()` waits for
+reaction lab holding 50 or more of the product (`mineralDrain()` waits for
 500, which eight labs of a tier-3 product reach together after thousands of
 ticks). `room.requestBoost(boost)` picks a lab
 via `findBoostLab`. Boost requests come from `CreepRole.doBoosts` for creeps
