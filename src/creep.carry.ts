@@ -274,6 +274,16 @@ export class CreepCarry extends CreepMove {
           // Sink containers are upgrader buffers; idle refills leave them alone.
           if (s.mode !== 'sink' && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
           break;
+        case STRUCTURE_LAB:
+          // As taskRechargeLimit: a boost pad's lab keeps its energy (13
+          // Nov 2026: a pioneer just unboosted on the pad's spot took 690
+          // from the lab beside it, two Chemist trips to put back).
+          if (!Memory.rooms[this.room.name]?.optboost && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
+          break;
+        case STRUCTURE_TERMINAL:
+          // As taskRechargeLimit: only a terminal's spare energy.
+          if ((s as StructureTerminal).energySpare() && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
+          break;
         default:
           if (isStoreStruct(s) && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
           break;
