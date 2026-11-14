@@ -34,9 +34,14 @@ import { ruleForRoom } from "stockrules";
 // creeps in the room; stock()) is under quota is walked
 // down the Reactions table, deepest first as autoReact did, but a reaction
 // is only chosen when both of its inputs are stocked at kMinInput or more;
-// an intermediate under its quota (its own entry, else kIntermediate) is
-// made before the step above it, one that cannot be made is skipped and the
-// step above runs on what there is. An entry with nothing makeable in its
+// an intermediate (quota: its own entry, else kIntermediate) is made before
+// the step above it once it is under kMinInput, and then up to its quota
+// (while it is the labs' current product), one that cannot be made is
+// skipped and the step above runs on what there is. Until 14 Nov 2026 any
+// intermediate under its quota was made first: W3N4 left XGH2O to make 30
+// OH (970 of 1000), a reload of ten labs each way. With the step above
+// blocked on something else, an intermediate anywhere under its quota is
+// still made. An entry with nothing makeable in its
 // chain gives way to the next, and with nothing at all the labs are
 // cleared (the Chemist then drains them).
 //
@@ -347,19 +352,26 @@ export class LabPlan extends Service {
         return _.find(this.plan, e => e.res === res)?.quota ?? kIntermediate;
     }
 
-    // The reaction to run toward `res`: an under-quota compound input that
-    // can itself be made, deepest first; else `res` when both inputs are
-    // stocked; else null.
+    // The reaction to run toward `res`: a compound input that is low (under
+    // kMinInput) or being refilled (the current product, under its quota)
+    // and can be made, deepest first; else `res` when both inputs are
+    // stocked; else any compound input under its quota that can be made;
+    // else null.
     makeable(res: string): ResourceConstant | null {
         const ins = this.inputs(res);
         if (!ins.length) return null;
-        for (const part of ins) {
-            if (this.isBase(part)) continue;
-            if (this.stock(part) >= this.quotaOf(part)) continue;
+        const cur = this.mem.idle ? undefined : this.mem.current;
+        const under = ins.filter(p => !this.isBase(p) && this.stock(p) < this.quotaOf(p));
+        for (const part of under) {
+            if (part !== cur && this.stock(part) >= kMinInput) continue;
             const sub = this.makeable(part);
             if (sub) return sub;
         }
         if (_.every(ins, p => this.stock(p) >= kMinInput)) return res as ResourceConstant;
+        for (const part of under) {
+            const sub = this.makeable(part);
+            if (sub) return sub;
+        }
         return null;
     }
 

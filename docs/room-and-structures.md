@@ -121,7 +121,9 @@ no quota and no hold, marked `Memory.labplan[room].idle`), and with no rung
 either every `planType` is cleared and the Chemist drains the labs. The
 choice is applied through `terminal.setLabs()` at once when the labs are
 idle, when the current product cannot run or has reached its quota, and
-otherwise only after 500 ticks; a choice from the current product's own
+otherwise only after 500 ticks; an intermediate is refilled once it is
+under 300 and then up to its quota, not whenever it is under the quota
+(14 Nov 2026: W3N4 left XGH2O to make 30 OH); a choice from the current product's own
 chain (an input of it under its quota) waits until the current product's
 inputs are down to 300 (14 Nov 2026). It sets `Memory.rooms[x].labs.managed`
 (cleared by `kill()`) to keep autoReactAll off. `status()` prints the
