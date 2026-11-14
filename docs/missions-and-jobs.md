@@ -659,7 +659,10 @@ quest. Its header in `baitquest.ts` is the full rule set; in short:
   power bank nearer than home, see "Renewing at a power bank"; never a
   bank while a heal or reload trip or a pause has her going home); heal
   under the floor (half her hits, or the targets' damage for ten ticks plus
-  the walk to the nearest exit, so she can leave under fire) at
+  0.6 of a tick for each tile to the exit toward home, what the leapfrog
+  out was measured to cost, so she can leave under fire; counted to the
+  nearest exit until 13 Nov 2026, when a trip latched at 3940 hits 34 tiles
+  from the home-side exit was down to 1900 with ten tiles to go) at
   `<home>` under its towers until 95%; reload when under one shield's
   energy while shields cost energy (at `<home>` when out of ops too, else
   at the nearest room of ours holding 300). Out of ops alone she stays

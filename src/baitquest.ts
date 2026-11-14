@@ -90,8 +90,8 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 // (struct.tower.ts heals our power creeps, a hurt one before anything but
 // creeps) and a dead one sits out eight hours. Below the floor, the larger
 // of kFloorFrac of her hits and every target's damage for kExposeTicks
-// ticks plus the walk to the nearest exit (she leaves under fire, and
-// must get out alive),
+// ticks plus kLeapCost of a tick for each tile to the exit toward home
+// (she leaves under fire, a shield a tile, and must get out alive),
 // and under kHealedFrac of them, she latches a heal trip home and waits beside the home storage until she
 // has kHealedFrac of her hits back (with no tower of ours in the home room
 // she waits there hurt). A hop leaves the shield for a tile out of reach;
@@ -127,6 +127,10 @@ const kHoldRange = 15;
 const kHoldMargin = 3;
 // The walk out counted when no exit is found.
 const kNoExitRange = 25;
+// What a tile of the leapfrog out costs, in ticks of the targets' damage.
+// Measured 13 Nov 2026 in W5N3: 2040 hits over 24 tiles with a 170-a-tick
+// ranger three tiles behind all the way (0.5 a tile).
+const kLeapCost = 0.6;
 // A heal trip ends with this share of her hits back.
 const kHealedFrac = 0.95;
 // Ticks of exposure a hop is budgeted (one, and one for a late cast).
@@ -294,14 +298,19 @@ function damageAll(hs: Creep[], pos: RoomPosition): number {
     return _.sum(hs, h => damageAt(h, pos));
 }
 
-// The hits she breaks off under (see the header): what the walk to the
-// nearest exit costs with every target firing, and kExposeTicks more.
-function floorOf(me: MyPowerCreep, hs: Creep[]): number {
+// The hits she breaks off under (see the header): what the leapfrog out
+// costs with every target following, and kExposeTicks of their fire more.
+// The way out is to the exit toward `dest` (home), the one she takes, not
+// the nearest: counted to the nearest exit, a heal trip latched at 3940
+// hits at W5N3's 15,15 (15 tiles from the west edge) had 34 tiles to go
+// east and was down to 1900 with ten still ahead (13 Nov 2026).
+function floorOf(me: MyPowerCreep, hs: Creep[], dest: string): number {
     const dps = _.sum(hs, h => partPower(h, RANGED_ATTACK, RANGED_ATTACK_POWER, "rangedAttack") + partPower(h, ATTACK, ATTACK_POWER, "attack"));
     if (!dps) return me.hitsMax * kFloorFrac;
-    const exit = me.pos!.findClosestByRange(FIND_EXIT);
+    const toward = exitsToward(me.room!, dest);
+    const exit = toward.length ? me.pos!.findClosestByRange(toward) : me.pos!.findClosestByRange(FIND_EXIT);
     const out = exit ? me.pos!.getRangeTo(exit) : kNoExitRange;
-    return Math.max(me.hitsMax * kFloorFrac, dps * (kExposeTicks + out));
+    return Math.max(me.hitsMax * kFloorFrac, dps * (kExposeTicks + kLeapCost * out));
 }
 
 // --- tiles --------------------------------------------------------------------------
@@ -922,7 +931,7 @@ function tick(me: MyPowerCreep, mem: BaitQuestMemory, pos: RoomPosition, roomNam
     const here = pos.roomName;
     const hs = baitTargets(room);
     const reaching = hs.filter(h => reaches(h, pos));
-    const floor = floorOf(me, here === roomName ? hs : []);
+    const floor = floorOf(me, here === roomName ? hs : [], opts.home);
 
     // Latches.
     const ttl = me.ticksToLive;
