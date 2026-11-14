@@ -1,7 +1,7 @@
 import { Startup } from "job.startup";
 import { register, Task2Ret } from "mycreep";
 import { findSpawns } from "spawnold";
-import { optBoostTake, optUnboost } from "optboost";
+import { kBoostTTL, optBoostTake, optBoostWaits, optUnboost } from "optboost";
 
 // A startup creep for a room other than the one that spawns it. Laid by the
 // Startup mission (ms.startup.ts); behaviour is role.bootstrap.js via
@@ -42,7 +42,12 @@ import { optBoostTake, optUnboost } from "optboost";
 //   the spot at a time); then the renew as above (a boosted pioneer never
 //   takes the arrival renew, and one that could not be unboosted loses its
 //   boost to the renew); then, back over 1400 ticks to live, it takes the
-//   boost again when the boost lab holds enough (optboost.ts).
+//   boost again when the boost lab holds enough (optboost.ts). A renew the
+//   spawn's own work cut short leaves it under those 1400 and unboosted:
+//   while the boost waits for it (optBoostWaits) it goes back to the spawn
+//   kRetry ticks later, as for an arrival renew (13 Nov 2026: pioneer2,
+//   cut off at some 1240, worked a whole life of 16 WORK without the
+//   boost beside two boosted ones).
 const kRenewBelow = 250;
 const kBusyWait = 30;
 const kRetry = 100;
@@ -130,7 +135,10 @@ export class Pioneer extends Startup {
         const low = ttl < kRenewBelow;
         if (!st.on) {
             const boosted = _.any(c.body, p => !!p.boost);
-            if (!low && (st.done || boosted || (st.retry || 0) > Game.time)) return false;
+            // Renewed once, it comes back only near its end, or to get over
+            // the pad's boost TTL while the boost waits for it.
+            const done = st.done && !(ttl <= kBoostTTL && optBoostWaits(this, this.role));
+            if (!low && (done || boosted || (st.retry || 0) > Game.time)) return false;
             if (_.any(room.find(FIND_MY_CREEPS), o => o.name !== c.name && o.memory.pren?.on)) return false;
             st.on = true;
             st.wait = 0;

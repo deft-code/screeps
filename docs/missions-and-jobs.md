@@ -1002,7 +1002,12 @@ without one behaves as before (every function below returns at once).
   the config alone.
   `Pioneer` calls `optUnboost` with `lead = kRenewBelow` (250) and no new
   trip while in a renew session, then its renew, then `optBoostTake`, so a
-  pioneer's life ends unboost -> renew -> boost.
+  pioneer's life ends unboost -> renew -> boost. A renew cut short (the
+  spawn's own work comes first once the pioneer is back over 250) leaves it
+  under `kBoostTTL` and unboosted; while the boost waits for it
+  (`optBoostWaits`: role configured, no boost, the lab stocked for its
+  parts) `Pioneer.renewing` takes the renew up again `kRetry` (100) ticks
+  later instead of waiting for the next low (13 Nov 2026).
 - In a pad room the labs are no energy source: `taskRecharge` (creep.carry.ts)
   and `Ctrl.pickSource` skip them.
 - Energy bought or shared lands in the terminal, and the room has no hub

@@ -268,6 +268,29 @@ export function optUnboost(job: JobCreep, role: string, opts: { lead?: number, s
     return true;
 }
 
+// The pad's lab when it holds the boost and the energy for `n` parts.
+function stockedLab(room: Room, cfg: OptBoostMem, n: number): StructureLab | null {
+    const lab = padOf(room)?.boostLab;
+    if (!lab || lab.mineralType !== cfg.res || (lab.store[cfg.res] || 0) < LAB_BOOST_MINERAL * n ||
+        lab.store.energy < LAB_BOOST_ENERGY * n) return null;
+    return lab;
+}
+
+// The pad's boost waits for this creep, its ticks to live aside: the room
+// is configured for its role, it has the parts and no boost, and the lab
+// holds enough. What a pioneer under kBoostTTL goes back to its renew for
+// (Pioneer.renewing).
+export function optBoostWaits(job: JobCreep, role: string): boolean {
+    const got = cfgFor(job, role);
+    const c = job.c;
+    if (!got || !c) return false;
+    const [room, cfg] = got;
+    const part = boostPart(cfg.res);
+    if (!part || _.any(c.body, p => !!p.boost)) return false;
+    const n = _.filter(c.body, p => p.type === part).length;
+    return !!n && !!stockedLab(room, cfg, n);
+}
+
 // The boost side (header). True while it has the creep this tick.
 export function optBoostTake(job: JobCreep, role: string): boolean {
     const got = cfgFor(job, role);
@@ -285,9 +308,8 @@ export function optBoostTake(job: JobCreep, role: string): boolean {
     if (!n) return quit();
     const ttl = c.ticksToLive ?? CREEP_LIFE_TIME;
     if (!c.memory.obgo && ttl <= kBoostTTL) return false;
-    const lab = padOf(room)?.boostLab;
-    if (!lab || lab.mineralType !== cfg.res || (lab.store[cfg.res] || 0) < LAB_BOOST_MINERAL * n ||
-        lab.store.energy < LAB_BOOST_ENERGY * n) return quit();
+    const lab = stockedLab(room, cfg, n);
+    if (!lab) return quit();
     if (!c.memory.obgo) debug.log("optboost", room.name, c.name, "going to boost", n, part, "with", cfg.res, "ttl", ttl);
     c.memory.obgo = true;
     if (!c.pos.isNearTo(lab)) {
