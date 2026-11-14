@@ -352,6 +352,8 @@ export class CreepRole extends CreepExtra {
       this.dlog("too young to renew", this.ticksToLive);
       return
     }
+    // A boosted creep is never renewed (a renew strips the boost).
+    if (_.any(this.body, p => !!p.boost)) return;
     const s = this.nearSpawn();
     if (!s) return;
     if (s.tick.renew) {

@@ -343,13 +343,13 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               (13 Nov 2026) the boost pad: `boost = 'XGH2O'` (persisted, null = off; must be a boost), `boostRoles = [...]` (upgrader, pioneer, ctrl:
                                                               all three by default, null restores; a ctrl only while its Hub asks too, Hub.ctrlBoost: RCL7 and under), `creditFloor = n`
                                                               (default 1e9). runBoostPad() every tick while ours and running: writes Memory.rooms[room].optboost (optboost.ts setBoostConfig) and
-                                                              runPad() (the pad's boost lab claimed for the boost, lab.boost, every tick; labs.managed set so runLabs never autoReacts there; a
-                                                              lapsed unboost claim dropped); once the room has an active terminal of ours: marketPlan startup (the trader leaves the room alone),
+                                                              runPad() (the pad's boost lab claimed for the boost, lab.boost, every tick; labs.managed set so runLabs never autoReacts there);
+                                                              once the room has an active terminal of ours: marketPlan startup (the trader leaves the room alone),
                                                               Balance share declaration `startup` for the room and `standard` for the home when it has none, a `labDemand` every 100 ticks for the boost on the home room's LabPlan (14 Nov 2026; quota = this room's `stock` of it; made only where a `LabPlan <home>` is scheduled, the share pass carries it over; withdrawn by dropBoostPad), and energybuy.buyPlanStock(room,
                                                               creditFloor, optboost.padStock): energy and the boost bought into the room's terminal up to their rule's `stock` (a bid one 1% step
                                                               over the best other bid and deals within the cap 0.925 x fair buy). windDown() and an evolve into anything but a Startup of the same
                                                               room clear the config, the plan and the room's share declaration (an evolve into a Startup of the same room carries the four fields).
-                                                              status adds ` boost:<res>[<roles> lab:<mineral>/<energy>e cd:<cooldowns> unboosting:<creep> boosted:n unboosted:n/<parts>p] plan:<plan> buy <res>[..]`. Distinct from
+                                                              status adds ` boost:<res>[<roles> lab:<mineral>/<energy>e boosted:n] plan:<plan> buy <res>[..]`. Distinct from
                                                               the `Startup` job class (separate registries).
                                                               "Startup <room> [home]": while not ours and GCL is full (owned rooms >= gcl.level) no
                                                               claimer; instead `planRoad`: PathFinder controller -> home spawn (home = args[2], else the
@@ -962,48 +962,38 @@ the dropped energy and the current hauler target.
 
 A room booted without a hub (W5N1 first) boosts its upgrading creeps at a
 pad: the boot meta `Meta_boost` (`metaboot.ts`, placed with
-`placeBoost(genesis)`; [metastruct.md](metastruct.md)) plans one lab, an
-unboost spot beside it (a container creeps stand on), the terminal and the
-second tower. The one lab boosts and unboosts: an unboost puts it on a
-cooldown of thousands of ticks, which stops no boost (`boostCreep` ignores
-the cooldown), only the next unboost, so most creeps die boosted. (Until
-13 Nov 2026 the template also held two optional unbooster labs; dropped,
-50k energy each.) `Startup`'s `boost` switch writes the room's
-config, `Memory.rooms[x].optboost = { res, roles, claim?, n? }`; a room
-without one behaves as before (every function below returns at once).
+`placeBoost(genesis)`; [metastruct.md](metastruct.md)) plans one lab, the
+terminal, the second tower and roads. A boost stays on until the creep dies:
+a boosted creep is never renewed and nothing unboosts
+([boost-mechanics.md](boost-mechanics.md)).
+`Startup`'s `boost` switch writes the room's config,
+`Memory.rooms[x].optboost = { res, roles, n? }`; a room without one
+behaves as before (every function below returns at once).
 
 - `runPad(room)` (Startup, every tick): `labs.managed = true` (runLabs never
   calls autoReactAll; a one- or two-lab room never reacts anyway), the boost
   lab claimed for `res` (`lab.boost`, 15-tick claim, so the Chemist fills it
   to 2400 of the mineral from the terminal, else the storage, and keeps its
-  energy over 1000), a lapsed unboost claim dropped.
+  energy over 1000).
 - `optBoostTake(job, role)`: a creep of a configured role in the room with
   no boost on it and more than 1400 ticks to live (`kBoostTTL`) walks to the
   boost lab and is boosted when the lab holds `LAB_BOOST_MINERAL` and
   `LAB_BOOST_ENERGY` for every part the boost applies to (WORK for XGH2O);
   otherwise it just works (no waiting on a fill). `memory.obgo` keeps the
   trip going once started while the lab still holds enough.
-- `optUnboost(job, role, {lead, start})`: a boosted creep starts the trip to
-  the unboost spot when its ticks to live are down to `lead` + the walk
-  estimate + 40, and only when the lab is off cooldown by about the time it
-  gets there (the cooldown gates the trip, it never brings it forward) and
-  the trip ends 5 ticks before its death; one creep holds the spot at a
-  time (`claim`). On the spot the lab, once off cooldown, unboosts it; the
-  mineral lands in the container (mode `src`:
-  nothing fills it with energy), where the Chemist's stray gathering picks
-  it up and carries it back to the boost lab. A lab's cooldown is read every
-  time, never assumed (an XGH2O unboost puts the lab out for some 420 ticks
-  a part).
-- `optBoost(job, role, take = true)` = unboost, else (with `take`) the
-  boost: `Upgrader` and `Ctrl` call it first thing. `Ctrl` passes `take` =
-  its mission's `ctrlBoost(room)` (`Hub`: RCL7 and under; `Thorhub`: never;
-  a mission without the method, `GlobalRespawn`, `Once`: never), so the
-  config's `ctrl` only permits and the mission decides; the unboost needs
-  the config alone.
-  `Pioneer` calls `optUnboost` with `lead = kRenewBelow` (250) and no new
-  trip while in a renew session, then its renew, then `optBoostTake`, so a
-  pioneer's life ends unboost -> renew -> boost. A renew cut short (the
-  spawn's own work comes first once the pioneer is back over 250) leaves it
+- `optBoost(job, role, take = true)` = `optBoostTake` with `take`, else
+  nothing (a started trip dropped): `Upgrader` and `Ctrl` call it first
+  thing. `Ctrl` passes `take` = its mission's `ctrlBoost(room)` (`Hub`:
+  RCL7 and under; `Thorhub`: never; a mission without the method,
+  `GlobalRespawn`, `Once`: never), so the config's `ctrl` only permits and
+  the mission decides.
+  `Pioneer` runs its renew, then `optBoostTake`. A creep with any boosted
+  part is never renewed (`Pioneer.renewing` and `idleImmortal` refuse it):
+  a boosted pioneer takes neither the arrival renew nor the one under 250
+  ticks to live (`kRenewBelow`) and works on to its end, so one boosted
+  after its arrival renew lives that one boosted life and dies. A renew
+  cut short (the spawn's own work comes first once the pioneer is back
+  over 250) leaves it
   under `kBoostTTL` and unboosted; while the boost waits for it
   (`optBoostWaits`: role configured, no boost, the lab stocked for its
   parts) `Pioneer.renewing` takes the renew up again `kRetry` (100) ticks

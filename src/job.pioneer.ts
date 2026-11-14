@@ -1,7 +1,7 @@
 import { Startup } from "job.startup";
 import { register, Task2Ret } from "mycreep";
 import { findSpawns } from "spawnold";
-import { kBoostTTL, optBoostTake, optBoostWaits, optUnboost } from "optboost";
+import { kBoostTTL, optBoostTake, optBoostWaits } from "optboost";
 
 // A startup creep for a room other than the one that spawns it. Laid by the
 // Startup mission (ms.startup.ts); behaviour is role.bootstrap.js via
@@ -32,18 +32,16 @@ import { kBoostTTL, optBoostTake, optBoostWaits, optUnboost } from "optboost";
 //   tiles are the spawn's way out); the spawn spawning comes first, so on
 //   arrival a pioneer that finds it busy for over kBusyWait ticks goes to
 //   work and tries again kRetry ticks later, while one near its end waits
-//   beside it. A boosted pioneer keeps its boosts until it is near its
-//   end: renewCreep strips them. Off with the mission's `renewPioneers =
-//   false`, and while it winds down;
+//   beside it. A pioneer with any boosted part is never renewed (renewCreep
+//   would strip the boost): it works on until its ticks to live run out.
+//   Off with the mission's `renewPioneers = false`, and while it winds
+//   down;
 // - in a room whose optboost config lists `pioneer` (Startup's `boost`,
-//   Nov 2026), runs the boost pad's cycle around the renew: once its ticks
-//   to live are down to kRenewBelow plus the walk to the unboost spot, it
-//   is unboosted there if the pad's lab is off cooldown in time (one creep at
-//   the spot at a time); then the renew as above (a boosted pioneer never
-//   takes the arrival renew, and one that could not be unboosted loses its
-//   boost to the renew); then, back over 1400 ticks to live, it takes the
-//   boost again when the boost lab holds enough (optboost.ts). A renew the
-//   spawn's own work cut short leaves it under those 1400 and unboosted:
+//   Nov 2026), takes the boost pad's boost after the renew, once over 1400
+//   ticks to live when the boost lab holds enough (optboost.ts). From then
+//   on it is not renewed: a pioneer boosted after its arrival renew lives
+//   that one boosted life and dies. A renew the spawn's own work cut short
+//   leaves it under those 1400 and unboosted:
 //   while the boost waits for it (optBoostWaits) it goes back to the spawn
 //   kRetry ticks later, as for an arrival renew (13 Nov 2026: pioneer2,
 //   cut off at some 1240, worked a whole life of 16 WORK without the
@@ -99,11 +97,8 @@ export class Pioneer extends Startup {
         // was just seen in (JobCreep.gate).
         const gate = this.gate(this.mission.roomName);
         if (gate) return this.gateWait(gate);
-        // The boost pad's cycle (optboost.ts): near the end the unboost (a
-        // trip started only kRenewBelow plus the walk before the end, never
-        // from inside a renew session), then the renew, then the boost again
-        // once over kBoostTTL.
-        if (optUnboost(this, this.role, { lead: kRenewBelow, start: !this.memory.pren?.on })) return "wait";
+        // The renew (never for a boosted pioneer), then the boost pad's
+        // boost once over kBoostTTL (optboost.ts).
         if (this.renewing()) return "wait";
         if (optBoostTake(this, this.role)) return "wait";
         this.c.run();
@@ -122,6 +117,14 @@ export class Pioneer extends Startup {
             delete st.on;
             return false;
         }
+        // A boosted pioneer is never renewed (a renew would strip the
+        // boost): it works on until its ticks to live run out. Checked
+        // ahead of every renewCreep, inside a session too.
+        if (_.any(c.body, p => !!p.boost)) {
+            delete st.on;
+            delete st.wait;
+            return false;
+        }
         const ttl = c.ticksToLive ?? CREEP_LIFE_TIME;
         const parts = c.body.length;
         // One renew adds floor(600 / parts) ticks and is refused over the cap.
@@ -134,11 +137,10 @@ export class Pioneer extends Startup {
         }
         const low = ttl < kRenewBelow;
         if (!st.on) {
-            const boosted = _.any(c.body, p => !!p.boost);
             // Renewed once, it comes back only near its end, or to get over
             // the pad's boost TTL while the boost waits for it.
             const done = st.done && !(ttl <= kBoostTTL && optBoostWaits(this, this.role));
-            if (!low && (done || boosted || (st.retry || 0) > Game.time)) return false;
+            if (!low && (done || (st.retry || 0) > Game.time)) return false;
             if (_.any(room.find(FIND_MY_CREEPS), o => o.name !== c.name && o.memory.pren?.on)) return false;
             st.on = true;
             st.wait = 0;

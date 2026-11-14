@@ -275,9 +275,9 @@ export class CreepCarry extends CreepMove {
           if (s.mode !== 'sink' && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
           break;
         case STRUCTURE_LAB:
-          // As taskRechargeLimit: a boost pad's lab keeps its energy (13
-          // Nov 2026: a pioneer just unboosted on the pad's spot took 690
-          // from the lab beside it, two Chemist trips to put back).
+          // As taskRechargeLimit: a boost pad's lab keeps its energy for
+          // the boost (13 Nov 2026: a pioneer beside it took 690, two
+          // Chemist trips to put back).
           if (!Memory.rooms[this.room.name]?.optboost && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
           break;
         case STRUCTURE_TERMINAL:

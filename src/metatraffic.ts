@@ -140,11 +140,11 @@ export function avoidAround(cm: CostMatrix, t: RoomTerrain, pos: RoomPosition) {
 // (MetaManager.getMatrix without the traffic plan: standing spots 0xFE,
 // structures 0xFF, roads 10). With vision the room's contents go over it:
 // anything a road site could not share a tile with blocks, and a container
-// too: the planner lays no road under one (a meta may plan its own there,
-// as Meta_boost does under the unboost spot; the upkeep lets the two share
-// a tile, metastruct.ts checkSitePos). Planned roads, `previous` (the
-// traffic plan being replaced) included, cost kPlannedRoad; a road that is
-// built but in no plan is just its terrain. A terrain wall keeps cost 0,
+// too: the planner lays no road under one (a meta may plan its own there;
+// the upkeep lets the two share a tile, metastruct.ts checkSitePos).
+// Planned roads, `previous` (the traffic plan being replaced) included,
+// cost kPlannedRoad; a road that is built but in no plan is just its
+// terrain. A terrain wall keeps cost 0,
 // since any other cost would make it walkable, unless a planned road
 // tunnels through it. The free tiles beside the sources, minerals and
 // controller cost kNearCost. (MetaManager.replanTrafficFresh passes an

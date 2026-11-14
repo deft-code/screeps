@@ -24,8 +24,7 @@ const kFullEnough = 4000;
 //
 // In a room whose optboost config lists `upgrader` (Startup's `boost`,
 // Nov 2026) it takes the room's boost at the pad when young and the lab is
-// loaded, and is unboosted there near its end when the pad's lab is off
-// cooldown in time (optboost.ts optBoost); otherwise as above.
+// loaded (optboost.ts optBoost); otherwise as above.
 @register
 export class Upgrader extends JobRole {
     priority = -1;
@@ -63,7 +62,7 @@ export class Upgrader extends JobRole {
     start(): Task2Ret {
         const c = this.cc;
         // A room with a boost pad (optboost.ts): the optional boost while
-        // young, the unboost near the end; both only when ready, never a wait.
+        // young, only when the lab is ready, never a wait.
         if (optBoost(this, this.role)) return "wait";
         const what = c.taskTask();
         if (what) return "wait";

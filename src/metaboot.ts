@@ -20,8 +20,8 @@ import * as debug from "debug";
 //   placeExtns()        extension fields (extna child flags) on the open
 //                       ground nearest the spawnminer, found by fleeing from
 //                       walls and plans as the 2017 planner.ts did.
-//   boost_<genesis>     the boost pad (Nov 2026): a lab, an unboost spot,
-//                       the terminal and the second tower, placed by flee
+//   boost_<genesis>     the boost pad (Nov 2026): a lab, the terminal, the
+//                       second tower and roads, placed by flee
 //                       from the storage with placeBoost() (optboost.ts
 //                       runs it).
 //
@@ -643,42 +643,33 @@ export function placeExtns(genesis: string, n = 1, role = "extna"): string {
 // ---- boost pad
 
 // The pad's levels: its tower is the room's second (RCL5 allows two, the
-// spawnsrc holds the first); the lab, the terminal and the unboost
-// container come with RCL6. The roads inside go in with the tower.
+// spawnsrc holds the first); the lab and the terminal come with RCL6. The
+// roads go in with the tower.
 const kPadTowerLevel: PlanLevel = 5;
 const kPadLabLevel: PlanLevel = 6;
 const kPadTerminalLevel: PlanLevel = 6;
-const kPadContainerLevel: PlanLevel = 6;
 const kPadRoadLevel: PlanLevel = 5;
 // Half-width of the template (3x3) for the flee placer.
 const kPadRadius = 1;
-// The unboost spot's point name (MetaManager.getSpot('unboost')).
-export const kUnboostPoint = "unboost";
 
 // A boost pad for a room booted without a hub (Nov 2026, W5N1;
 // optboost.ts and the Startup mission's `boost` switch run it). The flag
-// stands on the UNBOOST spot, the middle of a 3x3 template:
+// stands on the middle of a 3x3 template:
 //
-//   . a r      a  the pad's one lab (RCL6), held for the room's boost: it
-//   r 0 T         boosts, and unboosts the creep on the spot (a lab on
-//   . t r         cooldown still boosts)
-//              0  the unboost spot: a container (RCL6) creeps stand ON
-//                 while the lab unboosts them (unboostCreep drops what it
-//                 returns on the creep's tile, into the container)
-//              .  unplanned. Until 13 Nov 2026 two optional lab tiles
-//                 (extra unboosters); dropped: a lab is 50k energy a
-//                 startup room has better uses for
+//   . a r      a  the pad's one lab (RCL6), held for the room's boost (a
+//   r r T         lab on cooldown still boosts); creeps are boosted from
+//   . t r         any tile beside it. Nothing unboosts
+//                 (docs/boost-mechanics.md)
+//              .  unplanned
 //              T  the terminal (RCL6), t the room's second tower (RCL5)
-//              r  roads (RCL5): three ways onto the spot; the corner road
-//                 beside both the lab and the terminal is where the
-//                 Chemist reaches both without a step. A fourth road lies
-//                 under the spot's container, so the pad is one road
-//                 through (the traffic planner lays none under a
-//                 container, this one is the meta's own)
+//              r  roads (RCL5), the middle one joining the other three, so
+//                 the pad is one road through; the corner road beside both
+//                 the lab and the terminal is where the Chemist reaches
+//                 both without a step
 //
 // The child flag's secondary colour rotates it as any template. Ramparts
 // over the lab, terminal and tower from their levels. Traffic: a road from
-// the origin (the storage) to beside the spot; the planner rings the
+// the origin (the storage) to beside the middle; the planner rings the
 // terminal by itself (kRingTypes). placeBoost() finds the flag's tile by
 // flee from the storage.
 @registerMeta
@@ -692,12 +683,12 @@ export class Meta_boost extends MetaStructure {
         };
         const layout = `
             .ar
-            r0T
+            rrT
             .tr`;
         const mem = MetaStructure.makeMem(f);
-        makeTemplate(mem, l, [kUnboostPoint], layout);
+        makeTemplate(mem, l, [], layout);
         const t = Game.map.getRoomTerrain(man.name);
-        const tiles: number[] = [mem.points[kUnboostPoint]];
+        const tiles: number[] = [];
         _.forEach(mem.structs, lvls => _.forEach(lvls!, xys => { tiles.push(...xys!); }));
         const walled = tiles.filter(xy => {
             const [x, y] = coordsFromXY(xy);
@@ -707,20 +698,22 @@ export class Meta_boost extends MetaStructure {
             f.log("boost: template tiles on terrain wall or the edge:", walled.map(xy => coordsFromXY(xy).join(",")).join(" "));
             return null;
         }
-        const spot = mem.points[kUnboostPoint];
-        addMemStruct(mem, STRUCTURE_CONTAINER, kPadContainerLevel, spot);
-        addMemStruct(mem, STRUCTURE_ROAD, kPadRoadLevel, spot);
         for (const [stype, lvl] of [[STRUCTURE_LAB, kPadLabLevel], [STRUCTURE_TERMINAL, kPadTerminalLevel], [STRUCTURE_TOWER, kPadTowerLevel]] as [BuildableStructureConstant, PlanLevel][]) {
             for (const xy of mem.structs[stype]?.[lvl] || []) addMemStruct(mem, STRUCTURE_RAMPART, lvl, xy);
         }
-        f.log("boost: spot", fromXY(spot, man.name), "lab", mem.structs[STRUCTURE_LAB]?.[kPadLabLevel]?.map(xy => coordsFromXY(xy).join(",")).join(" "));
+        f.log("boost: middle", fromXY(mem.xy, man.name), "lab", mem.structs[STRUCTURE_LAB]?.[kPadLabLevel]?.map(xy => coordsFromXY(xy).join(",")).join(" "));
         return new this(mem, man);
     }
 
-    // The unboost spot.
-    get spotPos(): RoomPosition | null {
-        const xy = this.mem.points[kUnboostPoint];
-        return xy ? fromXY(xy, this.manager.name) : null;
+    // Pads saved before 14 Nov 2026 planned an unboost container (and its
+    // standing spot, which the traffic planner treats as blocked) on the
+    // middle tile; the road under it stays. The built container is left to
+    // decay.
+    migrate(): boolean {
+        if (this.mem.points.unboost === undefined && !this.mem.structs[STRUCTURE_CONTAINER]) return false;
+        delete this.mem.points.unboost;
+        delete this.mem.structs[STRUCTURE_CONTAINER];
+        return true;
     }
 
     // The lab's tile.
@@ -729,7 +722,7 @@ export class Meta_boost extends MetaStructure {
     }
 
     traffic() {
-        return this.originTraffic(this.mem.points[kUnboostPoint] || null, 1, Number(kPadRoadLevel));
+        return this.originTraffic(this.mem.xy, 1, Number(kPadRoadLevel));
     }
 
     maxHits(stype: BuildableStructureConstant, xy: number, rcl: number): MAXHITS {
@@ -780,7 +773,7 @@ export function placeBoost(genesis: string): string {
     const block = plannedTiles(man, false);
     // One clear tile between the template and every terrain wall and plan,
     // so a walk goes all round it; with no such site, terrain walls may
-    // touch it (the roads inside still reach the lab, spot and terminal).
+    // touch it (the roads inside still reach the lab and terminal).
     const search = (wall: number) => fleePath(roomName, from, {
         from: kPadRadius + 2, wall, exit: kPadRadius + kFieldExit, radius: 0,
         avoid, avoidRange: kPadRadius + 2, block,
