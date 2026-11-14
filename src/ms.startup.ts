@@ -150,7 +150,10 @@ export interface StartupMemory extends MissionMemory {
 // At RCL4 the pioneers and harvesters stop, but the fedexes go on until the
 // room has a terminal of ours (shipments carry from then on); then the
 // mission winds down: no more eggs, the living creeps work until they die,
-// then the mission kills and deschedules itself.
+// then the mission kills and deschedules itself. A mission that runs on
+// past the terminal (a boost pad, `boost`) lays no fedex from then on
+// either (feedRoom): the room's own buying, Balance's share pass and a
+// recruited power creep feed it without spawn time.
 //
 // While the controller is not ours and GCL has no room for another (owned
 // rooms >= Game.gcl.level) no claimer is laid; instead the mission plans a
@@ -600,8 +603,18 @@ export class Startup extends Mission implements HarvestMission {
     // pioneer count means nothing then). Nothing without a home storage in
     // view, and nothing while an armed hostile is in the room (a fedex
     // cannot fight, and would only flee there with its load until killed).
+    // And none once the room has a terminal of ours (fedTerminal), with
+    // `fedexes = n` or without: the fedex eggs not yet spawned are dropped,
+    // the fedexes alive haul on to their end. (13 Nov 2026: seven fedexes
+    // of 25 CARRY 25 MOVE were most of what the home's spawns did; a
+    // recruited power creep hauls on, it costs no spawn time and survives
+    // the road better. An `Xfer` mission sends fedexes by hand.)
     feedRoom() {
         const room = this.room;
+        if (room && this.fedTerminal(room)) {
+            if (this.hasEgg("fedex")) this.purgeEggs(_.uniq(this.eggs.map(e => e.role)).filter(r => r !== "fedex"));
+            return null;
+        }
         if (!room || room.hostiles.length) return null;
         const storage = this.getRoom("home")?.storage;
         if (!storage) return null;
@@ -614,6 +627,12 @@ export class Startup extends Mission implements HarvestMission {
         if (storage.store.energy < kHomeFloor) return null;
         const n = this.fillConts().length ? this.hungryConts().length : this.pioneersHere();
         return this.paceNJobs(Fedex, fixed ?? n);
+    }
+
+    // The room has a working terminal of ours: shipments feed it.
+    fedTerminal(room: Room): boolean {
+        const term = room.terminal;
+        return !!term?.my && term.isActive();
     }
 
     get ownedRooms(): number {
@@ -945,7 +964,7 @@ export class Startup extends Mission implements HarvestMission {
         const reserved = res ? ` reserved:${res.username}/${res.ticksToEnd}` : "";
         const dest = this.room?.storage;
         const store = dest?.my ? ` storage:${dest.store.energy}/${this.getRoom("home")?.storage?.store.energy ?? "-"}` : "";
-        const fixed = mem.fedexes === undefined ? "" : `/${mem.fedexes}`;
+        const fixed = this.room && this.fedTerminal(this.room) ? "/0(terminal)" : mem.fedexes === undefined ? "" : `/${mem.fedexes}`;
         const renews = this.renewPioneers ? "" : " renew:off";
         const feed = ` pioneers:${this.pioneersHere()}/${this.pioneers}${renews} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}${fixed}`;
         const home = this.getRoom("home");
