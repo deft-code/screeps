@@ -35,11 +35,14 @@ const kFullEnough = 5000;
 //      scored the full 4 GCL instead of 0);
 //   3. upgrade.
 //
-// No boosts, except in a room whose optboost config lists `ctrl` (not in
-// Startup's default `boostRoles`; Nov 2026): then, ahead of step 1, the
-// pad's optional boost while young and its unboost near the end
-// (optboost.ts optBoost), and no lab of such a room is drawn from (the
-// boost lab's energy is the boost's). Spawns only with the room full (energyAvailable at least
+// No boosts, except at a boost pad (optboost.ts; Nov 2026): in a room
+// whose optboost config lists `ctrl` (Startup's `boostRoles`, the default)
+// AND while the creep's own mission asks for it (`ctrlBoost(room)`:
+// Hub answers RCL7 and under, a mission without the method never), ahead
+// of step 1, the pad's optional boost while young. Its unboost near the
+// end needs only the config, so a Ctrl boosted before RCL8 still hands
+// the boost back. No lab of a pad room is drawn from (the lab's energy is
+// the boost's). Spawns only with the room full (energyAvailable at least
 // min(capacity, kFullEnough)), sized by Hub.ctrlCap or the RCL/storage rules
 // in spawn().
 @register
@@ -93,8 +96,10 @@ export class Ctrl extends JobCreep {
             this.dlog("no controller of ours in", c.room.name);
             return "wait";
         }
-        // The pad's optional boost and unboost, where `ctrl` is configured.
-        if (optBoost(this, this.role)) return "wait";
+        // The pad's unboost where `ctrl` is configured, and its optional
+        // boost while the mission asks for it too (Hub.ctrlBoost).
+        const take = !!(this.mission as Mission & { ctrlBoost?(room: Room): boolean }).ctrlBoost?.(c.room);
+        if (optBoost(this, this.role, take)) return "wait";
         const spot = this.spot();
         if (spot) {
             if (!this.pos.isEqualTo(spot)) {

@@ -5,13 +5,13 @@ import { fromXY } from "Rewalker";
 import * as debug from "debug";
 
 // Optional boosts at a room's boost pad (Nov 2026; first room W5N1). The
-// pad is the boot meta Meta_boost (metaboot.ts): a boost lab, an unboost
-// spot (a container creeps stand on) with the pad's other labs beside it,
-// the terminal. A room opts in with a config in Memory.rooms[x].optboost,
-// written and cleared by the Startup mission's `boost` switch
-// (ms.startup.ts); every room without one behaves as before.
+// pad is the boot meta Meta_boost (metaboot.ts): one lab, an unboost spot
+// beside it (a container creeps stand on), the terminal. A room opts in
+// with a config in Memory.rooms[x].optboost, written and cleared by the
+// Startup mission's `boost` switch (ms.startup.ts); every room without one
+// behaves as before.
 //
-//   config   { res: 'XGH2O', roles: ['upgrader', 'pioneer'], labs?: n }
+//   config   { res: 'XGH2O', roles: ['upgrader', 'pioneer', 'ctrl'] }
 //
 // runPad(room), every tick from the mission: keeps the boost lab claimed
 // for `res` (lab.boost, struct.lab.ts: the claim lasts 15 ticks), so the
@@ -21,21 +21,24 @@ import * as debug from "debug";
 //
 // The jobs of the configured roles call the creep side at the top of their
 // tick (Upgrader, Ctrl through optBoost; Pioneer through optUnboost and
-// optBoostTake around its renew):
+// optBoostTake around its renew). A Ctrl takes the boost only while its own
+// mission asks for it too (Hub.ctrlBoost: RCL7 and under):
 //
 //   optBoostTake  a creep in the room with no boost on it and more than
 //                 kBoostTTL ticks to live takes the boost when the boost lab
 //                 holds the mineral and energy for every part `res`
 //                 boosts; otherwise it just works. Nothing waits on a fill.
 //   optUnboost    a boosted creep near its end walks onto the unboost spot
-//                 and a pad lab off cooldown unboosts it (the lab returns
+//                 and the lab, off cooldown, unboosts it (the lab returns
 //                 half the mineral into the container, the Chemist's stray
-//                 gathering carries it back to the lab). Only when a pad lab
+//                 gathering carries it back to the lab). Only when the lab
 //                 is off cooldown before the creep could die there: an
 //                 unboost puts the lab on a cooldown of thousands of ticks
 //                 (about 420 per XGH2O part), so lab.cooldown is read every
-//                 time and a creep with no lab in time works on to its end
+//                 time and a creep that finds it busy works on to its end
 //                 (the trip never starts early to wait out a cooldown).
+//                 With the one lab that is most creeps: the cooldown stops
+//                 no boost (boostCreep ignores it), only the next unboost.
 //                 One creep at a time holds the spot (config.claim).
 //
 // Measured on no live room yet: the engine numbers above are from the
@@ -52,18 +55,15 @@ const kUnboostMargin = 40;
 const kUnboostSlack = 5;
 // Walk estimate: Chebyshev range times this for the path's detours.
 const kPathFactor = 1.25;
-// The roles the switch knows; the default list leaves `ctrl` out (the Ctrl
-// creep stands on its spot for good, a trip costs it upgrades).
-export const kBoostRoles = ["upgrader", "pioneer"];
+// The roles the switch knows, all of them by default. `ctrl` is gated a
+// second time by the Ctrl's own mission (job.ctrl.ts: Hub.ctrlBoost, RCL7
+// and under), so listing it here only permits it.
+export const kBoostRoles = ["upgrader", "pioneer", "ctrl"];
 export const kKnownRoles = ["upgrader", "pioneer", "ctrl"];
-// Most optional pad labs (the template plans two).
-export const kMaxUnboosters = 2;
 
 export interface OptBoostMem {
     res: MineralBoostConstant
     roles: string[]
-    // Optional pad labs offered to the upkeep (Meta_boost.enabledOptional).
-    labs?: number
     // The creep the unboost spot is held for, until its death at the latest.
     claim?: { name: string, until: number }
     // Tallies: boosts taken, unboosts done, parts unboosted.
@@ -99,7 +99,7 @@ export function boostPart(res: MineralBoostConstant): BodyPartConstant | null {
 
 // Write (res set) or clear (res null) a room's config. Clearing also
 // returns the labs to runLabs, unless a LabPlan service manages the room.
-export function setBoostConfig(roomName: string, res: MineralBoostConstant | null, roles: string[], labs = 0) {
+export function setBoostConfig(roomName: string, res: MineralBoostConstant | null, roles: string[]) {
     const mem = Memory.rooms[roomName] = Memory.rooms[roomName] || {} as RoomMemory;
     if (!res) {
         if (!mem.optboost) return;
@@ -110,22 +110,19 @@ export function setBoostConfig(roomName: string, res: MineralBoostConstant | nul
         return;
     }
     const cfg = mem.optboost = mem.optboost || { res, roles };
-    if (cfg.res !== res || !_.isEqual(cfg.roles, roles) || (cfg.labs || 0) !== labs) {
-        debug.log("optboost", roomName, res, roles.join(","), "unboosters", labs);
+    if (cfg.res !== res || !_.isEqual(cfg.roles, roles)) {
+        debug.log("optboost", roomName, res, roles.join(","));
     }
     cfg.res = res;
     cfg.roles = roles.slice();
-    if (labs > 0) cfg.labs = labs;
-    else delete cfg.labs;
 }
 
 export interface Pad {
     meta: Meta_boost
     spot: RoomPosition | null
-    // The boost lab, when it stands, is ours and active.
+    // The pad's lab, when it stands, is ours and active: it boosts and
+    // unboosts.
     boostLab: StructureLab | null
-    // Every pad lab standing (the boost lab first): the unboosters.
-    labs: StructureLab[]
 }
 
 const padCache = new Map<string, [number, Pad | null]>();
@@ -137,14 +134,10 @@ export function padOf(room: Room): Pad | null {
     const meta = getMetaManager(room.name).getMeta("boost") as Meta_boost | null;
     let pad: Pad | null = null;
     if (meta) {
-        const labAt = (xy: number) => {
-            return _.find(fromXY(xy, room.name).lookFor(LOOK_STRUCTURES), s => s.structureType === STRUCTURE_LAB &&
-                (s as StructureLab).my && s.isActive()) as StructureLab | undefined;
-        };
-        const tiles = meta.labTiles();
-        const labs = tiles.map(labAt).filter(l => !!l) as StructureLab[];
-        const first = tiles.length ? labAt(tiles[0]) : undefined;
-        pad = { meta, spot: meta.spotPos, boostLab: first || null, labs };
+        const xy = meta.labTile;
+        const lab = xy === null ? undefined : _.find(fromXY(xy, room.name).lookFor(LOOK_STRUCTURES), s => s.structureType === STRUCTURE_LAB &&
+            (s as StructureLab).my && s.isActive()) as StructureLab | undefined;
+        pad = { meta, spot: meta.spotPos, boostLab: lab || null };
     }
     padCache.set(room.name, [Game.time, pad]);
     return pad;
@@ -228,9 +221,10 @@ export function optUnboost(job: JobCreep, role: string, opts: { lead?: number, s
     if (!_.any(c.body, p => !!p.boost)) return drop();
     const pad = padOf(room);
     const spot = pad?.spot;
-    if (!pad || !spot || !pad.labs.length) return drop();
+    const lab = pad?.boostLab;
+    if (!pad || !spot || !lab) return drop();
     const ttl = c.ticksToLive ?? CREEP_LIFE_TIME;
-    const ready = _.min(pad.labs.map(l => l.cooldown || 0));
+    const ready = lab.cooldown || 0;
     if (!mine) {
         if (opts.start === false) return false;
         const other = cfg.claim;
@@ -248,9 +242,9 @@ export function optUnboost(job: JobCreep, role: string, opts: { lead?: number, s
         cfg.claim = { name: c.name, until: Game.time + ttl };
         debug.log("optboost", room.name, c.name, "going to unboost: ttl", ttl, "walk", walk, "lab ready in", ready);
     }
-    // Every lab busy past the creep's end: give the spot up and work on.
+    // The lab busy past the creep's end: give the spot up and work on.
     if (ready >= ttl - 1) {
-        debug.log("optboost", room.name, c.name, "no lab off cooldown before its end (", ready, ">=", ttl, "); working on");
+        debug.log("optboost", room.name, c.name, "lab not off cooldown before its end (", ready, ">=", ttl, "); working on");
         delete cfg.claim;
         return false;
     }
@@ -258,10 +252,7 @@ export function optUnboost(job: JobCreep, role: string, opts: { lead?: number, s
         job.movePos(spot, 0);
         return true;
     }
-    // The pad's other labs first: the boost lab may be boosting this tick.
-    const free = _.sortBy(pad.labs.filter(l => !l.cooldown && l.pos.isNearTo(c.pos)), l => l === pad.boostLab ? 1 : 0);
-    const lab = free[0];
-    if (!lab) return true;
+    if (lab.cooldown) return true;
     const parts = _.filter(c.body, p => !!p.boost).length;
     const err = lab.unboostCreep(c);
     if (err === OK) {
@@ -314,13 +305,19 @@ export function optBoostTake(job: JobCreep, role: string): boolean {
     return true;
 }
 
-// Both sides for a job with no renew of its own (Upgrader, Ctrl).
-export function optBoost(job: JobCreep, role: string): boolean {
-    return optUnboost(job, role) || optBoostTake(job, role);
+// Both sides for a job with no renew of its own (Upgrader, Ctrl). `take`
+// false: the unboost only, for a creep whose mission does not want it
+// boosted now (a Ctrl boosted before its room reached RCL8 still hands its
+// boost back).
+export function optBoost(job: JobCreep, role: string, take = true): boolean {
+    if (optUnboost(job, role)) return true;
+    if (take) return optBoostTake(job, role);
+    if (job.c) delete job.c.memory.obgo;
+    return false;
 }
 
-// One status part for the mission: the boost, the roles, the boost lab's
-// load, the unboosters' cooldowns, the claim and the tallies.
+// One status part for the mission: the boost, the roles, the lab's load
+// and cooldown, the claim and the tallies.
 export function padStatus(roomName: string): string {
     const cfg = boostConfig(roomName);
     if (!cfg) return "";
@@ -328,8 +325,8 @@ export function padStatus(roomName: string): string {
     const pad = room ? padOf(room) : null;
     const lab = pad?.boostLab;
     const load = lab ? `${lab.store[cfg.res] || 0}/${lab.store.energy}e` : pad ? "no lab" : "no pad";
-    const cds = pad && pad.labs.length ? ` cd:${pad.labs.map(l => l.cooldown || 0).join(",")}` : "";
+    const cds = lab ? ` cd:${lab.cooldown || 0}` : "";
     const claim = cfg.claim ? ` unboosting:${cfg.claim.name}` : "";
     const t = cfg.n || {};
-    return ` boost:${cfg.res}[${cfg.roles.join(",")} lab:${load}${cds}${cfg.labs ? ` unboosters:${cfg.labs}` : ""}${claim} boosted:${t.boosted || 0} unboosted:${t.unboosted || 0}/${t.parts || 0}p]`;
+    return ` boost:${cfg.res}[${cfg.roles.join(",")} lab:${load}${cds}${claim} boosted:${t.boosted || 0} unboosted:${t.unboosted || 0}/${t.parts || 0}p]`;
 }

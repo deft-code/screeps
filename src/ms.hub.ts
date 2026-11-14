@@ -252,6 +252,15 @@ export class Hub extends Mission {
         return room.storage.store.energy < reserve ? RCL2Energy : room.energyCapacityAvailable;
     }
 
+    // Whether this mission's Ctrl creeps take a boost pad's optional boost
+    // (job.ctrl.ts; the room's optboost config must list `ctrl` as well,
+    // so this says nothing in a room without a pad): up to RCL7, while the
+    // boost buys controller levels. At RCL8 the Ctrl is the small keeper
+    // of the downgrade timer and a boost on it is wasted.
+    ctrlBoost(room: Room): boolean {
+        return !!room.controller && room.controller.level <= 7;
+    }
+
     // One upgrader while some pile in the room holds kPileUpgrade energy.
     pileUpgraders(room: Room): number {
         if (!room.controller || room.controller.level >= 8) return 0;

@@ -24,8 +24,8 @@ const kFullEnough = 4000;
 //
 // In a room whose optboost config lists `upgrader` (Startup's `boost`,
 // Nov 2026) it takes the room's boost at the pad when young and the lab is
-// loaded, and is unboosted there near its end when a pad lab is free in
-// time (optboost.ts optBoost); otherwise as above.
+// loaded, and is unboosted there near its end when the pad's lab is off
+// cooldown in time (optboost.ts optBoost); otherwise as above.
 @register
 export class Upgrader extends JobRole {
     priority = -1;

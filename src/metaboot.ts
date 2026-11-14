@@ -646,14 +646,15 @@ export const kUnboostPoint = "unboost";
 // optboost.ts and the Startup mission's `boost` switch run it). The flag
 // stands on the UNBOOST spot, the middle of a 3x3 template:
 //
-//   o a r      a  the boost lab (RCL6), held for the room's boost
-//   r 0 T      0  the unboost spot: a container (RCL6) creeps stand ON
-//   o t r         while a lab beside it unboosts them (unboostCreep drops
-//                 what it returns on the creep's tile, into the container)
-//              o  two more lab tiles beside the spot at the optional level
-//                 (kAllLvls), offered to the upkeep only as far as the
-//                 room's optboost config asks (`labs`, Startup's
-//                 `unboosters`): bare unboosters, never built by default
+//   . a r      a  the pad's one lab (RCL6), held for the room's boost: it
+//   r 0 T         boosts, and unboosts the creep on the spot (a lab on
+//   . t r         cooldown still boosts)
+//              0  the unboost spot: a container (RCL6) creeps stand ON
+//                 while the lab unboosts them (unboostCreep drops what it
+//                 returns on the creep's tile, into the container)
+//              .  unplanned. Until 13 Nov 2026 two optional lab tiles
+//                 (extra unboosters); dropped: a lab is 50k energy a
+//                 startup room has better uses for
 //              T  the terminal (RCL6), t the room's second tower (RCL5)
 //              r  roads (RCL5): three ways onto the spot; the corner road
 //                 beside both the lab and the terminal is where the
@@ -669,15 +670,14 @@ export class Meta_boost extends MetaStructure {
     static plan(f: FlagExtra, man: MetaManager) {
         const l: legend = {
             a: [kPadLabLevel, STRUCTURE_LAB],
-            o: [kAllLvls, STRUCTURE_LAB],
             T: [kPadTerminalLevel, STRUCTURE_TERMINAL],
             t: [kPadTowerLevel, STRUCTURE_TOWER],
             r: [kPadRoadLevel, STRUCTURE_ROAD],
         };
         const layout = `
-            oar
+            .ar
             r0T
-            otr`;
+            .tr`;
         const mem = MetaStructure.makeMem(f);
         makeTemplate(mem, l, [kUnboostPoint], layout);
         const t = Game.map.getRoomTerrain(man.name);
@@ -696,8 +696,7 @@ export class Meta_boost extends MetaStructure {
         for (const [stype, lvl] of [[STRUCTURE_LAB, kPadLabLevel], [STRUCTURE_TERMINAL, kPadTerminalLevel], [STRUCTURE_TOWER, kPadTowerLevel]] as [BuildableStructureConstant, PlanLevel][]) {
             for (const xy of mem.structs[stype]?.[lvl] || []) addMemStruct(mem, STRUCTURE_RAMPART, lvl, xy);
         }
-        f.log("boost: spot", fromXY(spot, man.name), "lab", mem.structs[STRUCTURE_LAB]?.[kPadLabLevel]?.map(xy => coordsFromXY(xy).join(",")).join(" "),
-            "optional labs", (mem.structs[STRUCTURE_LAB]?.[kAllLvls] || []).map(xy => coordsFromXY(xy).join(",")).join(" "));
+        f.log("boost: spot", fromXY(spot, man.name), "lab", mem.structs[STRUCTURE_LAB]?.[kPadLabLevel]?.map(xy => coordsFromXY(xy).join(",")).join(" "));
         return new this(mem, man);
     }
 
@@ -707,43 +706,9 @@ export class Meta_boost extends MetaStructure {
         return xy ? fromXY(xy, this.manager.name) : null;
     }
 
-    // Every lab tile, the boost lab first, then the optional ones in plan
-    // order.
-    labTiles(): number[] {
-        const lvls = this.mem.structs[STRUCTURE_LAB] || {};
-        return [...(lvls[kPadLabLevel] || []), ...(lvls[kAllLvls] || [])];
-    }
-
-    // The optional lab tiles the room asks for (optboost config `labs`).
-    enabledOptional(): number[] {
-        const n = Memory.rooms[this.manager.name]?.optboost?.labs || 0;
-        return (this.mem.structs[STRUCTURE_LAB]?.[kAllLvls] || []).slice(0, Math.max(0, n));
-    }
-
-    // An optional lab tile not asked for: no site is offered.
-    private idleOptional(stype: BuildableStructureConstant, xy: number): boolean {
-        if (stype !== STRUCTURE_LAB) return false;
-        if (!_.contains(this.mem.structs[STRUCTURE_LAB]?.[kAllLvls] || [], xy)) return false;
-        return !_.contains(this.enabledOptional(), xy);
-    }
-
-    findOptional(stype: BuildableStructureConstant, room: Room): [RoomPosition | null, Structure | ConstructionSite | null] {
-        if (stype !== STRUCTURE_LAB) return super.findOptional(stype, room);
-        return this.findXys(this.enabledOptional(), stype, room);
-    }
-
-    // An optional lab tile not asked for is still this meta's while a lab
-    // of ours stands on it, so the purge (MetaManager.purge on a lab site's
-    // ERR_RCL_NOT_ENOUGH) never destroys an unbooster once built, whatever
-    // the config says later; requestSite never offers it.
-    has(stype: BuildableStructureConstant, maxLvl: number, xy: number): boolean {
-        if (this.idleOptional(stype, xy)) {
-            const room = this.room;
-            if (!room) return false;
-            const [x, y] = coordsFromXY(xy);
-            return _.any(room.lookForAt(LOOK_STRUCTURES, x, y), s => s.structureType === STRUCTURE_LAB && (s as StructureLab).my);
-        }
-        return super.has(stype, maxLvl, xy);
+    // The lab's tile.
+    get labTile(): number | null {
+        return this.mem.structs[STRUCTURE_LAB]?.[kPadLabLevel]?.[0] ?? null;
     }
 
     traffic() {

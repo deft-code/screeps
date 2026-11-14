@@ -16,7 +16,7 @@ import { getSpots } from "spots";
 import { getMetaManager, MetaStructure, kSourceRoles } from "metastruct";
 import type { Meta_spawnsrc } from "metaboot";
 import { buyEnergy, buyPlanStock, dropPlanBids, energyBuyStatus, planBuyStatus, roomEnergy } from "energybuy";
-import { isBoost, kBoostRoles, kKnownRoles, kMaxUnboosters, padStatus, padStock, runPad, setBoostConfig } from "optboost";
+import { isBoost, kBoostRoles, kKnownRoles, padStatus, padStock, runPad, setBoostConfig } from "optboost";
 import { kStandardPlan, planOf, setPlan } from "stockrules";
 import { shareDecl, shareOptIn, shareOptOut } from "ms.balance";
 import { Meta_rroad } from "metaremote";
@@ -112,12 +112,11 @@ export interface StartupMemory extends MissionMemory {
     // Leftover structures destroyed since the claim.
     razed?: number
     // The boost pad (boost = 'XGH2O'; runBoostPad): the boost, the roles
-    // that take it (boostRoles; kBoostRoles when unset), the optional pad
-    // labs built as unboosters (unboosters = n), and the credits floor of
-    // the startup room's own buying (creditFloor; kCreditFloor when unset).
+    // that take it (boostRoles; kBoostRoles when unset), and the credits
+    // floor of the startup room's own buying (creditFloor; kCreditFloor
+    // when unset).
     boost?: MineralBoostConstant
     boostRoles?: string[]
-    unboosters?: number
     creditFloor?: number
 }
 
@@ -203,14 +202,14 @@ export interface StartupMemory extends MissionMemory {
 // The boost pad (Nov 2026; `boost` below): with `boost = 'XGH2O'` the
 // mission keeps running past RCL4 with a terminal (it then winds down only
 // by hand) and runs the room's boost pad: the optboost config (the boost,
-// boostRoles, unboosters) that the room's Upgrader/Ctrl/Pioneer jobs read,
+// boostRoles) that the room's Upgrader/Ctrl/Pioneer jobs read (a Ctrl only
+// while its Hub asks too: Hub.ctrlBoost, RCL7 and under),
 // the pad lab's boost claim, and once the room has a terminal of ours the
 // startup market plan, Balance's share declarations (room and home) and
 // the room's own buying of energy and the boost (creditFloor).
 //
 //   getService('Startup W5N1 W3N4').boost = 'XGH2O'                 // null = off
-//   getService('Startup W5N1 W3N4').boostRoles = ['upgrader', 'pioneer', 'ctrl']   // null = default
-//   getService('Startup W5N1 W3N4').unboosters = 2                 // build the pad's optional labs
+//   getService('Startup W5N1 W3N4').boostRoles = ['upgrader', 'pioneer']   // null = default (those and ctrl)
 //   getService('Startup W5N1 W3N4').creditFloor = 1.5e9
 @register
 export class Startup extends Mission implements HarvestMission {
@@ -820,7 +819,7 @@ export class Startup extends Mission implements HarvestMission {
     }
 
     // The roles boosted (optboost.ts kKnownRoles: upgrader, pioneer, ctrl);
-    // null restores kBoostRoles (upgrader, pioneer).
+    // null restores kBoostRoles (all three).
     get boostRoles(): string[] {
         return this.smem.boostRoles ?? kBoostRoles;
     }
@@ -836,19 +835,6 @@ export class Startup extends Mission implements HarvestMission {
         this.syncBoost();
     }
 
-    // The pad's optional labs (0 to kMaxUnboosters) offered to the upkeep
-    // as extra unboosters (Meta_boost.enabledOptional); 0 by default.
-    get unboosters(): number {
-        return this.smem.unboosters ?? 0;
-    }
-
-    set unboosters(n: number) {
-        const k = Math.max(0, Math.min(kMaxUnboosters, Math.floor(n || 0)));
-        if (k) this.smem.unboosters = k;
-        else delete this.smem.unboosters;
-        this.syncBoost();
-    }
-
     get creditFloor(): number {
         return this.smem.creditFloor ?? kCreditFloor;
     }
@@ -861,7 +847,7 @@ export class Startup extends Mission implements HarvestMission {
 
     // The room's optboost config from the fields above.
     syncBoost() {
-        setBoostConfig(this.roomName, this.boost, this.boostRoles, this.unboosters);
+        setBoostConfig(this.roomName, this.boost, this.boostRoles);
     }
 
     // Every tick while ours and running (see `boost`).
@@ -883,7 +869,7 @@ export class Startup extends Mission implements HarvestMission {
 
     // The pad's config, the room's market plan and share declaration go.
     dropBoostPad() {
-        setBoostConfig(this.roomName, null, [], 0);
+        setBoostConfig(this.roomName, null, []);
         if (planOf(this.roomName) === kStartupPlan) {
             debug.log(this.name, "taking", this.roomName, "off the", kStartupPlan, "market plan");
             setPlan(this.roomName, null);
@@ -899,7 +885,7 @@ export class Startup extends Mission implements HarvestMission {
         const [kind, room] = cmd.split(" ");
         const same = kind === "Startup" && room === this.roomName;
         const mem = this.smem;
-        const carry = { boost: mem.boost, boostRoles: mem.boostRoles, unboosters: mem.unboosters, creditFloor: mem.creditFloor };
+        const carry = { boost: mem.boost, boostRoles: mem.boostRoles, creditFloor: mem.creditFloor };
         const other = super.evolve(cmd);
         if (other && !same) this.dropBoostPad();
         if (other && same && other !== this) {

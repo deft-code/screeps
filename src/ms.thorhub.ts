@@ -55,6 +55,11 @@ export class Thorhub extends Hub {
         return RCL2Energy;
     }
 
+    // Nothing is spent growing a room that will be torn down.
+    ctrlBoost(room: Room): boolean {
+        return false;
+    }
+
     status(): string {
         const mode = this.growing ? "growing" : "small-ctrl,no-upgraders,no-ctrlhaulers";
         return super.status() + ` thorhub:${mode} strat:${Memory.rooms[this.roomName]?.strat || "default"}`;

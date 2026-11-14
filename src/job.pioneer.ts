@@ -38,7 +38,7 @@ import { optBoostTake, optUnboost } from "optboost";
 // - in a room whose optboost config lists `pioneer` (Startup's `boost`,
 //   Nov 2026), runs the boost pad's cycle around the renew: once its ticks
 //   to live are down to kRenewBelow plus the walk to the unboost spot, it
-//   is unboosted there if a pad lab is off cooldown in time (one creep at
+//   is unboosted there if the pad's lab is off cooldown in time (one creep at
 //   the spot at a time); then the renew as above (a boosted pioneer never
 //   takes the arrival renew, and one that could not be unboosted loses its
 //   boost to the renew); then, back over 1400 ticks to live, it takes the
