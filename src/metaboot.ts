@@ -658,7 +658,10 @@ export const kUnboostPoint = "unboost";
 //              T  the terminal (RCL6), t the room's second tower (RCL5)
 //              r  roads (RCL5): three ways onto the spot; the corner road
 //                 beside both the lab and the terminal is where the
-//                 Chemist reaches both without a step
+//                 Chemist reaches both without a step. A fourth road lies
+//                 under the spot's container, so the pad is one road
+//                 through (the traffic planner lays none under a
+//                 container, this one is the meta's own)
 //
 // The child flag's secondary colour rotates it as any template. Ramparts
 // over the lab, terminal and tower from their levels. Traffic: a road from
@@ -693,6 +696,7 @@ export class Meta_boost extends MetaStructure {
         }
         const spot = mem.points[kUnboostPoint];
         addMemStruct(mem, STRUCTURE_CONTAINER, kPadContainerLevel, spot);
+        addMemStruct(mem, STRUCTURE_ROAD, kPadRoadLevel, spot);
         for (const [stype, lvl] of [[STRUCTURE_LAB, kPadLabLevel], [STRUCTURE_TERMINAL, kPadTerminalLevel], [STRUCTURE_TOWER, kPadTowerLevel]] as [BuildableStructureConstant, PlanLevel][]) {
             for (const xy of mem.structs[stype]?.[lvl] || []) addMemStruct(mem, STRUCTURE_RAMPART, lvl, xy);
         }

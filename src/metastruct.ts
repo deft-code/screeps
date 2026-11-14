@@ -1855,6 +1855,16 @@ function canShare(a: StructureConstant, b: StructureConstant): boolean {
         (a === STRUCTURE_CONTAINER && b === STRUCTURE_ROAD);
 }
 
+// Whether `stype` can get a site on `pos`: [pos, null] when it can, [null,
+// blocker] when something there must go first (makeSite removes it), [null,
+// null] when there is nothing to do but wait. A tile holds one site at a
+// time. A site of another type is a blocker and is purged, with two
+// exceptions that wait for it to be built instead: a rampart site (and a
+// rampart waits for any site of ours), since a rampart goes over anything,
+// and a road or container site when the other of the two is wanted, since
+// they share a tile once built. Before 13 Nov 2026 the second was a
+// blocker: a meta planning both on one tile had the road pass remove the
+// container site every tick it was placed.
 function checkSitePos(pos: RoomPosition, stype: BuildableStructureConstant): [RoomPosition | null, Structure | ConstructionSite | null] {
     const sites = pos.lookFor(LOOK_CONSTRUCTION_SITES);
     for (const site of sites) {
@@ -1864,6 +1874,7 @@ function checkSitePos(pos: RoomPosition, stype: BuildableStructureConstant): [Ro
         if (site.structureType === stype || site.structureType === STRUCTURE_RAMPART || stype === STRUCTURE_RAMPART) {
             return [null, null];
         }
+        if (canShare(site.structureType, stype)) return [null, null];
         return [null, site];
     }
 
