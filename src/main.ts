@@ -66,10 +66,12 @@ global.statusServices = () => liveServices().map(svc => svc.toString());
 // ticks short/long, for everything, each room and each spawn.
 global.spawnLoads = () => require('spawnload').report();
 // Boot layouts (metaboot.ts): the genesis, dumper, spawnsrc and bsrc flags
-// of a new room, and extension fields and the boost pad placed by flee.
+// of a new room, and extension fields and the boost pad placed by flee;
+// placeBestExtn picks the field (extna/b/c) with the shortest flee less its radius.
 global.layoutBoot = (room: string, genesis: string, x: number, y: number) => require('metaboot').layoutBoot(room, genesis, x, y);
 global.placeExtns = (genesis: string, n?: number, role?: string) => require('metaboot').placeExtns(genesis, n, role);
 global.placeBoost = (genesis: string) => require('metaboot').placeBoost(genesis);
+global.placeBestExtn = (genesis: string, n?: number) => require('metaboot').placeBestExtn(genesis, n);
 global.createFlagAt = (...args: any[]) => require('flag').createFlagAt(...args);
 
 // Market console (docs/market-design.md): the price tracker table, the stock

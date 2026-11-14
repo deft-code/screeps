@@ -20,6 +20,7 @@ import { isBoost, kBoostRoles, kKnownRoles, padStatus, padStock, runPad, setBoos
 import { kStandardPlan, planOf, ruleForRoom, setPlan } from "stockrules";
 import { shareDecl, shareOptIn, shareOptOut } from "ms.balance";
 import { labDemand } from "labplan";
+import { askUpgrader } from "job.upgrader";
 import { Meta_rroad } from "metaremote";
 import { pathTraffic, FarTarget, kTrafficLevel } from "metatraffic";
 import { RoadPlanner } from "roadplan";
@@ -122,6 +123,8 @@ export interface StartupMemory extends MissionMemory {
     boost?: MineralBoostConstant
     boostRoles?: string[]
     creditFloor?: number
+    // true: no automatic wind-down at RCL4 with a terminal (keep = true).
+    keep?: boolean
 }
 
 
@@ -205,6 +208,15 @@ export interface StartupMemory extends MissionMemory {
 // way: one per controller spot per CLAIM lifetime, skipped while the
 // reservers alive can already strip it and while armed hostiles are in the
 // room. With GCL free the claimer handles it instead.
+//
+// While the room is ours (below RCL8) the mission asks the room's Hub for
+// at least one Upgrader whatever the storage holds (job.upgrader.ts
+// askUpgrader, renewed every tick, lapsing 50 ticks after the last ask), on
+// top of the Hub's own ctrl and worker. `keep = true` (14 Nov 2026) stops
+// the wind-down at RCL4 with a terminal, as `boost` does; the pioneers still
+// stop at pioneerRCL. windDown() by hand works either way.
+//
+//   getService('Startup W5N1 W3N4').keep = true                      // null = off
 //
 // The boost pad (Nov 2026; `boost` below): with `boost = 'XGH2O'` the
 // mission keeps running past RCL4 with a terminal (it then winds down only
@@ -311,9 +323,9 @@ export class Startup extends Mission implements HarvestMission {
                 this.paceNJobs(Pioneer, this.pioneers);
                 this.feedRoom();
             }
-        } else if (controller.level >= kDoneRCL && room.terminal?.my && !this.boost) {
-            // With a boost pad (boost set) the mission runs on: the pad is
-            // its job, and it winds down only by hand.
+        } else if (controller.level >= kDoneRCL && room.terminal?.my && !this.boost && !this.keep) {
+            // With a boost pad (boost set) or `keep` the mission runs on,
+            // and it winds down only by hand.
             debug.log(this.name, "reached RCL", controller.level, "with a terminal");
             this.windDown();
         } else {
@@ -323,6 +335,8 @@ export class Startup extends Mission implements HarvestMission {
             if (!held && controller.level < kHarvesterRCL) this.nJobs(Harvester, this.sourceMetas().length);
             if (!held) this.feedRoom();
             if (!room.findStructs(STRUCTURE_TOWER).length) this.nJobs(Guard, 1);
+            // One upgrader from the room's Hub whatever its storage holds.
+            if (controller.level < 8) askUpgrader(room.name, this.name);
             this.runBoostPad(room);
         }
         if (this.building()) this.drawRoad();
@@ -805,9 +819,22 @@ export class Startup extends Mission implements HarvestMission {
 
     windDown() {
         super.windDown();
+        askUpgrader(this.roomName, this.name, false);
         this.removeRoadMetas();
         this.setPrebuild(false);
         this.dropBoostPad();
+    }
+
+    // `keep = true` (persisted; null or false = off): the mission does not
+    // wind itself down at RCL4 with a terminal (run), whatever `boost`
+    // says; windDown() by hand still ends it.
+    get keep(): boolean {
+        return !!this.smem.keep;
+    }
+
+    set keep(on: boolean) {
+        if (on) this.smem.keep = true;
+        else delete this.smem.keep;
     }
 
     // ---- the boost pad (Nov 2026)
@@ -916,9 +943,12 @@ export class Startup extends Mission implements HarvestMission {
         const [kind, room] = cmd.split(" ");
         const same = kind === "Startup" && room === this.roomName;
         const mem = this.smem;
-        const carry = { boost: mem.boost, boostRoles: mem.boostRoles, creditFloor: mem.creditFloor };
+        const carry = { boost: mem.boost, boostRoles: mem.boostRoles, creditFloor: mem.creditFloor, keep: mem.keep };
         const other = super.evolve(cmd);
-        if (other && !same) this.dropBoostPad();
+        if (other && !same) {
+            this.dropBoostPad();
+            askUpgrader(this.roomName, this.name, false);
+        }
         if (other && same && other !== this) {
             const om = other.memory as StartupMemory;
             for (const key in carry) {
@@ -978,6 +1008,7 @@ export class Startup extends Mission implements HarvestMission {
         const store = dest?.my ? ` storage:${dest.store.energy}/${this.getRoom("home")?.storage?.store.energy ?? "-"}` : "";
         const fixed = this.room && this.fedTerminal(this.room) ? "/0(terminal)" : mem.fedexes === undefined ? "" : `/${mem.fedexes}`;
         const renews = this.renewPioneers ? "" : " renew:off";
+        const keep = mem.keep ? " keep" : "";
         const feed = ` pioneers:${this.pioneersHere()}/${this.pioneers}${renews} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}${fixed}`;
         const home = this.getRoom("home");
         const buy = home ? ` home:${roomEnergy(home)}/${this.homeFloor}${energyBuyStatus(home.name)}` : "";
@@ -992,6 +1023,6 @@ export class Startup extends Mission implements HarvestMission {
         const operator = mem.operator ? ` operator:${mem.operator}[${this.operatorStatus}${tally}]` : "";
         const guardedBy = routewatch.guardedBy(this);
         const route = ` route:${this.routeRooms().join(">")}${guardedBy ? ` GUARDED:${guardedBy}${routewatch.baited(this) ? " baited" : " holding"}` : ""}`;
-        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${this.decoys ? "" : " decoys:off"}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${operator}${route}${buy}${pad}`;
+        return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}/${kDoneRCL}${this.pioneerRCL !== kDoneRCL ? ` pioneerRCL:${this.pioneerRCL}` : ""}${keep}${this.decoys ? "" : " decoys:off"}${early}${gcl}${road}${metas}${prebuild}${core}${reserved}${feed}${razed}${recruit}${operator}${route}${buy}${pad}`;
     }
 }

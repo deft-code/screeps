@@ -208,12 +208,34 @@ class MetaPlan extends FlagExtra {
 merge(Flag, MetaPlan)
 
 
+// The flee placements a genesis pass runs (metaboot.ts, which imports this
+// module and so hands them in at load, as Rewalker's setWalkAvoid is fed):
+// `white` moves a WHITE child flag and gives it back its colour, `bestExtn`
+// makes the child flag of the best next extension field and says what it
+// did. Neither saves or deletes a meta.
+export interface GenesisPlacers {
+    white(child: FlagExtra, genesis: FlagExtra, man: MetaManager): void
+    bestExtn(genesis: string, n?: number): string
+}
+let placers: GenesisPlacers | null = null;
+export function setGenesisPlacers(p: GenesisPlacers) {
+    placers = p;
+}
+
 // Grey, create child flags
 // White, remove child flags
 // Brown, delete brown metas
 // Yellow, acquire all child flags
 // Green, save all changed metas to room manager
 // Blue, force replanning for all metas (and the traffic).
+// Purple, make the child flag of the best next extension field (extna, extnb
+// or extnc; metaboot.ts placeBestExtn), then idle.
+//
+// A child flag coloured WHITE is placed by flee from the genesis flag
+// (metaboot.ts placeWhite) on any pass that walks the children (every
+// colour but GREY, WHITE and PURPLE: CYAN walks them every tick anyway),
+// and gets its colour back; a class with resume() (Meta_bubble: WHITE is its
+// planning state) is left to it.
 // Traffic is not a child: the manager replans it after any saved change
 // (MetaManager.updateTraffic). Every pass draws the plan with the metas,
 // as long as the genesis flag has at least one child flag.
@@ -230,6 +252,11 @@ export function runGenesis(f: FlagExtra) {
     const visual = new RoomVisual(roomName);
     man.memory.name = f.name;
     man.checkTrafficOrigin();
+    if (f.secondaryColor === COLOR_PURPLE) {
+        f.log("best extension field:", placers ? placers.bestExtn(f.name) : "no placer loaded (metaboot.ts)");
+        f.setColor(f.color, COLOR_CYAN);
+        return;
+    }
     if (f.secondaryColor === COLOR_GREY) {
         let created = false;
         for (const meta of man.metas) {
@@ -253,11 +280,23 @@ export function runGenesis(f: FlagExtra) {
             changed = true;
             continue;
         }
+        const klass = metaClass(child.self);
+        // WHITE child: placed by flee and recoloured, nothing planned or
+        // saved this pass (the move shows next tick). Not for a class that
+        // plans over several ticks: WHITE is its own state there. Nor for a
+        // flag that matches its saved meta: the mission metas (rsrc, rroad,
+        // kraken, ctrlwall) save COLOR_WHITE as their own colour, and a GREY
+        // pass makes their child flags WHITE.
+        if (child.secondaryColor === COLOR_WHITE && !klass?.resume && !man.getMeta(child.self)?.check(child)) {
+            if (placers) placers.white(child, f, man);
+            else child.log("WHITE: no placer loaded (metaboot.ts)");
+            continue;
+        }
         let nextm = null as MetaStructure | null;
         // A class that plans over several ticks runs its slice every pass
         // and saves the result itself (MetaCtor.resume), so the lookup
         // below sees a plan that finished this tick.
-        metaClass(child.self)?.resume?.(child, man);
+        klass?.resume?.(child, man);
         const meta = man.getMeta(child.self);
         f.log("actual child", child, meta);
         if (!meta) {
@@ -1499,6 +1538,18 @@ export function roomLevel(room: Room): PlanLevel {
 }
 
 export class MetaStructure {
+    // How much room a flee placement of this meta's child flag keeps
+    // (metaboot.ts: a WHITE child flag, placeExtns, placeBoost,
+    // placeBestExtn): the template's half-width, its anchor (the flag) in
+    // the middle, so any rotation fits inside the square of this radius.
+    // Undefined on classes whose flag goes where a game object is (sources,
+    // controller, mineral) or that have no fixed footprint: a WHITE child
+    // of those is left where it stands.
+    static placeRadius?: number;
+    // Clear tiles a placement keeps between the template and terrain walls
+    // (0 when unset: the template may touch them).
+    static placeWall?: number;
+
     pos: RoomPosition
     constructor(public mem: MetaMem, readonly manager: MetaManager) {
         const [x, y] = coordsFromXY(mem.xy);
@@ -1916,7 +1967,7 @@ export function registerMeta(klass: MetaCtor) {
 }
 
 // The class for a meta or child flag name ("extna1_genesis" -> Meta_extna).
-function metaClass(name: string): MetaCtor | undefined {
+export function metaClass(name: string): MetaCtor | undefined {
     return allMetas.get('Meta_' + calcRole(name));
 }
 
@@ -1949,6 +2000,10 @@ function newMeta(mem: MetaMem, man: MetaManager) {
 
 @registerMeta
 class Meta_hub extends MetaStructure {
+    // 4x4, anchor one off the middle; a clear ring for the roads around the
+    // storage, terminal and spawn.
+    static placeRadius = 2;
+    static placeWall = 1;
     static plan(f: Flag, man: MetaManager) {
         const legend: legend = {
             s: [1, STRUCTURE_SPAWN],
@@ -2033,6 +2088,7 @@ class Meta_hub extends MetaStructure {
 
 @registerMeta
 class Meta_cap extends MetaStructure {
+    static placeRadius = 2;
     static plan(f: Flag, man: MetaManager) {
         const legend: legend = {
             a: [2, STRUCTURE_EXTENSION],
@@ -2070,6 +2126,7 @@ class Meta_cap extends MetaStructure {
 
 @registerMeta
 class Meta_lab extends MetaStructure {
+    static placeRadius = 2;
     static plan(f: Flag, man: MetaManager) {
         const legend: legend = {
             a: [6, STRUCTURE_LAB],
@@ -2146,6 +2203,7 @@ class Meta_extn extends MetaStructure {
 
 @registerMeta
 class Meta_extna extends Meta_extn {
+    static placeRadius = 1;
     static layout = `
         ere
         rer
@@ -2157,6 +2215,7 @@ class Meta_extna extends Meta_extn {
 
 @registerMeta
 class Meta_extnb extends Meta_extn {
+    static placeRadius = 2;
     static layout = `
         reree
         erere
@@ -2170,6 +2229,7 @@ class Meta_extnb extends Meta_extn {
 
 @registerMeta
 class Meta_extnc extends Meta_extn {
+    static placeRadius = 3;
     static layout = `
         eeree..
         ereree.
@@ -2612,6 +2672,7 @@ class Meta_ctrl extends MetaStructure {
 
 @registerMeta
 class Meta_tripod extends MetaStructure {
+    static placeRadius = 1;
     static plan(f: Flag, man: MetaManager) {
         const legend: legend = {
             l: [8, STRUCTURE_LINK],

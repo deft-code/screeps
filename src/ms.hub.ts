@@ -4,7 +4,7 @@ import { Worker } from "job.worker";
 import { Ctrl } from "job.ctrl";
 import { Hub as HubJob } from "job.hub";
 import { Reboot } from "job.reboot";
-import { Upgrader } from "job.upgrader";
+import { Upgrader, upgraderAsker } from "job.upgrader";
 import { CtrlHauler } from "job.ctrlhauler";
 import { Chemist } from "job.chemist";
 import { Hubminer } from "job.hubminer";
@@ -185,9 +185,13 @@ export class Hub extends Mission {
     }
 
     // Upgraders wanted: Upgrader.want (storage surplus below RCL8) or one for
-    // a big pile. Subclasses (Thorhub) override to lay none.
+    // a big pile, and at least one below RCL8 while another mission asks
+    // for it (upgraderAsker: a running Startup of the room, Nov 2026).
+    // Subclasses (Thorhub) override to lay none.
     nUpgraders(room: Room): number {
-        return Math.max(Upgrader.want(room, this.memory.reserve), this.pileUpgraders(room));
+        const own = Math.max(Upgrader.want(room, this.memory.reserve), this.pileUpgraders(room));
+        const asked = room.controller!.level < 8 && !!upgraderAsker(room.name);
+        return asked ? Math.max(own, 1) : own;
     }
 
     // `reserve = n` (console, persisted; null clears): what the storage
@@ -283,7 +287,9 @@ export class Hub extends Mission {
         }
         const ctrls = room && room.meta.getSpots("ctrl").length > 1 ? ` ctrls:${this.nCtrls(room)}/${room.meta.getSpots("ctrl").length}` : "";
         const reserve = this.memory.reserve !== undefined ? ` reserve:${this.memory.reserve}` : "";
-        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}` : "";
+        const asker = room ? upgraderAsker(room.name) : null;
+        const upg = asker ? ` upgrader:[${asker}]` : "";
+        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}${upg}` : "";
         return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}` + haul;
     }
 }

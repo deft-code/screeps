@@ -1,7 +1,8 @@
 import { FlagExtra, createFlagAt } from "flag";
 import {
     MAXHITS, MetaStructure, MetaManager, MetaMem, PlanLevel, addMemStruct, addMemRetire, calcRole,
-    getMetaManager, kAllLvls, legend, makeTemplate, registerMeta, roomLevel, storageOrParent, TrafficNode,
+    getMetaManager, kAllLvls, legend, makeTemplate, metaClass, registerMeta, roomLevel, setGenesisPlacers,
+    storageOrParent, TrafficNode,
 } from "metastruct";
 import { TrafficMem, kOrigin, kTrafficLevel } from "metatraffic";
 import { coordsFromXY, coordsToXY, fromXY, toXY } from "Rewalker";
@@ -24,6 +25,12 @@ import * as debug from "debug";
 //                       second tower and roads, placed by flee
 //                       from the storage with placeBoost() (optboost.ts
 //                       runs it).
+//   placeWhite()        any child flag coloured WHITE (Nov 2026): moved by
+//                       flee from the genesis flag, its room taken from its
+//                       class (MetaStructure.placeRadius), and recoloured.
+//   placeBestExtn()     the child flag of the extension field (extna, extnb
+//                       or extnc) whose flee from the genesis flag is
+//                       shortest less its radius; genesis PURPLE runs it.
 //
 // Flag workflow as for every meta (docs/metastruct.md): genesis flag on the
 // tile the dumper's storage will take (Meta_dumper.site answers it blind),
@@ -586,11 +593,75 @@ export class Meta_dumper extends MetaStructure {
     }
 }
 
-// ---- extension fields by flee
+// ---- placing child flags by flee
 
-// Half-width of each extension field template (Meta_extna/b/c, metastruct.ts).
-const kFieldRadius: { [role: string]: number } = { extna: 1, extnb: 2, extnc: 3 };
+// Exits are kept this many tiles beyond a placed template.
 const kFieldExit = 4;
+// The extension field roles, smallest first.
+const kExtnRoles = ["extna", "extnb", "extnc"];
+
+// What a placement of a `role` child flag keeps clear, from its class
+// (MetaStructure.placeRadius, placeWall); null for a class without a radius.
+interface PlaceSpec {
+    radius: number
+    wall: number
+}
+
+function placeSpec(role: string): PlaceSpec | null {
+    const klass = metaClass(role);
+    if (!klass || klass.placeRadius === undefined) return null;
+    return { radius: klass.placeRadius, wall: klass.placeWall || 0 };
+}
+
+// The flee search of a placement from `from`: the template (the square of
+// spec.radius around the path's end) off `from`'s tile, off terrain walls
+// (spec.wall clear tiles between), kFieldExit tiles from the exits and
+// overlapping no tile of `avoid`; the path crosses no tile of `block`.
+function fleePlace(roomName: string, from: RoomPosition, spec: PlaceSpec, avoid: number[], block: number[]): PathFinderPath {
+    return fleePath(roomName, from, {
+        from: spec.radius + 2, wall: spec.radius + 1 + spec.wall, exit: spec.radius + kFieldExit, radius: 0,
+        avoid, avoidRange: spec.radius + 1, block,
+    });
+}
+
+function found(ret: PathFinderPath): boolean {
+    return !ret.incomplete && ret.path.length > 0;
+}
+
+function addFootprint(out: number[], pos: RoomPosition, r: number) {
+    for (let dx = -r; dx <= r; dx++) {
+        for (let dy = -r; dy <= r; dy++) out.push(coordsToXY(pos.x + dx, pos.y + dy));
+    }
+}
+
+// Every planned tile, roads included, plus the footprint (the square of its
+// class's placeRadius) of each child flag of `genesis` whose meta is not
+// saved yet: what a flee placement keeps clear of. The meta and child flag
+// named `except` (the one being placed) are left out.
+function avoidTiles(man: MetaManager, genesis: string, except = ""): number[] {
+    const avoid = plannedTiles(man, true, except);
+    for (const child of _.values<FlagExtra>(Game.flags)) {
+        if (child.pos.roomName !== man.name || child.parentName !== genesis) continue;
+        if (child.self === except || man.getMeta(child.self)) continue;
+        const spec = placeSpec(child.self);
+        if (spec) addFootprint(avoid, child.pos, spec.radius);
+    }
+    return avoid;
+}
+
+// The first `<role><k>_<genesis>` (k from 1) that no flag, saved meta or
+// unsaved plan of the genesis flag uses, nor a name in `taken`: a flag
+// created this tick is not in Game.flags until the next, and a second
+// createFlag of its name fails ERR_NAME_EXISTS. The name is added to `taken`.
+function nextChildName(flag: FlagExtra, man: MetaManager, role: string, taken: Set<string>): string {
+    const newer = flag.memory.newer || {};
+    let k = 1;
+    const used = (name: string) => !!Game.flags[name] || taken.has(name);
+    while (used(flag.childName(role + k)) || man.getMeta(role + k) || newer[role + k]) k++;
+    const name = flag.childName(role + k);
+    taken.add(name);
+    return name;
+}
 
 // Console: place `n` extension-field child flags of `role` (extna: 3x3 with
 // 5 extensions) for the genesis flag `genesis`, each on the open ground
@@ -604,41 +675,165 @@ const kFieldExit = 4;
 //   placeExtns('Calm', 6)       (console global, main.ts)
 export function placeExtns(genesis: string, n = 1, role = "extna"): string {
     const flag = Game.flags[genesis] as FlagExtra | undefined;
-    const radius = kFieldRadius[role];
+    const spec = _.contains(kExtnRoles, role) ? placeSpec(role) : null;
     if (!flag) return `no flag ${genesis}`;
-    if (!radius) return `no extension field role ${role}`;
+    if (!spec) return `no extension field role ${role}`;
     const roomName = flag.pos.roomName;
     const man = getMetaManager(roomName);
     const from = man.getSpot("spawnsrc") || man.getSite(STRUCTURE_STORAGE) || flag.pos;
-    // Child flags of fields (and a boost pad) not planned yet count as
-    // their footprint.
-    const avoid = avoidTiles(man, genesis, roomName);
-    const footprint = (pos: RoomPosition, r: number) => {
-        for (let dx = -r; dx <= r; dx++) {
-            for (let dy = -r; dy <= r; dy++) avoid.push(coordsToXY(pos.x + dx, pos.y + dy));
-        }
-    };
+    // Child flags of metas not planned yet count as their footprint.
+    const avoid = avoidTiles(man, genesis);
+    const block = plannedTiles(man, false);
     const placed: string[] = [];
-    let k = 1;
+    const taken = new Set<string>();
     for (let i = 0; i < n; i++) {
-        const ret = fleePath(roomName, from, {
-            from: radius + 2, wall: radius + 1, exit: radius + kFieldExit, radius: 0,
-            avoid, avoidRange: radius + 1, block: plannedTiles(man, false),
-        });
-        if (ret.incomplete || !ret.path.length) {
+        const ret = fleePlace(roomName, from, spec, avoid, block);
+        if (!found(ret)) {
             placed.push(`(no room for field ${i + 1}: ${ret.path.length} steps${ret.incomplete ? ", incomplete" : ""})`);
             break;
         }
         const pos = _.last(ret.path);
-        while (Game.flags[flag.childName(role + k)] || man.getMeta(role + k)) k++;
-        const name = flag.childName(role + k);
+        const name = nextChildName(flag, man, role, taken);
         const err = createFlagAt(roomName, pos.x, pos.y, name, COLOR_GREY, COLOR_GREY);
         placed.push(`${name}@${pos.x},${pos.y}${typeof err === "string" ? "" : " ERR " + err}`);
-        footprint(pos, radius);
-        k++;
+        addFootprint(avoid, pos, spec.radius);
     }
     return `${roomName} from ${from.x},${from.y}: ${placed.join(" ")}`;
 }
+
+// Heap: child flag name -> the tick placeWhite last placed it. Its colour
+// comes back the next tick; this keeps a flag whose recolour failed from
+// a flee search every tick.
+const whitePlaced = new Map<string, number>();
+const kWhitePace = 10;
+
+// The colour a WHITE child flag goes back to: its saved meta's (the
+// template rotation), else its unsaved plan's in the genesis flag's
+// memory.newer, GREY when that is missing or WHITE.
+function whiteColor(child: FlagExtra, genesis: FlagExtra, man: MetaManager): ColorConstant {
+    const c = man.getMeta(child.self)?.mem.color ?? genesis.memory.newer?.[child.self]?.color;
+    return c === undefined || c === COLOR_WHITE ? COLOR_GREY : c;
+}
+
+// A child flag coloured WHITE (runGenesis, any pass that walks the
+// children): one flee search (fleePlace) from the genesis flag with the
+// room its class declares (placeRadius, placeWall), clear of terrain walls,
+// the exits, every tile a saved meta or the traffic plan claims and the
+// footprints of the other unsaved child flags. The flag's own saved meta
+// and footprint do not count against it; the traffic plan's roads to it
+// do. The flag moves to the path's end and its colour goes back
+// (whiteColor), next tick. A class without a radius, or no site found:
+// the flag stays where it is, recoloured all the same, and the log says
+// why. Nothing is planned or saved here. What follows is runGenesis's
+// rule for any moved flag: one with a saved meta or a plan in
+// memory.newer fails check() and is replanned into memory.newer on the
+// next pass whatever the genesis colour; one with neither waits for
+// YELLOW; only GREEN saves. If the server applies the move after the
+// recolour and the flag comes back WHITE, the next try (kWhitePace ticks
+// on) finds it on its tile already and only recolours it.
+export function placeWhite(child: FlagExtra, genesis: FlagExtra, man: MetaManager) {
+    const last = whitePlaced.get(child.name);
+    if (last !== undefined && last + kWhitePace > Game.time) return;
+    // Entries past their pace hold nothing back: drop them.
+    whitePlaced.forEach((t, name) => { if (t + kWhitePace <= Game.time) whitePlaced.delete(name); });
+    whitePlaced.set(child.name, Game.time);
+    const back = whiteColor(child, genesis, man);
+    const spec = placeSpec(child.self);
+    let what: string;
+    let moved = false;
+    if (!spec) {
+        what = `no placeRadius on Meta_${calcRole(child.self)}: left at ${child.pos.x},${child.pos.y}`;
+    } else {
+        const ret = fleePlace(man.name, genesis.pos, spec, avoidTiles(man, genesis.name, child.self), plannedTiles(man, false, child.self));
+        if (!found(ret)) {
+            what = `no site (radius ${spec.radius}, wall ${spec.wall}): ${ret.path.length} steps${ret.incomplete ? ", incomplete" : ""}; left at ${child.pos.x},${child.pos.y}`;
+        } else {
+            const pos = _.last(ret.path);
+            const err = pos.isEqualTo(child.pos) ? OK : child.setPosition(pos);
+            moved = err === OK && !pos.isEqualTo(child.pos);
+            what = `from ${genesis.name} ${genesis.pos.x},${genesis.pos.y} to ${pos.x},${pos.y} (radius ${spec.radius}, wall ${spec.wall}, ${ret.path.length} steps)${err === OK ? "" : " setPosition ERR " + err}`;
+        }
+    }
+    // A flag moved this tick keeps its colour: the server applies one flag
+    // intent a tick and the move won (W6N1, 14 Nov 2026: moved, still
+    // WHITE). The next pass finds it on its tile and only recolours it.
+    if (moved) {
+        whitePlaced.set(child.name, Game.time - kWhitePace + 1);
+        child.log("WHITE placement:", what, "; colour next tick");
+        return;
+    }
+    const err = child.setColor(child.color, back);
+    child.log("WHITE placement:", what, "; colour back to", back, err === OK ? "" : "ERR " + err);
+}
+
+// Is an extnc planned for the genesis flag: a saved meta, an unsaved plan
+// in memory.newer or a child flag standing?
+function extncPlanned(flag: FlagExtra, man: MetaManager): boolean {
+    const isC = (name: string) => calcRole(name) === "extnc";
+    return _.any(man.metas, m => isC(m.name)) ||
+        _.any(_.keys(flag.memory.newer || {}), isC) ||
+        _.any(_.values<FlagExtra>(Game.flags), f => f.pos.roomName === man.name && f.parentName === flag.name && isC(f.self));
+}
+
+// Console (and a PURPLE genesis pass, one field): the child flag of the
+// best next extension field for the genesis flag `genesis`, `n` times. Each
+// round runs the flee placement from the genesis flag (fleePlace, as a
+// WHITE child) for extnc, extnb and extna (extnc left out while one is
+// planned: extncPlanned) and scores each site found as the path's length
+// in tiles (ret.path.length, not its weighted cost) less the field's
+// radius: a field one ring wider may stand one tile further out and still
+// win, so the extensions gather in the larger fields. Lowest score wins,
+// a tie goes to the larger field. A GREY `<role><k>_<genesis>` child flag
+// goes there (next free k); later rounds keep clear of it and look at the
+// extnc rule again. YELLOW plans the flags, GREEN saves them. Returns every
+// candidate (site, length, radius, score) and the winner, round by round.
+//
+//   placeBestExtn('Dawn', 2)     (console global, main.ts)
+export function placeBestExtn(genesis: string, n = 1): string {
+    const flag = Game.flags[genesis] as FlagExtra | undefined;
+    if (!flag) return `no flag ${genesis}`;
+    const roomName = flag.pos.roomName;
+    const man = getMetaManager(roomName);
+    const avoid = avoidTiles(man, genesis);
+    const block = plannedTiles(man, false);
+    let haveC = extncPlanned(flag, man);
+    const rounds: string[] = [];
+    const taken = new Set<string>();
+    for (let i = 0; i < n; i++) {
+        const cands: string[] = [];
+        let best: { role: string, pos: RoomPosition, score: number, radius: number } | null = null;
+        // Largest first: on a tie the first stays best.
+        for (const role of kExtnRoles.slice().reverse()) {
+            if (role === "extnc" && haveC) {
+                cands.push("extnc: one planned");
+                continue;
+            }
+            const spec = placeSpec(role);
+            if (!spec) continue;
+            const ret = fleePlace(roomName, flag.pos, spec, avoid, block);
+            if (!found(ret)) {
+                cands.push(`${role}: no site (${ret.path.length} steps${ret.incomplete ? ", incomplete" : ""})`);
+                continue;
+            }
+            const pos = _.last(ret.path);
+            const score = ret.path.length - spec.radius;
+            cands.push(`${role}@${pos.x},${pos.y} len:${ret.path.length} r:${spec.radius} score:${score}`);
+            if (!best || score < best.score) best = { role, pos, score, radius: spec.radius };
+        }
+        if (!best) {
+            rounds.push(`[${cands.join("; ")}] -> nothing placed`);
+            break;
+        }
+        const name = nextChildName(flag, man, best.role, taken);
+        const err = createFlagAt(roomName, best.pos.x, best.pos.y, name, COLOR_GREY, COLOR_GREY);
+        rounds.push(`[${cands.join("; ")}] -> ${name}@${best.pos.x},${best.pos.y}${typeof err === "string" ? "" : " ERR " + err}`);
+        addFootprint(avoid, best.pos, best.radius);
+        if (best.role === "extnc") haveC = true;
+    }
+    return `${roomName} from ${genesis} ${flag.pos.x},${flag.pos.y}: ${rounds.join(" ")}`;
+}
+
+setGenesisPlacers({ white: placeWhite, bestExtn: placeBestExtn });
 
 // ---- boost pad
 
@@ -649,8 +844,6 @@ const kPadTowerLevel: PlanLevel = 5;
 const kPadLabLevel: PlanLevel = 6;
 const kPadTerminalLevel: PlanLevel = 6;
 const kPadRoadLevel: PlanLevel = 5;
-// Half-width of the template (3x3) for the flee placer.
-const kPadRadius = 1;
 
 // A boost pad for a room booted without a hub (Nov 2026, W5N1;
 // optboost.ts and the Startup mission's `boost` switch run it). The flag
@@ -674,6 +867,8 @@ const kPadRadius = 1;
 // flee from the storage.
 @registerMeta
 export class Meta_boost extends MetaStructure {
+    // 3x3 (placeBoost and a WHITE child flag).
+    static placeRadius = 1;
     static plan(f: FlagExtra, man: MetaManager) {
         const l: legend = {
             a: [kPadLabLevel, STRUCTURE_LAB],
@@ -731,23 +926,6 @@ export class Meta_boost extends MetaStructure {
     }
 }
 
-// Every planned tile, roads included, plus the footprint (a square of
-// `kFieldRadius` or kPadRadius) of each child flag of `genesis` whose meta
-// is not planned yet: what a flee placement keeps clear of.
-function avoidTiles(man: MetaManager, genesis: string, roomName: string): number[] {
-    const avoid = plannedTiles(man, true);
-    for (const child of _.values<FlagExtra>(Game.flags)) {
-        if (child.pos.roomName !== roomName || child.parentName !== genesis) continue;
-        const role = calcRole(child.self);
-        const r = role === "boost" ? kPadRadius : kFieldRadius[role];
-        if (r === undefined || man.getMeta(child.self)) continue;
-        for (let dx = -r; dx <= r; dx++) {
-            for (let dy = -r; dy <= r; dy++) avoid.push(coordsToXY(child.pos.x + dx, child.pos.y + dy));
-        }
-    }
-    return avoid;
-}
-
 // Console: the boost pad's child flag (boost_<genesis>) for the genesis flag
 // `genesis`, on the open ground nearest the dumper's storage (the genesis
 // flag in a room without one): one flee search as placeExtns makes for a
@@ -769,18 +947,18 @@ export function placeBoost(genesis: string): string {
     const have = Game.flags[name];
     if (have) return `${name} already stands at ${have.pos.x},${have.pos.y}${man.getMeta("boost") ? " (saved)" : ""}; remove it to place it again`;
     const from = man.getSite(STRUCTURE_STORAGE) || flag.pos;
-    const avoid = avoidTiles(man, genesis, roomName);
+    const avoid = avoidTiles(man, genesis);
     const block = plannedTiles(man, false);
+    const r = Meta_boost.placeRadius;
     // One clear tile between the template and every terrain wall and plan,
     // so a walk goes all round it; with no such site, terrain walls may
     // touch it (the roads inside still reach the lab and terminal).
     const search = (wall: number) => fleePath(roomName, from, {
-        from: kPadRadius + 2, wall, exit: kPadRadius + kFieldExit, radius: 0,
-        avoid, avoidRange: kPadRadius + 2, block,
+        from: r + 2, wall, exit: r + kFieldExit, radius: 0,
+        avoid, avoidRange: r + 2, block,
     });
-    const found = (r: PathFinderPath) => !r.incomplete && r.path.length > 0;
-    const roomy = search(kPadRadius + 2);
-    const tight = search(kPadRadius + 1);
+    const roomy = search(r + 2);
+    const tight = search(r + 1);
     // The roomy site, unless a tight one is under half as far: W5N1's
     // roomy site was 15 tiles of swamp from the storage (28,18) with open
     // ground touching a wall 5 tiles from it (13 Nov 2026). The terminal

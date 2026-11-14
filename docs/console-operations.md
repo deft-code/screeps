@@ -93,6 +93,10 @@ Boot layout of a new room (`metaboot.ts`, works blind; details in metastruct.md)
 ```js
 layoutBoot('W5N1', 'Dawn', 24, 39)        // genesis + dumper_/spawnsrc_/bsrc_ child flags; then YELLOW, GREEN
 placeExtns('Dawn', 7)                     // extna child flags by flee from the spawnminer; then YELLOW, GREEN
+placeBestExtn('Dawn', 2)                  // the best next extension fields (extna/extnb/extnc, flee from the genesis flag, shortest less radius) as GREY child flags; then YELLOW, GREEN
+Game.flags.Dawn.setColor(COLOR_ORANGE, COLOR_PURPLE)     // the same for one field, from the genesis flag; it goes back to CYAN
+Game.flags.lab_Dawn.setColor(COLOR_GREY, COLOR_WHITE)    // move a child flag by flee from the genesis flag (classes with a placeRadius); colour back next tick; then YELLOW, GREEN
+getService('Startup W5N1 W3N4').keep = true      // no automatic wind-down at RCL4 with a terminal (null = off); the room's Hub keeps one upgrader while the mission runs
 getService('Hub W5N1').ctrls = 2          // fixed Ctrl head count where the dumper gives several spots (null = by stock)
 getService('Hub W5N1').reserve = 30000    // storage energy banked before the controller gets the rest: full-size ctrls from there, one upgrader per 30k in the storage (null = 150k / 100k)
 getService('Startup W5N1 W3N4').fedexes = 6     // fixed fedex head count (null = feedRoom's own); none are laid once the room has a terminal, whatever this says

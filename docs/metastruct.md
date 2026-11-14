@@ -213,7 +213,46 @@ is a command; after acting it usually resets itself to `COLOR_CYAN` (idle):
 | YELLOW | Plan (`Meta_<role>.plan`) for children that have no meta yet; draw the result. |
 | GREEN | Save all newly planned/changed metas into room memory (`setMeta` + `save`). |
 | BLUE | Force re-planning of every child even if its meta still matches, and of the traffic. |
+| PURPLE | Make the child flag of the best next extension field (`placeBestExtn(genesis, 1)`, below), log what it compared, then CYAN. Children are not walked that tick. |
 | CYAN | Idle. |
+
+**WHITE child flags** (14 Nov 2026): a child flag whose secondary colour
+is WHITE is placed by flee (`metaboot.ts` `placeWhite`) on any pass that
+walks the children: every genesis colour but GREY, WHITE and PURPLE, so a
+CYAN genesis does it on its next tick (CYAN walks the children every tick
+anyway; no planning is woken). One `fleePath` search from the **genesis
+flag's** tile with the room the class declares (`MetaStructure.placeRadius`,
+the template's half-width, and `placeWall`, clear tiles to terrain walls,
+default 0): the template off the genesis tile, off terrain walls, 4 tiles
+beyond it from the exits, overlapping no tile a saved meta or the traffic
+plan claims (roads included) and no footprint (square of its radius) of
+another unsaved child flag; the path crosses no planned structure. The
+flag's own saved meta and footprint do not count against it (the traffic
+plan's roads to it do). The flag moves to the path's end and its colour
+goes back to its saved meta's `mem.color`, else its plan's in
+`memory.newer`, GREY when that is missing or WHITE (on the pass after the
+move: the server applies one flag intent a tick). No radius on the class,
+or no site: the flag stays, is recoloured all the same, and the log says
+why (`WHITE placement: ...`). Nothing is planned or saved that pass; the
+moved flag then follows the usual rules (a saved meta or a plan in
+`newer` fails `check()` and is replanned into `newer` on the next pass,
+one with neither waits for YELLOW, GREEN saves). A class with `resume()`
+(`Meta_bubble`, WHITE = planning) is left to itself, and so is a flag that
+passes its saved meta's `check()`: the mission metas (`rsrc`, `rroad`,
+`kraken`, `ctrlwall`) save WHITE as their colour, so their GREY-pass child
+flags are WHITE and stay put. One placement per
+flag per 10 ticks (heap).
+
+| role | `placeRadius` | `placeWall` |
+|---|---|---|
+| hub | 2 (4x4, anchor one off the middle) | 1 |
+| cap, lab | 2 | 0 |
+| extna / extnb / extnc | 1 / 2 / 3 | 0 |
+| tripod, boost | 1 | 0 |
+
+None on the classes a game object or the terrain positions (asrc, bsrc,
+spawnsrc, dumper, ctrl, min, reactor, wall, shield), `cont` (its tile is
+its point), `nuke`, the mission metas and `bubble`.
 
 **Multi-tick planning** (since 7 Nov 2026): a meta class may have a static
 `resume(f, man)` beside `plan` (`MetaCtor`); `runGenesis` calls it for every
@@ -292,7 +331,22 @@ is the nearest tile whose whole template is clear of terrain walls, of every
 tile a saved meta or the traffic plan claims and of the fields placed before
 it in the same call (unplanned field flags count as their footprint); it
 makes a GREY `extnaN_<genesis>` child flag there, and the usual YELLOW/GREEN
-plans and saves them.
+plans and saves them. The field radii (1/2/3) and the pad's (1) are the
+classes' `placeRadius`; unplanned child flags of any class with a radius
+count as their footprint.
+
+`placeBestExtn(genesis, n = 1)` (14 Nov 2026; also a PURPLE genesis pass,
+one field) picks the field size: per round one flee search from the
+**genesis flag** per candidate extnc, extnb, extna (the WHITE placement's
+search; extnc left out while one is planned: a saved extnc meta, one in
+`newer` or an extnc child flag), each scored `path length - radius`
+(`ret.path.length` in tiles, not the weighted cost), lowest wins, a tie to
+the larger field: an extnb one tile further out than an extna still wins,
+so the extensions gather in the larger fields. A GREY
+`<role><k>_<genesis>` child flag goes there (next k free of flags, saved
+metas and `newer`); later rounds avoid its footprint and look at the
+extnc rule again. It returns (PURPLE: logs) every candidate's tile,
+length, radius and score and the winner.
 
 `placeBoost(genesis)` (13 Nov 2026) does the same for the boost pad: one
 flee search from the dumper's storage site (the genesis flag without one)

@@ -11,13 +11,48 @@ export const kEnergyPer = 100000;
 // A room with this much energy in its pool is full enough to lay an
 // upgrader (50 parts of the body cost under it).
 const kFullEnough = 4000;
+// An upgrader asked for by another mission (askUpgrader) lapses this long
+// after the last ask.
+const kAskTTL = 50;
+
+declare global {
+    interface RoomMemory {
+        // A mission's standing ask for one upgrader in the room whatever its
+        // storage holds (askUpgrader; Startup, Nov 2026): who, and the tick
+        // it lapses.
+        upgraderAsk?: { by: string, until: number }
+    }
+}
+
+// Ask the room's Hub for at least one upgrader whatever the storage holds
+// (Hub.nUpgraders lays max(its own count, 1) while the ask is fresh). Call
+// it again within kAskTTL ticks to keep it, as labplan.ts labDemand; `on`
+// false withdraws `by`'s own ask.
+export function askUpgrader(roomName: string, by: string, on = true) {
+    const mem = Memory.rooms[roomName];
+    if (!on) {
+        if (mem?.upgraderAsk?.by === by) delete mem.upgraderAsk;
+        return;
+    }
+    const rmem = mem || (Memory.rooms[roomName] = {} as RoomMemory);
+    rmem.upgraderAsk = { by, until: Game.time + kAskTTL };
+}
+
+// The mission whose ask for an upgrader in the room is in force, or null.
+export function upgraderAsker(roomName: string): string | null {
+    const ask = Memory.rooms[roomName]?.upgraderAsk;
+    return ask && ask.until >= Game.time ? ask.by : null;
+}
 
 // Port of role.upgrader.js (2017 flag-team era, team.ts upgrader()) to the
 // 2022 mission/job system. A surplus sink: burns banked storage energy into
 // the controller while the room is below RCL 8.
 //
 // Missions call nJobs(Upgrader, Upgrader.want(room)): 0 until the storage
-// holds kEnergyPer energy, then energy / kEnergyPer.
+// holds kEnergyPer energy, then energy / kEnergyPer. The Hub lays at least
+// one, storage or not, while another mission asks for it (askUpgrader:
+// Startup, Nov 2026); that one draws from the containers and piles while the
+// storage is low, never from spawns or extensions (taskRecharge).
 //
 // Spawns "local" with body 'upgrader' (spawnold.buildBody): WORK-heavy,
 // sized from the room's energy. Priority -1: every other egg goes first.
@@ -57,8 +92,9 @@ export class Upgrader extends JobRole {
     }
 
     // role.upgrader.js roleUpgrader, with taskRecharge (storage, links,
-    // containers) instead of taskRechargeHarvest: the job only exists while
-    // the storage is full of energy, so it never needs to mine.
+    // containers, piles) instead of taskRechargeHarvest: it never mines. The
+    // job exists while the storage is full of energy, or (askUpgrader) while
+    // another mission asks for one, when it lives on the containers and piles.
     start(): Task2Ret {
         const c = this.cc;
         // A room with a boost pad (optboost.ts): the optional boost while
