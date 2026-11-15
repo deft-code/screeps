@@ -3,12 +3,10 @@ import { Wolf } from "job.wolf";
 import { closeSpawns } from "spawnold";
 
 // A Wolf sized to the enemy it is sent after: memory.size ATTACK parts and as
-// many MOVE. Farm, Remote, Hub and Thorhub lay three per lifetime (paceNJobs(Pup, 3)) while
-// enemy creeps with HEAL are in the room and none of them is armed
-// (suppress.ts suppressPup), each sized to half the total heal power of those
-// enemies: size = heal power / ATTACK_POWER / 2, rounded up. Three of them
-// slightly over build against the healing, to kill it sooner. The behaviour
-// is Wolf's.
+// many MOVE. Farm, Remote, Hub and Thorhub lay them (suppress.ts suppressPup)
+// while the unarmed enemy creeps in the room would outlast 500 ticks of the
+// mission's micros and pups (their hits / 500 plus their heal power, in
+// damage a tick), each sized to the shortfall. The behaviour is Wolf's.
 
 declare global {
     interface CreepMemory {
@@ -18,7 +16,7 @@ declare global {
 }
 
 // ATTACK + MOVE pairs in a 50 part body.
-const kMaxSize = 25;
+export const kMaxSize = 25;
 const kPairCost = BODYPART_COST[ATTACK] + BODYPART_COST[MOVE];
 
 @register

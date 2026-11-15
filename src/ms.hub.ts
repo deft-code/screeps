@@ -139,8 +139,8 @@ export class Hub extends Mission {
         this.nJobs(Hubminer, Hubminer.want(room));
         this.nJobs(Hubminecart, Hubminecart.want(room));
 
-        // Unarmed enemies in the room: a micro after 50 ticks of them, pups
-        // against their healing (suppress.ts, shared with Farm and Remote).
+        // Unarmed enemies in the room: a micro after 50 ticks of them, then pups
+        // until they are all down within 500 ticks (suppress.ts, shared with Farm and Remote).
         suppressMicro(this);
         suppressPup(this);
 

@@ -142,8 +142,8 @@ export class Farm extends Mission {
         return Math.min(max, sourceCapacity / farmerRate);
     }
 
-    // Unarmed enemies: a micro after 50 ticks of them, pups against their
-    // healing (suppress.ts, shared with Hub).
+    // Unarmed enemies: a micro after 50 ticks of them, then pups until they are
+    // all down within 500 ticks (suppress.ts, shared with Hub).
     suppressMicro() {
         return suppressMicro(this);
     }
