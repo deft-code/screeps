@@ -288,9 +288,12 @@ function main() {
   // Tick-rate sampler behind pace.humanize (mineral regen labels).
   paceTick();
 
-  if (Game.shard.name === 'shard2') {
-    genPixels();
-  }
+  // Off since 14 Nov 2026: a pixel empties the bucket (10000), which filled
+  // again every ~40 ticks, and the creeps paused for a few ticks each time
+  // (the process rows gate on the bucket, process.ts canRun).
+  // if (Game.shard.name === 'shard2') {
+  //   genPixels();
+  // }
 
   const rooms = _.values<Room>(Game.rooms);
   run(rooms, 500, r => r.strat.init());
