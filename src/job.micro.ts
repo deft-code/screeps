@@ -15,7 +15,8 @@ import { EnemyCreep } from "creep.enemy";
 // It only ever targets enemies without RANGED_ATTACK (never Source Keepers):
 // those cannot shoot back at range. From anything that can it runs. A melee
 // target is shot from range 3 and kited; anything else is chased to range 1
-// so a fleeing target stays in reach.
+// so a fleeing target stays in reach, and mass attacked from there (the same
+// damage on it, more on its neighbours).
 
 // Distance kept from ranged enemies and from a melee target.
 const kFleeRange = 5;
@@ -84,9 +85,12 @@ export class Micro extends JobRole {
     shoot(target: Creep) {
         const c = this.cc;
         if (!c.intents.canRange() || !this.pos.inRangeTo(target, 3)) return;
-        const err = c.rangedAttack(target);
-        if (err === OK) c.intents.setRange(target);
-        else this.log("rangedAttack failed", err, target);
+        // Beside the target a mass attack deals it the same 10 and hits
+        // every other enemy within 3 as well (as Guard).
+        const mass = this.pos.isNearTo(target);
+        const err = mass ? c.rangedMassAttack() : c.rangedAttack(target);
+        if (err === OK) c.intents.setRange(mass ? "mass attack" : target);
+        else this.log(mass ? "rangedMassAttack failed" : "rangedAttack failed", err, target);
     }
 
     // A target that slipped out of sight lately: wait beside the tile it was
