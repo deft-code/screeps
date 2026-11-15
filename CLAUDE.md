@@ -193,8 +193,7 @@ Mission jobs (`job.*.ts`, no `roleXxx` method): `harvester`, `trucker`,
 (`PaveAll`); `claimer`, `pioneer` (the largest body the home room builds; renews at the mission room's spawn while it has no boost on it), `fedex` (both at spawn priority -1, behind the home room's own eggs) (`Startup`, `Xfer`, `XferStartup`;
 a fedex in a room with no container hands its load to the creeps that take it,
 `donate`); `scout`, `guard`, `mini`, `wolf` wherever a mission wants vision or
-a fight; `micro` and `pup` (`suppress.ts`) against unarmed enemies in farms and
-hubs; `toxic` (bait-and-trap mini, `Once Toxic <room>`, and `Swipe`'s decoy
+a fight; `micro`, `pup` and `coyote` (`suppress.ts`: the micro first, then a one-ATTACK pup and up to two sized coyotes until the unarmed enemies in a farm or hub are down within 500 ticks); `toxic` (bait-and-trap mini, `Once Toxic <room>`, and `Swipe`'s decoy
 for a guarded route room, `memory.troom`); `swiper` and `konmari` (`Swipe`;
 the swiper's body is `spawn.ts`'s combat carrier); `razer` (`Raze`);
 `canopener` and `looter` (`Loot`); `chaos` (`Nidoran`); `bulldozer`

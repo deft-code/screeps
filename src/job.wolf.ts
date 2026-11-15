@@ -5,19 +5,6 @@ import { CreepRole } from "creep.role";
 import { EnemyCreep } from "creep.enemy";
 import { roomCenterPos } from "intel";
 import { atExit } from "Rewalker";
-import { closeSpawns } from "spawnold";
-
-declare global {
-    interface CreepMemory {
-        // Wolf: ATTACK parts asked for, set on the egg by suppressPup
-        // (suppress.ts); unset = the stock wolf body.
-        size?: number
-    }
-}
-
-// ATTACK + MOVE pairs in a 50 part body.
-export const kWolfMaxSize = 25;
-export const kWolfPairCost = BODYPART_COST[ATTACK] + BODYPART_COST[MOVE];
 
 // Port of role.wolf.js (2017 flag-team era) to the 2022 mission/job system.
 // A melee creep spawned near the mission room. It walks to the mission
@@ -25,9 +12,8 @@ export const kWolfPairCost = BODYPART_COST[ATTACK] + BODYPART_COST[MOVE];
 // tears down any invader core. Farm and Remote lay one through
 // paceJobs(Wolf, 1500) while a core stands (team.ts suppressInvaderCore) and
 // through paceJobs(Wolf, max(1500 - thostiles, 350)) once armed hostiles have
-// camped the room for 300 ticks (team.ts suppressWolf). A wolf laid with
-// memory.size is that many ATTACK + MOVE pairs instead of the stock body
-// (suppress.ts suppressPup, against unarmed harassers).
+// camped the room for 300 ticks (team.ts suppressWolf). Pup and Coyote
+// (job.pup.ts, job.coyote.ts) are this job with other bodies.
 //
 // A new target is picked from the mission room first, the room it was sent
 // to hold, whenever that room is in view (from the wolf itself or any other
@@ -81,26 +67,7 @@ export class Wolf extends JobRole {
     // Stepping over the exit the latest target left by.
     crossing = false;
 
-    // size ATTACK then size MOVE, so it keeps walking while it loses teeth.
-    static sized(size: number): BodyPartConstant[] {
-        const n = Math.max(1, Math.min(kWolfMaxSize, Math.floor(size)));
-        return [..._.times(n, () => ATTACK), ..._.times(n, () => MOVE)] as BodyPartConstant[];
-    }
-
-    // A wolf laid with memory.size (suppress.ts): the nearest spawns whose
-    // room can afford the whole body; when none can, the largest room
-    // builds as much of it as its capacity allows.
-    spawnSized(spawns: StructureSpawn[], size: number): [StructureSpawn | null, BodyPartConstant[]] {
-        const near = closeSpawns(spawns, this.mission.roomName) as StructureSpawn[];
-        const able = near.filter(s => s.room.energyCapacityAvailable >= size * kWolfPairCost);
-        if (able.length) return [_.find(able, s => !s.spawning) || able[0], Wolf.sized(size)];
-        const best = _.max(spawns, s => s.room.energyCapacityAvailable);
-        if (!(best instanceof StructureSpawn)) return [null, []];
-        return [best, Wolf.sized(Math.floor(best.room.energyCapacityAvailable / kWolfPairCost))];
-    }
-
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
-        if (this.memory.size) return this.spawnSized(spawns, this.memory.size);
         // body key "wolf" in spawnold.buildBody: a close spawn whose room capacity
         // is >= 700, body scaled by energyDef to the energy available there now:
         // n ATTACK + n MOVE (130 per level), at least level 4 (520: sized to max(550, energy

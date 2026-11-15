@@ -104,7 +104,7 @@ rooms the 50-part cap. `wolf` (`per: [ATTACK]`,
   room itself; `Startup.body(ecap, 6)`, so the energyDef branch stops at 6 WORK/CARRY
   pairs (20 parts, 1300 energy).
 - **Egg order** (`spawn.ts eggOrder`): higher `priority` first (Reboot 10,
-  Hauler 9, Spawnminer 9, Srcer 8, Scout 7, Mini 7, Micro 7, Pup 7, Toxic 7, Skhunter 7, the wicks 3, everything else 0 (Chemist among them), Pioneer/Fedex/Upgrader/CtrlHauler -1), then older first in
+  Hauler 9, Spawnminer 9, Srcer 8, Scout 7, Mini 7, Micro 7, Pup 7, Coyote 7, Toxic 7, Skhunter 7, the wicks 3, everything else 0 (Chemist among them), Pioneer/Fedex/Upgrader/CtrlHauler -1), then older first in
   500-tick buckets. Priorities are plain numbers compared by subtraction, so
   negative values work and sort after 0. The order decides more than who
   goes first: an egg books its body's energy against its room
