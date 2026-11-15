@@ -2,43 +2,24 @@ import { register } from "mycreep";
 import { Wolf } from "job.wolf";
 import { closeSpawns } from "spawnold";
 
-// A Wolf sized to the enemy it is sent after: memory.size ATTACK parts and as
-// many MOVE. Farm, Remote, Hub and Thorhub lay them (suppress.ts suppressPup)
-// while the unarmed enemy creeps in the room would outlast 500 ticks of the
-// mission's micros and pups (their hits / 500 plus their heal power, in
-// damage a tick), each sized to the shortfall. The behaviour is Wolf's.
-
-declare global {
-    interface CreepMemory {
-        // Pup: ATTACK parts asked for, set on the egg by suppressPup (suppress.ts).
-        size?: number
-    }
-}
-
-// ATTACK + MOVE pairs in a 50 part body.
-export const kMaxSize = 25;
-const kPairCost = BODYPART_COST[ATTACK] + BODYPART_COST[MOVE];
+// The smallest Wolf: one ATTACK and one MOVE, 130 energy and 6 ticks to
+// spawn, from the nearest spawn. Farm, Remote, Hub and Thorhub lay one
+// (suppress.ts suppressPup) as the first answer when the unarmed enemy
+// creeps in the room would outlast 500 ticks of the mission's fighters;
+// sized wolves (Wolf's memory.size) follow while that is still so. The
+// behaviour is Wolf's. Until 14 Nov 2026 the pup itself was sized.
 
 @register
 export class Pup extends Wolf {
     // As Mini: ahead of the civilian eggs, behind srcers.
     priority = 7;
 
-    // size ATTACK then size MOVE, so it keeps walking while it loses teeth.
-    static body(size: number): BodyPartConstant[] {
-        const n = Math.max(1, Math.min(kMaxSize, Math.floor(size)));
-        return [..._.times(n, () => ATTACK), ..._.times(n, () => MOVE)] as BodyPartConstant[];
-    }
+    static readonly body: BodyPartConstant[] = [ATTACK, MOVE];
 
-    // The nearest spawns whose room can afford the whole body; when none
-    // can, the largest room builds as much of it as its capacity allows.
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
-        const size = this.memory.size || 1;
-        const near = closeSpawns(spawns, this.mission.roomName) as StructureSpawn[];
-        const able = near.filter(s => s.room.energyCapacityAvailable >= size * kPairCost);
-        if (able.length) return [_.find(able, s => !s.spawning) || able[0], Pup.body(size)];
-        const best = _.max(spawns, s => s.room.energyCapacityAvailable);
-        if (!(best instanceof StructureSpawn)) return [null, []];
-        return [best, Pup.body(Math.floor(best.room.energyCapacityAvailable / kPairCost))];
+        const pool = closeSpawns(spawns, this.mission.roomName) as StructureSpawn[];
+        const spawn = _.find(pool, s => !s.spawning) || _.first(pool);
+        if (!spawn) return [null, []];
+        return [spawn, Pup.body];
     }
 }

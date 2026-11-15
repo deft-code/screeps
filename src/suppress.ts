@@ -1,6 +1,8 @@
 import type { Mission } from "mission";
 import { Micro } from "job.micro";
-import { kMaxSize as kPupMaxSize } from "job.pup";
+import { kWolfMaxSize, kWolfPairCost } from "job.wolf";
+// Registers the pup role (laid by name below).
+import "job.pup";
 import * as debug from "debug";
 
 // Answers to unarmed enemy creeps in a mission's room, shared by Farm and
@@ -18,8 +20,8 @@ export function roomEnemies(mission: Mission): Creep[] {
 }
 
 // Enemy creeps seen for kMicroEnemyTicks and none of them armed: one micro
-// (RANGED_ATTACK, MOVE; job.micro.ts) per lifetime. suppressPup adds pups
-// when that is not enough damage.
+// (RANGED_ATTACK, MOVE; job.micro.ts) per lifetime. suppressPup adds a pup
+// and wolves when that is not enough damage.
 export function suppressMicro(mission: Mission) {
     const room = mission.room;
     if (!room || room.hostiles.length || !roomEnemies(mission).length) return null;
@@ -30,10 +32,9 @@ export function suppressMicro(mission: Mission) {
 
 // The time the room's fighters get to wear every unarmed enemy down to 0.
 const kKillTicks = 500;
-// Ticks between pup eggs while the room is still short (mission.ts clamps a
+// Ticks between pup and sized wolf eggs while the room is still short (mission.ts clamps a
 // pace to 100 anyway).
 const kPupPace = 100;
-const kPupPairCost = BODYPART_COST[ATTACK] + BODYPART_COST[MOVE];
 
 // What an enemy heals a tick at range 1: its active HEAL parts, boosts counted.
 function healPower(e: Creep): number {
@@ -52,28 +53,30 @@ export function suppressNeed(mission: Mission): number {
     return _.sum(enemies, e => e.hits) / kKillTicks + _.sum(enemies, healPower);
 }
 
-// Damage a tick of the mission's micros and pups, eggs and hatches included
-// (a pup egg at the size it was laid with).
+// Damage a tick of the mission's micros, pups and wolves, eggs and hatches
+// included (a wolf egg at the size it was laid with, a stock wolf egg at 0).
 export function suppressPower(mission: Mission): number {
     const all = (role: string) => [...mission.roleCreeps(role), ...mission.roleHatches(role), ...mission.roleEggs(role)];
-    const micro = all("micro").length * RANGED_ATTACK_POWER;
-    const pup = _.sum(all("pup"), p => {
+    const melee = _.sum([...all("pup"), ...all("wolf")], p => {
         const c = p.c;
-        const parts = c && !c.spawning ? c.getActiveBodyparts(ATTACK) : p.memory.size || 1;
-        return parts * ATTACK_POWER;
+        if (c && !c.spawning) return c.getActiveBodyparts(ATTACK);
+        return p.role === "pup" ? 1 : p.memory.size || 0;
     });
-    return micro + pup;
+    return all("micro").length * RANGED_ATTACK_POWER + melee * ATTACK_POWER;
 }
 
 // Non-hostile harassment (dismantlers, declaimers, healers; 14 Nov 2026:
 // Robalian's 25-WORK demolisher and two 19-CLAIM declaimers in W4N1, 12,600
-// hits against one micro's 10 a tick): once the micro is out (or on its
-// way) and the micros and pups together deal less than suppressNeed, one
-// pup (job.pup.ts) per kPupPace ticks, sized to the whole shortfall or as
-// much of it as the largest spawn room affords, until they deal enough.
-// None with an armed hostile in the room: that is the guard and wolf ramp.
-// Until that date: three pups per lifetime, each half the enemies' heal
-// power, and none against enemies without HEAL.
+// hits against one micro's 10 a tick). Once the micro is due and the
+// mission's fighters deal less than suppressNeed, three steps, one egg per
+// kPupPace ticks, the shortfall measured afresh at each:
+//   1. a pup (job.pup.ts: ATTACK, MOVE, quick to spawn);
+//   2. a wolf (job.wolf.ts memory.size) with a third of the shortfall;
+//   3. a second wolf with all of what is still short (the other two thirds).
+// Three at most; one that dies is laid again. None with an armed hostile in
+// the room: that is the guard and wolf ramp. Until that date: three pups
+// per lifetime, each half the enemies' heal power, and none against enemies
+// without HEAL.
 export function suppressPup(mission: Mission) {
     const room = mission.room;
     if (!room || room.hostiles.length) return null;
@@ -81,13 +84,21 @@ export function suppressPup(mission: Mission) {
     const need = suppressNeed(mission);
     const short = need - suppressPower(mission);
     if (short <= 0) return null;
+    const have = (role: string) => [...mission.roleCreeps(role), ...mission.roleHatches(role), ...mission.roleEggs(role)];
+    if (!have("pup").length) return mission.paceCreeps("pup", kPupPace);
+
+    const sized = have("wolf").filter(w => w.memory.size).length;
+    if (sized >= 2 || mission.hasEgg("wolf")) return null;
+    // Its own pace key: the guard and wolf ramp's `wolf` pace is left alone.
+    const when = mission.memory.when = mission.memory.when || {};
+    if (when.swolf && when.swolf + kPupPace >= Game.time) return null;
     const cap = _.max(_.map(Game.spawns, s => s.room.energyCapacityAvailable)) || 0;
-    const size = Math.min(Math.ceil(short / ATTACK_POWER), Math.floor(cap / kPupPairCost), kPupMaxSize);
+    const want = Math.ceil((sized ? short : short / 3) / ATTACK_POWER);
+    const size = Math.min(want, Math.floor(cap / kWolfPairCost), kWolfMaxSize);
     if (size < 1) return null;
-    const egg = mission.paceCreeps("pup", kPupPace);
-    if (egg) {
-        Memory.creeps[egg.name].size = size;
-        debug.log(mission.name, "pup", egg.name, "size", size, "short", Math.round(short), "of", Math.round(need), "a tick in", room.name);
-    }
+    when.swolf = Game.time;
+    const egg = mission.layEgg("wolf");
+    Memory.creeps[egg.name].size = size;
+    debug.log(mission.name, "wolf", egg.name, "size", size, "short", Math.round(short), "of", Math.round(need), "a tick in", room.name);
     return egg;
 }
