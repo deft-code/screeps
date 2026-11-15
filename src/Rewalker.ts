@@ -437,12 +437,17 @@ export interface WalkOptions {
     // over and over (Nov 2026). Not the default: a pocket behind an exit is
     // only reached through the next room.
     stayInRoom?: boolean
+    // Combat aversion (15 Nov 2026): plan around the armed hostile creeps
+    // in sight (AverseSpec, applyAverse) instead of only paying a little
+    // more near them. null (the default) is the walk every creep had before.
+    averse?: AverseSpec | null
 }
 
 export const kDefaultWalkOptions: Readonly<Required<WalkOptions>> = Object.freeze({
     ignoreSK: false,
     chaseRepath: 0,
     stayInRoom: false,
+    averse: null,
 })
 
 // `opts` filled out with the defaults; the defaults themselves for null.
@@ -452,7 +457,114 @@ export function walkOptions(opts?: WalkOptions | null): Required<WalkOptions> {
         ignoreSK: opts.ignoreSK ?? kDefaultWalkOptions.ignoreSK,
         chaseRepath: opts.chaseRepath ?? kDefaultWalkOptions.chaseRepath,
         stayInRoom: opts.stayInRoom ?? kDefaultWalkOptions.stayInRoom,
+        averse: opts.averse ?? kDefaultWalkOptions.averse,
     }
+}
+
+// ---- combat aversion (WalkOptions.averse, 15 Nov 2026) ----
+//
+// A civilian that must work beside armed creeps (the vulture and skvulture
+// looting a fight's leftovers) cannot afford the ordinary matrix's few
+// points round a hostile (calcMatrix: matrixAvoid range 4/2): a pile worth
+// the detour is always worth the shot. An averse walk plans on a matrix
+// with a layer per threat (applyAverse):
+//   avert   the ordinary walk: tiles within `block` of a threat are
+//           obstacles (0xff), the ring out to `flee` costs kAverseNear more
+//           and the ring out to `soft` kAverseSoft more.
+//   flee    the stiff variant: the `block` rings cost kAverseStiff (plus
+//           kAverseStiffStep a ring further in) instead of closing, so a
+//           creep already inside one can still plan its way out. Used by
+//           fleeWalk, and by any averse search that starts inside a block
+//           ring (_search).
+// A threat is an armed hostile creep in sight (threats()): "ranged" with a
+// working RANGED_ATTACK part (Source Keepers have both, so they are
+// ranged), "melee" with ATTACK only. Unarmed creeps and dismantlers are no
+// threat. AverseSpec.keepers says whether Source Keepers count.
+//
+// The bands (kAverseRanged, kAverseMelee) also drive the creep-side helper
+// (averse.ts averseStep): within `replan` the job picks its target again on
+// a fresh plan, within `flee` it flees to `fleeTo`.
+export interface AverseSpec {
+    // Source Keepers count as (ranged) threats.
+    keepers: boolean
+}
+
+// Which matrix an averse search uses (see above).
+export type AverseMode = "avert" | "flee"
+
+export interface ThreatRanges {
+    // Obstacle (avert) or stiff (flee) within this range.
+    block: number
+    // A creep this close flees (averseStep); kAverseNear is added up to it.
+    flee: number
+    // A creep this close picks its target again on a fresh plan (averseStep).
+    replan: number
+    // The flee search's range: it ends at least this far from the threat.
+    fleeTo: number
+    // kAverseSoft is added up to this range.
+    soft: number
+}
+
+// A ranged threat hits at 3.
+export const kAverseRanged: Readonly<ThreatRanges> = Object.freeze({ block: 3, flee: 4, replan: 5, fleeTo: 6, soft: 6 })
+// A melee threat hits at 1 and closes 1 a tick.
+export const kAverseMelee: Readonly<ThreatRanges> = Object.freeze({ block: 1, flee: 2, replan: 3, fleeTo: 4, soft: 4 })
+// Added to a tile out to `soft`: dear enough that a short detour wins.
+export const kAverseSoft = 20
+// Added to a tile in the flee band (past `block`, up to `flee`): a creep
+// that steps there flees at once, so a path through it is worth a long way
+// round. Not an obstacle: a goal may only be reachable that way.
+export const kAverseNear = 60
+// The flee matrix's `block` rings: kAverseStiff at the edge, kAverseStiffStep
+// more per ring in. Under the 254 clamp with swamp underneath.
+export const kAverseStiff = 100
+export const kAverseStiffStep = 30
+// averseViable checks the tiles of a goal up to this range; a wider goal
+// is left to the search.
+const kAverseGoalCheck = 3
+// Step.walkTo checks this many tiles of a stored path against the block
+// rings before following it.
+const kAverseLookahead = 8
+
+// An armed hostile creep in sight and how it hits.
+export interface Threat {
+    creep: Creep
+    ranged: boolean
+}
+
+export function threatRanges(t: Threat): Readonly<ThreatRanges> {
+    return t.ranged ? kAverseRanged : kAverseMelee
+}
+
+// What a matrix is built for: the keeper layer left out (ignoreSK), and the
+// averse layer (null: none) with or without the keepers. getMatrix and the
+// callbacks take a plain boolean as before (ignoreSK, no averse layer).
+export interface MatSpec {
+    ignoreSK: boolean
+    averse: AverseMode | null
+    keepers: boolean
+}
+
+function toMatSpec(spec: boolean | MatSpec | undefined): MatSpec {
+    if (typeof spec === 'object') return spec
+    return { ignoreSK: !!spec, averse: null, keepers: false }
+}
+
+// The per-tick cache key (Rewalker._cache) of a room's matrix: the room
+// name, then one part per option that changes the matrix, each left out at
+// its default:
+//   <room>[SK][|avert|flee[K]][+danger]
+// "SK" only for a keeper room built without its keeper layer, the averse
+// part only while the room holds a threat of that spec (otherwise the walk
+// shares the plain matrix), "K" when keepers count, "+danger" for
+// dangerMatrix. The cache is dropped every tick, so a matrix laid round
+// this tick's hostile positions is never read on another.
+export function matrixKey(roomName: string, ignoreSK: boolean, averse: AverseMode | null, keepers: boolean, danger = false): string {
+    let key = roomName
+    if (ignoreSK) key += kSKlessSuffix
+    if (averse) key += '|' + averse + (keepers ? 'K' : '')
+    if (danger) key += kDangerSuffix
+    return key
 }
 
 export function drawGoal(pos: RoomPosition, color: string, goal: Goal) {
@@ -777,15 +889,26 @@ export class Rewalker {
     // Return index of plan destination or ERR_* constant.
     // `opts` (planWalk and walkTo): how the walk is planned and followed
     // (WalkOptions); null is all defaults.
+    // An averse walk (WalkOptions.averse) searches only the goals it can
+    // stand at (averseViable) and answers ERR_NO_PATH when there are none;
+    // the index returned is still into `goals`.
     planWalk(c: Creep | PowerCreep, goals: Goal[], opts: WalkOptions | null = null): number {
-        const step = new Step(c, c.pos, 1, this, walkOptions(opts))
+        const o = walkOptions(opts)
+        const step = new Step(c, c.pos, 1, this, o)
+        let index: number[] | null = null
+        if (o.averse) {
+            const averse = o.averse
+            index = _.range(goals.length).filter(i => this.averseViable(goals[i], averse))
+            if (!index.length) return ERR_NO_PATH
+            goals = index.map(i => goals[i])
+        }
         const clean = goals.map(cleanGoal)
         const [i, path] = step.planSteps(c.pos, clean, CREEP_LIFE_TIME)
         step.path = path
         if (i < OK) return i
         step.goal = goals[i]
         step.store()
-        return i
+        return index ? index[i] : i
     }
 
     // Walk creep to destination at range.
@@ -850,14 +973,31 @@ export class Rewalker {
         return this._matCache.matrixes
     }
 
-    // The room's matrix for this tick. With `ignoreSK` a keeper room's
-    // matrix is built without its keeper layer (applyKeepers) and cached
-    // apart, under the room name plus kSKlessSuffix; any other room answers
-    // its one ordinary matrix either way.
-    getMatrix(roomName: string, ignoreSK = false): CostMatrix {
-        if (ignoreSK && !this.isKeeperRoom(roomName)) return this.getMatrix(roomName)
+    // The room's matrix for this tick. `spec` is a MatSpec, or a boolean
+    // for ignoreSK alone. With ignoreSK a keeper room's matrix is built
+    // without its keeper layer (applyKeepers) and cached apart; any other
+    // room answers its one ordinary matrix either way. With an averse mode
+    // and threats of that spec in the room (threats), a copy of that matrix
+    // gets the averse layer (applyAverse); a room without one answers the
+    // plain matrix. Every variant is cached for the tick under matrixKey.
+    getMatrix(roomName: string, spec: boolean | MatSpec = false): CostMatrix {
+        const ms = toMatSpec(spec)
+        const ignoreSK = ms.ignoreSK && this.isKeeperRoom(roomName)
+        if (ms.averse) {
+            const threats = this.threats(roomName, ms.keepers)
+            if (threats.length) {
+                const key = matrixKey(roomName, ignoreSK, ms.averse, ms.keepers)
+                let mat = this._cache.get(key)
+                if (!mat) {
+                    mat = this.getMatrix(roomName, ignoreSK).clone()
+                    this.applyAverse(mat, roomName, threats, ms.averse)
+                    this._cache.set(key, mat)
+                }
+                return mat
+            }
+        }
         const cache = this._cache
-        const key = ignoreSK ? roomName + kSKlessSuffix : roomName
+        const key = matrixKey(roomName, ignoreSK, null, false)
         let mat = cache.get(key)
         if (!mat) {
             const info = this._getRoomInfo(roomName)
@@ -884,6 +1024,165 @@ export class Rewalker {
         const info = this._getRoomInfo(roomName)
         if (info && (info.lairs || info.sk.xys.length > 0)) return true
         return this.blindSKInfo(roomName).xys.length > 0
+    }
+
+    // The matrix key getMatrix(roomName, spec) uses this tick (matrixKey),
+    // for the console: whether a walk shares the plain matrix or gets an
+    // averse one.
+    matrixKeyFor(roomName: string, spec: boolean | MatSpec = false): string {
+        const ms = toMatSpec(spec)
+        const ignoreSK = ms.ignoreSK && this.isKeeperRoom(roomName)
+        const averse = ms.averse && this.threats(roomName, ms.keepers).length ? ms.averse : null
+        return matrixKey(roomName, ignoreSK, averse, averse ? ms.keepers : false)
+    }
+
+    _threatCache = {
+        time: -1,
+        threats: new Map<string, Threat[]>(),
+    }
+
+    // The threats (see AverseSpec) in sight in a room this tick: armed
+    // hostile creeps, Source Keepers only with `keepers`. [] without vision.
+    threats(roomName: string, keepers: boolean): Threat[] {
+        if (this._threatCache.time !== Game.time) {
+            this._threatCache.time = Game.time
+            this._threatCache.threats = new Map()
+        }
+        const key = keepers ? roomName + 'K' : roomName
+        let ret = this._threatCache.threats.get(key)
+        if (ret) return ret
+        ret = []
+        const room = Game.rooms[roomName]
+        if (room) {
+            for (const h of room.find(FIND_HOSTILE_CREEPS)) {
+                if (this.isAllied(h)) continue
+                if (!keepers && h.owner.username === kKeeperUser) continue
+                const ranged = h.getActiveBodyparts(RANGED_ATTACK) > 0
+                if (ranged || h.getActiveBodyparts(ATTACK) > 0) ret.push({ creep: h, ranged })
+            }
+        }
+        this._threatCache.threats.set(key, ret)
+        return ret
+    }
+
+    // Is `pos` within band `band` (ThreatRanges) of a threat in its room?
+    inThreatBand(pos: RoomPosition, keepers: boolean, band: keyof ThreatRanges): boolean {
+        return _.any(this.threats(pos.roomName, keepers), t => pos.getRangeTo(t.creep) <= threatRanges(t)[band])
+    }
+
+    // The averse layer (see AverseSpec) over `mat`: per tile the highest
+    // weight any threat puts there, so overlapping rings do not stack.
+    // Terrain walls and 0xff tiles stay as they are; an empty tile is
+    // priced as matrixAvoid prices it (2 plain, 10 swamp) before the add.
+    applyAverse(mat: CostMatrix, roomName: string, threats: Threat[], mode: AverseMode) {
+        const layer = new Uint8Array(2500)
+        for (const t of threats) {
+            const r = threatRanges(t)
+            const { x: tx, y: ty } = t.creep.pos
+            for (let dx = -r.soft; dx <= r.soft; dx++) {
+                const x = tx + dx
+                if (x < 0 || x > 49) continue
+                for (let dy = -r.soft; dy <= r.soft; dy++) {
+                    const y = ty + dy
+                    if (y < 0 || y > 49) continue
+                    const d = Math.max(Math.abs(dx), Math.abs(dy))
+                    let v: number
+                    if (d <= r.block) {
+                        v = mode === "avert" ? 0xff : Math.min(254, kAverseStiff + (r.block - d) * kAverseStiffStep)
+                    } else if (d <= r.flee) {
+                        v = kAverseNear
+                    } else {
+                        v = kAverseSoft
+                    }
+                    const i = x * 50 + y
+                    if (v > layer[i]) layer[i] = v
+                }
+            }
+        }
+        const terrain = Game.map.getRoomTerrain(roomName)
+        for (let i = 0; i < 2500; i++) {
+            const v = layer[i]
+            if (!v) continue
+            const x = Math.floor(i / 50)
+            const y = i % 50
+            const tile = terrain.get(x, y)
+            if (tile & TERRAIN_MASK_WALL) continue
+            let w = mat.get(x, y)
+            if (w === 0xff) continue
+            if (v === 0xff) {
+                mat.set(x, y, 0xff)
+                continue
+            }
+            if (w === 0) w = (tile & TERRAIN_MASK_SWAMP ? 10 : 2)
+            mat.set(x, y, Math.min(254, w + v))
+        }
+    }
+
+    // Can an averse walk end at `goal` now? Only when some tile it may end
+    // on (a terrain floor tile within the goal's range) lies beyond every
+    // threat's flee band: the block rings are closed to the search, and a
+    // creep that stands in the flee band flees at once (averseStep), so a
+    // goal reachable only from there would have it come and go. A goal in
+    // a room out of sight or without threats is viable; one wider than
+    // kAverseGoalCheck is left to the search.
+    averseViable(goal: Goal, spec: AverseSpec): boolean {
+        const threats = this.threats(goal.pos.roomName, spec.keepers)
+        if (!threats.length || goal.range > kAverseGoalCheck) return true
+        const terrain = Game.map.getRoomTerrain(goal.pos.roomName)
+        const { x: gx, y: gy } = goal.pos
+        for (let x = Math.max(0, gx - goal.range); x <= Math.min(49, gx + goal.range); x++) {
+            for (let y = Math.max(0, gy - goal.range); y <= Math.min(49, gy + goal.range); y++) {
+                if (terrain.get(x, y) & TERRAIN_MASK_WALL) continue
+                const clear = _.all(threats, t =>
+                    Math.max(Math.abs(t.creep.pos.x - x), Math.abs(t.creep.pos.y - y)) > threatRanges(t).flee)
+                if (clear) return true
+            }
+        }
+        return false
+    }
+
+    // Flee the threats in the creep's room (AverseSpec): a PathFinder flee
+    // search on the stiff (flee) matrices to `fleeTo` of each threat, or
+    // with `out` to one past `soft` (out of every ring, for a creep that
+    // waits for a target to clear), and one step of it. In the creep's room
+    // alone unless that finds no complete flight; then two rooms at most,
+    // never into an unsafe one (unsafeRoom). Nothing is stored: the caller
+    // drops the stored walk. A direction when it stepped, ERR_NOT_FOUND
+    // with no threat in the room, ERR_NO_PATH when the search found no
+    // step (cornered, or already out), else the move's error.
+    fleeWalk(c: Creep | PowerCreep, spec: AverseSpec, ignoreSK = false, out = false): WalkReturnCode {
+        const threats = this.threats(c.pos.roomName, spec.keepers)
+        if (!threats.length) return ERR_NOT_FOUND
+        const goals = threats.map(t => {
+            const r = threatRanges(t)
+            return { pos: t.creep.pos, range: out ? r.soft + 1 : r.fleeTo }
+        })
+        const [plainCost, swampCost] = kTerrainCosts[moveTerrain(c)]
+        const ms: MatSpec = { ignoreSK, averse: "flee", keepers: spec.keepers }
+        // The creep's own room first: a flight over the exit has the job
+        // walk straight back in past the same threat. The next room only
+        // when the room itself has no way out.
+        const search = (maxRooms: number) => PathFinder.search(c.pos, goals, {
+            flee: true,
+            plainCost,
+            swampCost,
+            maxRooms,
+            maxOps: 2000,
+            roomCallback: roomName => roomName === c.pos.roomName ? this.getMatrix(roomName, ms)
+                : maxRooms > 1 && !this.unsafeRoom(roomName) ? this.getMatrix(roomName, ms) : false,
+        })
+        let ret = search(1)
+        if (!ret.path.length || ret.incomplete) {
+            const wide = search(2)
+            if (wide.path.length && (!wide.incomplete || !ret.path.length)) ret = wide
+        }
+        const next = ret.path[0]
+        if (!next) return ERR_NO_PATH
+        Path.draw([c.pos, ...ret.path], { stroke: 'yellow', lineStyle: 'dashed' })
+        const dir = getDirectionTo(c.pos, next)
+        if (!dir) return ERR_NO_PATH
+        const err = c.move(dir)
+        return err === OK ? dir : err
     }
 
     calcMatrix(room: Room, mat: CostMatrix) {
@@ -1225,8 +1524,8 @@ export class Rewalker {
         return this.roomCallbackFor(false)
     }
 
-    roomCallbackFor(ignoreSK: boolean): (roomName: string) => boolean | CostMatrix {
-        return roomName => this.getMatrix(roomName, ignoreSK)
+    roomCallbackFor(spec: boolean | MatSpec): (roomName: string) => boolean | CostMatrix {
+        return roomName => this.getMatrix(roomName, spec)
     }
 
     // Creep-free path plans through the same route and cost matrices a
@@ -1265,15 +1564,23 @@ export class Rewalker {
     // `goals` must already be clean.
     // With `stayInRoom` (WalkOptions) and every goal in the start room, that
     // room is the only one searched.
-    _search(from: RoomPosition, goals: Goal[], terrain: MoveTerrain, maxCost?: number, ignoreSK = false, stayInRoom = false): PlanResult {
+    // With `averse` (WalkOptions) every room is searched on its averse
+    // matrix (getMatrix's MatSpec): the avert one, or the stiff flee one
+    // when `from` lies inside a block ring, where every neighbour would be
+    // closed and the search could not leave the start tile.
+    _search(from: RoomPosition, goals: Goal[], terrain: MoveTerrain, maxCost?: number, ignoreSK = false, stayInRoom = false,
+        averse: AverseSpec | null = null): PlanResult {
         const [plainCost, swampCost] = kTerrainCosts[terrain]
         const rooms = this.getRouteDist(from.roomName, goals[0].pos.roomName)
         const maxOps = Math.min(kMaxOps, kOpsPerRoom * rooms)
         const oneRoom = stayInRoom && _.all(goals, g => g.pos.roomName === from.roomName)
+        const spec: boolean | MatSpec = averse
+            ? { ignoreSK, averse: this.inThreatBand(from, averse.keepers, "block") ? "flee" : "avert", keepers: averse.keepers }
+            : ignoreSK
         let ret = PathFinder.search(from, goals, {
             roomCallback: oneRoom
-                ? roomName => roomName === from.roomName ? this.getMatrix(roomName, ignoreSK) : false
-                : this.restrictedRoomCallback(from, goals, ignoreSK),
+                ? roomName => roomName === from.roomName ? this.getMatrix(roomName, spec) : false
+                : this.restrictedRoomCallback(from, goals, spec),
             plainCost,
             swampCost,
             maxCost,
@@ -1289,7 +1596,7 @@ export class Rewalker {
         // W18S6 (Oct 2026).
         if (ret.incomplete && rooms > 4 && ret.ops < maxOps) {
             const open = PathFinder.search(from, goals, {
-                roomCallback: this.unsafeRoomCallback(ignoreSK),
+                roomCallback: this.unsafeRoomCallback(spec),
                 plainCost,
                 swampCost,
                 maxCost,
@@ -1319,18 +1626,20 @@ export class Rewalker {
     }
 
     // Every room but the unsafe ones (unsafeRoom): the fallback of _search.
-    unsafeRoomCallback(ignoreSK: boolean): (roomName: string) => boolean | CostMatrix {
-        return roomName => this.unsafeRoom(roomName) ? false : this.getMatrix(roomName, ignoreSK)
+    unsafeRoomCallback(spec: boolean | MatSpec): (roomName: string) => boolean | CostMatrix {
+        return roomName => this.unsafeRoom(roomName) ? false : this.getMatrix(roomName, spec)
     }
 
     // The matrix of an unsafe room for a walk passing through it: the
-    // room's own matrix with every tile that is not a wall or an obstacle
-    // raised to kDangerTile. Cached beside the plain one.
-    dangerMatrix(roomName: string, ignoreSK = false): CostMatrix {
-        const key = roomName + (ignoreSK ? kSKlessSuffix : '') + kDangerSuffix
+    // room's own matrix (for `spec`, averse layer included) with every tile
+    // that is not a wall or an obstacle raised to kDangerTile. Cached beside
+    // the one it is built from, under its key plus kDangerSuffix
+    // (matrixKey).
+    dangerMatrix(roomName: string, spec: boolean | MatSpec = false): CostMatrix {
+        const key = this.matrixKeyFor(roomName, spec) + kDangerSuffix
         let mat = this._cache.get(key)
         if (mat) return mat
-        const base = this.getMatrix(roomName, ignoreSK)
+        const base = this.getMatrix(roomName, spec)
         const terrain = Game.map.getRoomTerrain(roomName)
         mat = new PathFinder.CostMatrix()
         for (let x = 0; x < 50; x++) {
@@ -1350,18 +1659,18 @@ export class Rewalker {
     // The matrix for `roomName` in a walk from `pos` to `goals`: the plain
     // one for the start room, a goal room or any safe room; the danger one
     // (dangerMatrix) for an unsafe room the walk would only cross.
-    walkMatrix(roomName: string, pos: RoomPosition, goals: Goal[], ignoreSK: boolean): CostMatrix {
+    walkMatrix(roomName: string, pos: RoomPosition, goals: Goal[], spec: boolean | MatSpec): CostMatrix {
         if (roomName !== pos.roomName && !_.any(goals, g => g.pos.roomName === roomName) && this.unsafeRoom(roomName)) {
-            return this.dangerMatrix(roomName, ignoreSK)
+            return this.dangerMatrix(roomName, spec)
         }
-        return this.getMatrix(roomName, ignoreSK)
+        return this.getMatrix(roomName, spec)
     }
 
-    restrictedRoomCallback(pos: RoomPosition, goals: Goal[], ignoreSK = false): (roomName: string) => boolean | CostMatrix {
+    restrictedRoomCallback(pos: RoomPosition, goals: Goal[], spec: boolean | MatSpec = false): (roomName: string) => boolean | CostMatrix {
         // Short distance walks don't usually exceed the 16 room limit: any
         // room may be searched, unsafe ones at danger weight (walkMatrix).
         if (this.getRouteDist(pos.roomName, goals[0].pos.roomName) <= 4) {
-            return roomName => this.walkMatrix(roomName, pos, goals, ignoreSK)
+            return roomName => this.walkMatrix(roomName, pos, goals, spec)
         }
 
         const set = new Set<string>()
@@ -1374,7 +1683,7 @@ export class Rewalker {
         }
         return roomName => {
             if (!set.has(roomName)) return false
-            return this.walkMatrix(roomName, pos, goals, ignoreSK)
+            return this.walkMatrix(roomName, pos, goals, spec)
         }
     }
 }
@@ -1509,8 +1818,28 @@ class Step {
         return Math.random() < p
     }
 
+    // An averse walk (WalkOptions.averse) whose path ahead crosses a block
+    // ring of this tick's threats: the stored path was planned before they
+    // stood there.
+    averseBlocked(averse: AverseSpec): boolean {
+        let n = 0
+        for (const p of this.path.it()) {
+            if (++n > kAverseLookahead) break
+            if (p.isEqualTo(this.creep.pos)) continue
+            if (this.rewalker.inThreatBand(p, averse.keepers, "block")) return true
+        }
+        return false
+    }
+
     walkTo(): WalkReturnCode {
         //console.log(Game.time, "start walkTo", this.creep.pos, this.path.first, this.path.second);
+        const averse = this.opts.averse
+        if (averse) {
+            // A destination no averse walk can end at is not walked to:
+            // the caller hears ERR_NO_PATH and picks again or waits.
+            if (!this.rewalker.averseViable(this.goal, averse)) return ERR_NO_PATH
+            if (this.averseBlocked(averse)) return this.replan(cleanGoal(this.goal))
+        }
         if (this.chasing()) {
             return this.replan(cleanGoal(this.goal))
         }
@@ -1647,7 +1976,8 @@ class Step {
     // Whether the creep can arrive in time is the job's call, not the
     // walk's.
     planSteps(pos: RoomPosition, goals: Array<Goal>, maxCost: number): [number, Path] {
-        const ret = this.rewalker._search(pos, goals, moveTerrain(this.creep), maxCost, this.opts.ignoreSK, this.opts.stayInRoom)
+        const ret = this.rewalker._search(pos, goals, moveTerrain(this.creep), maxCost, this.opts.ignoreSK, this.opts.stayInRoom,
+            this.opts.averse)
         this.incomplete = ret.incomplete
 
         // A walk that starts and ends in one room should stay in it. Leaving
@@ -1774,7 +2104,7 @@ class RoomInfo {
         if (this.needMat) {
             this.needMat = false
             const mat = this.newMatrix(room.name, rewalker)
-            rewalker._cache.set(room.name, mat)
+            rewalker._cache.set(matrixKey(room.name, false, null, false), mat)
         }
     }
 

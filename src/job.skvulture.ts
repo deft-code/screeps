@@ -4,6 +4,8 @@ import { register, Task2Ret } from "mycreep";
 import { closeSpawns } from "spawnold";
 import { combatCarrier } from "spawn";
 import { roomCenterPos } from "intel";
+import { AverseSpec, WalkOptions } from "Rewalker";
+import { averseHold, averseStep, averseViable } from "averse";
 
 // Source Keeper room scavenger for the SK farm (ms.skfarm.ts): the hauler
 // that follows the Skhunter (job.skhunter.ts) around and picks the room
@@ -13,10 +15,17 @@ import { roomCenterPos } from "intel";
 // mission's home room (else the spawns nearest the mission room), only
 // when that room has the whole cost in hand.
 //
+// It walks averse (Rewalker WalkOptions.averse, averse.ts) to every armed
+// hostile, Source Keepers included (kSkvultureAverse): no walk of it ends or
+// passes within 3 of a keeper or ranged hostile, 1 of a melee one. Since
+// 15 Nov 2026; until then only the flee below kept it off them.
+//
 // Each tick, in order:
-//   flee    a keeper, or an armed non-keeper enemy, within kFleeRange: step
-//           away until every one is kFleeRange + 1 off (idleFlee), nothing
-//           else this tick.
+//   flee    averseStep: within 4 of a keeper or ranged hostile (2 of a
+//           melee one) flee to 6 (4) on a PathFinder flee search, nothing
+//           else this tick; within 5 (3) drop the stored walk so the next
+//           one is planned on this tick's positions. (Until 15 Nov 2026:
+//           idleFlee to 5 from anything within 4.)
 //   home    full, or under kRetireTTL ticks to live: carry the load home
 //           (JobCreep.unloadHome: storage, terminal, else a container; a
 //           home with nowhere to put it gets the load dropped at its
@@ -33,10 +42,17 @@ import { roomCenterPos } from "intel";
 //           Only then is a new one picked: the largest (lootOf: a pile's
 //           energy, a tombstone's lootable store) of the mission room's
 //           energy piles and tombstones with loot. A bigger pile appearing
-//           elsewhere does not change its mind.
+//           elsewhere does not change its mind. Since 15 Nov 2026 a locked
+//           target no averse walk can end beside (a keeper's tombstone or
+//           pile inside a live keeper's rings) gives way to the largest one
+//           that can; with none it stays locked and the vulture waits out
+//           of every ring (averseHold) until the hunter has killed the
+//           keeper.
 //   follow  nothing to loot: within kFollowRange of the mission's Skhunter,
 //           else within kCenterRange of the mission room's centre
-//           (intel.center, roomCenterPos).
+//           (intel.center, roomCenterPos). A hunter beside a live keeper
+//           cannot be tailed that close: the vulture waits out of every
+//           ring (averseHold) instead.
 // After all of that, outside the home room, idleNom takes whatever energy
 // lies within reach (after()).
 //
@@ -50,10 +66,16 @@ import { roomCenterPos } from "intel";
 // does, so the walk to a pile beside a lair is the straight one. Going home
 // or retiring the layer is back on (avoidKeepers(true)), so that walk goes
 // around the lairs; each switch drops the cached path. The flee is its own
-// search.
+// search, on the same keeper layer setting. The live keepers' averse rings
+// replace the remembered keeper tiles while looting; they do not add them
+// back.
 
-const kFleeRange = 4;
+// Every armed hostile, Source Keepers included.
+export const kSkvultureAverse: Readonly<AverseSpec> = Object.freeze({ keepers: true });
+const kSkvultureWalk: Readonly<WalkOptions> = Object.freeze({ averse: kSkvultureAverse });
 const kRetireTTL = 100;
+// A target the walk found no way to is left out of picks this long.
+const kSkipTicks = 20;
 const kFollowRange = 2;
 const kCenterRange = 3;
 const kUnits = 17;
@@ -90,7 +112,13 @@ export class Skvulture extends JobCreep {
         return [_.sample(ready), Skvulture.body];
     }
 
-    // Typed view of the prototype mixins this job leans on (idleFlee, keeper, idleNom).
+    // Every walk averse to every armed hostile, keepers included; ignoreSK
+    // still comes from memory.rewalksk (avoidKeepers).
+    walkOptions(): WalkOptions | null {
+        return kSkvultureWalk;
+    }
+
+    // Typed view of the prototype mixins this job leans on (idleNom).
     get cc(): CreepCarry {
         return this.c as CreepCarry;
     }
@@ -118,23 +146,12 @@ export class Skvulture extends JobCreep {
         return "wait";
     }
 
-    // Source Keepers in the current room.
-    get keepers(): Creep[] {
-        return (this.cc.room.enemies || []).filter(e => e.keeper);
-    }
-
     get full(): boolean {
         return this.c.store.getFreeCapacity() === 0;
     }
 
     get carrying(): number {
         return this.c.store.getUsedCapacity();
-    }
-
-    // Armed enemies other than keepers in the vulture's room: an unarmed
-    // hauler flees them like keepers.
-    get shooters(): Creep[] {
-        return (this.cc.room.hostiles || []).filter(h => !h.keeper);
     }
 
     // Walk home with the Rewalker's keeper layer on (the path goes around
@@ -151,12 +168,7 @@ export class Skvulture extends JobCreep {
 
     // One pass of the per-tick logic, in the order the header lists.
     decide(): Task2Ret {
-        const c = this.cc;
-        const threats = [...this.keepers, ...this.shooters];
-        if (_.any(threats, t => this.pos.inRangeTo(t, kFleeRange))) {
-            c.idleFlee(threats, kFleeRange + 1);
-            return "wait";
-        }
+        if (averseStep(this, kSkvultureAverse) === "flee") return "wait";
 
         const old = this.ticksToLive < kRetireTTL;
         if (this.unloadLatch(this.full || (old && this.carrying > 0))) {
@@ -195,19 +207,42 @@ export class Skvulture extends JobCreep {
         return "wait";
     }
 
-    // The locked target while its id is good, else a fresh pick (or null).
+    // Can an averse walk end beside `o` now (not inside a live keeper's or
+    // hostile's rings)?
+    static viable(o: Resource | Tombstone): boolean {
+        return averseViable(o.pos, 1, kSkvultureAverse);
+    }
+
+    // Target id -> the tick it may be picked again (loot). Heap only.
+    private skip = new Map<string, number>();
+
+    skipped(o: { id: string }): boolean {
+        const until = this.skip.get(o.id);
+        if (until === undefined) return false;
+        if (until > Game.time) return true;
+        this.skip.delete(o.id);
+        return false;
+    }
+
+    // The locked target while its id is good and it is viable, else a fresh
+    // pick among the viable ones (or null). A locked target that is good but
+    // not viable stays locked when nothing else is viable: loot() then
+    // waits out of the rings for it.
     target(): Resource | Tombstone | null {
         const mem = this.memory;
-        const kept = mem.vid ? Game.getObjectById(mem.vid) : null;
-        if (kept && Skvulture.lootOf(kept) > 0) return kept;
-        delete mem.vid;
-        delete mem.vkind;
+        let kept = mem.vid ? Game.getObjectById(mem.vid) : null;
+        if (kept && !(Skvulture.lootOf(kept) > 0)) kept = null;
+        if (kept && Skvulture.viable(kept)) return kept;
         const room = Game.rooms[this.mission.roomName];
-        if (!room) return null;
-        const piles = room.find(FIND_DROPPED_RESOURCES, { filter: r => r.resourceType === RESOURCE_ENERGY && r.amount > 0 });
-        const tombs = room.find(FIND_TOMBSTONES, { filter: t => Skvulture.tombLoot(t).length > 0 });
-        const all: (Resource | Tombstone)[] = [...piles, ...tombs];
-        if (!all.length) return null;
+        const piles = room ? room.find(FIND_DROPPED_RESOURCES, { filter: r => r.resourceType === RESOURCE_ENERGY && r.amount > 0 }) : [];
+        const tombs = room ? room.find(FIND_TOMBSTONES, { filter: t => Skvulture.tombLoot(t).length > 0 }) : [];
+        const all = ([...piles, ...tombs] as (Resource | Tombstone)[]).filter(o => !this.skipped(o) && Skvulture.viable(o));
+        if (!all.length) {
+            if (kept) return kept;
+            delete mem.vid;
+            delete mem.vkind;
+            return null;
+        }
         const pick = _.max(all, o => Skvulture.lootOf(o)) as Resource | Tombstone;
         mem.vid = pick.id;
         mem.vkind = pick instanceof Resource ? "pile" : "tomb";
@@ -248,9 +283,20 @@ export class Skvulture extends JobCreep {
     // Beside the target, take from it: pickup for a pile (no amount: it
     // takes what fits), withdraw one resource (tombResource) of what fits
     // for a tombstone; the lock holds, so the rest follows next tick.
+    // A target inside the rings (not viable): wait out of them. One the
+    // averse walk finds no way to (its only way in through a ring) loses
+    // the lock and is left out of picks for kSkipTicks.
     loot(target: Resource | Tombstone): Task2Ret {
         if (!this.pos.isNearTo(target)) {
-            this.moveTarget(target, 1);
+            if (!Skvulture.viable(target)) {
+                averseHold(this, kSkvultureAverse);
+                return "wait";
+            }
+            if (this.walkTo(target.pos, 1) === ERR_NO_PATH) {
+                this.skip.set(target.id, Game.time + kSkipTicks);
+                delete this.memory.vid;
+                delete this.memory.vkind;
+            }
             return "wait";
         }
         const c = this.c;
@@ -269,11 +315,17 @@ export class Skvulture extends JobCreep {
     }
 
     // Nothing to loot: stay with the mission's hunter, else near the
-    // mission room's centre.
+    // mission room's centre. A hunter fighting a keeper stands inside its
+    // rings: wait out of them.
     follow(): Task2Ret {
         const hunter = _.find(this.mission.roleCreeps("skhunter"), h => !!h.c);
         if (hunter) {
-            if (!this.pos.inRangeTo(hunter.pos, kFollowRange)) this.moveTarget(hunter, kFollowRange);
+            if (this.pos.inRangeTo(hunter.pos, kFollowRange)) return "wait";
+            if (!averseViable(hunter.pos, kFollowRange, kSkvultureAverse)) {
+                averseHold(this, kSkvultureAverse);
+                return "wait";
+            }
+            this.moveTarget(hunter, kFollowRange);
             return "wait";
         }
         const center = roomCenterPos(this.mission.roomName);

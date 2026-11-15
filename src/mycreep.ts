@@ -300,8 +300,9 @@ export class MyCreep extends TCreep implements MyBaseCreep {
 
     // walkOptions() with memory.rewalksk (keeper rooms without their keeper
     // layer: Skhunter and the others sent at the keepers set it) folded in
-    // as ignoreSK.
-    private walkOpts(): WalkOptions | null {
+    // as ignoreSK. Public for the helpers that plan or flee with the
+    // creep's options (averse.ts).
+    walkOpts(): WalkOptions | null {
         const opts = this.walkOptions();
         if (!this.memory.rewalksk) return opts;
         return { ...opts, ignoreSK: true };

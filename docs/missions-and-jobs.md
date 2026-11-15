@@ -136,6 +136,14 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               paceJobs(Wolf, max(1500 - thostiles, 350)) once memory.thostiles >= 300
                                                               (armed hostiles seen 300 consecutive ticks; team.ts suppressWolf);
                                                               paceJobs(Wolf, 1500) while an invader core stands;
+                                                              scavenge() (15 Nov 2026; Remote, ClaimedRemote and GrowFarm run it too): one Vulture
+                                                              (job.vulture.ts) per 1500 ticks (paceCreeps) while the room is in sight, has no armed hostile
+                                                              and the mission has no vulture (egg, hatch or creep), sized memory.size = lootEstimate's
+                                                              floor(energy / 100) CARRY+MOVE pairs (25 at most, capped by the largest spawn room), none under 1:
+                                                              trip = 50 x routes.dist(home, room); every dropped energy pile not beside a source decayed
+                                                              (ceil(amount/1000) a tick) over 7 trips (first arrival plus three round trips), every tombstone's
+                                                              energy decayed only for the part of that window after the tombstone is gone; containers and
+                                                              other resources not counted; status shows ` loot:<energy>/<size>` when non-zero;
                                                               paceJobs(Reserver, 550/ctrl spots) while someone else holds the reservation, no hostiles,
                                                               and living reservers' ttl*CLAIM < ticks left;
                                                               no farmers while that reservation has > 100 ticks left
@@ -146,7 +154,7 @@ Process                      run(): Priority; kill()           (process.ts)
          │   └─ Remote       @register  (ms.remote.ts)         "Remote <remote> <home> [spawn]"; port of team.ts teamRemote, phase 1. Extends Farm for
                                                               the suppress* rules but replaces run() and reserve():
                                                               [spawn] as Farm: the only room its creeps spawn from (Harvester/Trucker.spawn honour it too); idles `spawn-not-ready` without a spawn there;
-                                                              Scout while invisible; Mini/Guard/Wolf against enemies, hostiles, an invader core; reserve() is team.ts reserve():
+                                                              Scout while invisible; Mini/Guard/Wolf against enemies, hostiles, an invader core; Farm's scavenge() (Vulture); reserve() is team.ts reserve():
                                                               paceJobs(Reserver, 225), 450 once our reservation > 450 ticks, none above 1000, never faster than 500 / free tiles around the controller,
                                                               none while hostiles are present or the controller is owned (the Reserver job attacks
                                                               a foreign reservation itself), and none until a live harvester of the mission stands in the
@@ -512,11 +520,25 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 Laid by SkFarm.prospect() and Reactor.prospect(): paceNJobs(Prospector, 1, 1450) while wantProspector(room, home) (exported: no armed
          │                                                 non-keeper enemy, mineral left, a keeper tombstone within 5 of the mineral when the room has lairs, home under kMineralStock 50k of it)
          ├─ Skvulture @register            (job.skvulture.ts) per-tick logic in init() via decide()/perTick, start() "wait" (first init port, 14 Oct 2026); SK-room scavenger for the SK farm; combatCarrier of 17 pairs (1700) from the home room (else the nearest spawns), only with the
-         │                                                 full cost in hand; walks with memory.rewalksk while looting and with the keeper layer back on (cached path dropped) when carrying home or retiring (avoidKeepers). Each tick: flee (idleFlee to 5) while a keeper or an armed non-keeper enemy is within 4; full, or under 100 TTL with a
+         │                                                 full cost in hand; walks with memory.rewalksk while looting and with the keeper layer back on (cached path dropped) when carrying home or retiring (avoidKeepers); every walk averse
+         │                                                 (15 Nov 2026, kSkvultureAverse: Rewalker WalkOptions.averse with keepers counted, see movement.md). Each tick: averseStep (averse.ts): within 4 of a keeper or
+         │                                                 ranged hostile (2 of a melee one) flee to 6 (4) and nothing else, within 5 (3) the stored walk is dropped (until 15 Nov 2026: idleFlee to 5 from anything within 4); full, or under 100 TTL with a
          │                                                 load, carry it home (unloadHome, latched by memory.unload; dropAt the controller when home has no store); under 100 TTL and empty, wait
          │                                                 in the home room; else loot the locked target (memory.vid + vkind pile|tomb: pickup beside a pile; from a tombstone withdraw one resource a tick, the largest boost compound first, then energy; only energy and BOOSTS compounds, never thorium or raw minerals), re-picked only when
-         │                                                 the id goes bad (gone or nothing lootable) as the largest of the mission room's energy piles (by energy) and tombstones with loot (by lootable store); else follow the mission's Skhunter
-         │                                                 within 2, else sit within 3 of the room centre; outside home, after() idleNoms energy within reach. laid by SkFarm (paceNJobs(Skvulture, 1, 1450))
+         │                                                 the id goes bad (gone or nothing lootable) as the largest of the mission room's energy piles (by energy) and tombstones with loot (by lootable store); a locked target no averse walk can end
+         │                                                 beside (inside a live keeper's rings) gives way to the largest viable one, and with none it stays locked while the vulture waits out of every ring (averseHold);
+         │                                                 a target the walk finds no way to is skipped 20 ticks; else follow the mission's Skhunter
+         │                                                 within 2 (a hunter inside a keeper's rings: wait out of them), else sit within 3 of the room centre; outside home, after() idleNoms energy within reach. laid by SkFarm (paceNJobs(Skvulture, 1, 1450))
+         ├─ Vulture @register              (job.vulture.ts) remote-room scavenger (15 Nov 2026), laid by Farm.scavenge (Farm, GrowFarm, Remote, ClaimedRemote); per-tick logic in init() via decide()/perTick;
+         │                                                 combatCarrier of memory.size pairs (25 max) from the mission's spawn room, else the nearest spawns that afford it, else the largest room's size;
+         │                                                 every walk averse (kVultureAverse: keepers not counted). Each tick: averseStep (flee within 4/2 to 6/4; within 5/3 drop the target and pick
+         │                                                 again on a fresh plan, at most 2 searches a kind); memory.vdone: carry the load home, then recycleAt the origin spawn; under 2 trips + 50 TTL: done;
+         │                                                 full: unloadHome (latched; dropAt the controller without a store), memory.vtrips counts the loads; else the locked target (memory.vid/vkind) while
+         │                                                 it holds anything and is averse-viable, else a pick: energy piles (beside sources too) by planWalk (nearest by path), a pile under its step count
+         │                                                 dropped and planned again (5 searches max); then the tombstone with anything that decays first (by planWalk while hostiles are in the room);
+         │                                                 beside it pickup, or withdraw a tombstone's largest stack; a target with no walk to it is skipped 20 ticks. Nothing to take: with a load
+         │                                                 and nothing left in the room (not merely out of reach), done; else wait in the room out of every ring (averseHold), 50 ticks (memory.vwait), then done;
+         │                                                 home after a trip with the room in sight and empty: done. A pick that found loot but no walk is retried every 5 ticks. after(): swamp hop, else idleNom outside home
          ├─ Pup @register                  (job.pup.ts)    the smallest Wolf, [ATTACK, MOVE] from the nearest spawn; suppress.ts suppressPup (same missions): with no hostiles in the room and tenemies >= 50, while the micros, pups, coyotes and wolves (eggs included) deal less than the enemies' hits / 500 + their heal power (boosts counted) a tick, one egg per 100 ticks: a pup, then a Coyote (job.coyote.ts: Wolf with memory.size ATTACK + MOVE pairs) with size = ceil(shortfall / 3 / ATTACK_POWER), then a second sized to the whole remaining shortfall (sizes capped by the largest spawn room; three at most); armed hostiles are left to the guard and wolf ramp
          ├─ Wickone @register              (job.wickone.ts) AssaultOne's fighter (12 Nov 2026): Wicktwo on 2 TOUGH, 25 MOVE, 18 RANGED_ATTACK, 5 HEAL (5220): one tower's 600 lands
          │                                                 as 180 on the two XGHO2 TOUGH, under the 240 the five XLHO2 heals restore. Nothing else of its own.

@@ -18,7 +18,7 @@ Three generations of movement code exist. Only **Rewalker** is live.
 - `walkTo(creep, destPos, range=1, opts=null): WalkReturnCode` -> a `DirectionConstant`
   (1-8) when a move was issued, `OK` when already in range (and `_walk` memory
   is cleared), or an `ERR_*`. `opts` is a `WalkOptions` (`ignoreSK`,
-  `chaseRepath`; every field optional, null = `kDefaultWalkOptions`, filled out
+  `chaseRepath`, `stayInRoom`, `averse`; every field optional, null = `kDefaultWalkOptions`, filled out
   by `walkOptions(opts)`). Nobody but the Rewalker's own callers passes it by
   hand: `MyBaseCreep.walkOptions()` is what a creep wants (null in `MyCreep`
   and `MyPowerCreep`; the fighters Guard, Wolf, Micro, Skhunter, Wicktwo and
@@ -35,7 +35,8 @@ Three generations of movement code exist. Only **Rewalker** is live.
   target was, and a guard chasing psy372's ranger in W5N3 followed it (7 Nov
   2026). 0 (the default) keeps the trim-and-extend.
 - `planWalk(creep, goals, opts=null)`, `getRoute`, `getRouteSet`, `getRouteDist`,
-  `getMatrix(roomName, ignoreSK=false)`, `getStuckTicks(creep)`. `planWalk` issues no move
+  `getMatrix(roomName, spec=false)` (`spec` a boolean for ignoreSK, or a
+  `MatSpec`, see "Combat-averse walks" below), `getStuckTicks(creep)`. `planWalk` issues no move
   but overwrites `creep.memory._walk`, which the next `walkTo` builds on.
 - `ignoreSK`: plan keeper rooms on a matrix without their keeper layer
   (`applyKeepers`: lair rings and keeper rings), for a creep sent at the
@@ -242,6 +243,70 @@ of the room, `decide()` read that as out of position and walked it back
 toward the room's middle, and the next approach took it out again. Not the
 default, because a pocket behind an exit is only reached through the next
 room (W3N4's west edge at y 39).
+
+## Combat-averse walks: `WalkOptions.averse` (15 Nov 2026)
+
+Opt-in, for civilians that work beside armed creeps (Vulture, Skvulture:
+their `walkOptions()` return `{ averse: spec }`). Every other walk is
+unchanged: `averse` defaults to null and none of the code below runs.
+
+- `AverseSpec = { keepers: boolean }`: whether Source Keepers count.
+  `threats(roomName, keepers)` (cached per tick) lists the armed hostile
+  creeps in sight: "ranged" with a working RANGED_ATTACK part (keepers
+  have both, so they are ranged), "melee" with ATTACK only. Unarmed creeps
+  and WORK-only dismantlers are no threat; allies (`isAllied`) are skipped.
+- Bands per threat (`kAverseRanged` / `kAverseMelee`, exported):
+  `block` 3 / 1, `flee` 4 / 2, `replan` 5 / 3, `fleeTo` 6 / 4, `soft` 6 / 4.
+- The averse layer (`applyAverse`, on a clone of the room's ordinary
+  matrix; per tile the highest weight any threat puts there, so rings do
+  not stack; terrain walls and 0xff tiles untouched, an empty tile priced
+  2 plain / 10 swamp first, the sum clamped at 254):
+  - `avert` (the ordinary averse walk): `block` rings 0xff (closed),
+    the flee band out to `flee` +`kAverseNear` 60, out to `soft`
+    +`kAverseSoft` 20.
+  - `flee` (stiff): the `block` rings cost `kAverseStiff` 100 plus
+    `kAverseStiffStep` 30 a ring further in instead of closing, the rest
+    as `avert`. Used by `fleeWalk`, and by an averse `_search` whose start
+    lies inside a block ring (every neighbour would be closed).
+- `averseViable(goal, spec)`: a goal (range 3 or less; wider ones are left
+  to the search) is viable when some floor tile within its range lies
+  beyond every threat's `flee` band. `walkTo` with `averse` returns
+  `ERR_NO_PATH` without moving for a goal that is not, and `planWalk`
+  searches only the viable goals (`ERR_NO_PATH` when none; the index
+  returned is still into the caller's list).
+- A stored walk (`_walk`) is not trusted: with `averse`, `Step.walkTo`
+  replans when any of the next 8 tiles of the stored path lies in a
+  `block` ring of this tick's threats (`Step.averseBlocked`).
+- `fleeWalk(creep, spec, ignoreSK, out)`: a PathFinder flee search on the
+  stiff matrices to `fleeTo` of each threat (with `out`, one past `soft`),
+  in the creep's room alone unless that finds no complete flight (then two
+  rooms, never an unsafe one), and one step of it; stores nothing.
+- The creep side is `averse.ts`: `averseStep(me, spec)` each tick first
+  (within `flee`: flee, "flee"; within `replan`: drop `_walk`, "replan";
+  else null), `averseHold(me, spec)` (out of every ring, for a job whose
+  target is not viable), `averseViable(pos, range, spec)`,
+  `averseReport(name)` on the console.
+
+### Matrix cache keys
+
+Every room matrix lives in one per-tick cache (`_cache`, dropped when
+`Game.time` changes, so a matrix laid round this tick's hostile positions
+is never read on a later tick) under a key composed by `matrixKey`:
+
+```
+<room>[SK][|avert|flee[K]][+danger]
+```
+
+`SK` only for a keeper room built without its keeper layer (ignoreSK on any
+other room collapses to the plain key, as before); the averse part only
+while the room holds a threat of that spec (a room without one shares the
+plain matrix: the common case), `K` when keepers count; `+danger` for
+`dangerMatrix`, which is built from the matrix of the same key without it.
+`RoomInfo.update` primes the plain key. `matrixKeyFor(roomName, spec)`
+returns the key a walk would use this tick. `RoomInfo.mat` (the serialised
+snapshot for blind rooms) is only ever the plain build. Until 15 Nov 2026
+the keys were the room name, plus `SK`, plus `+danger`, written out at each
+call site; the plain keys are unchanged.
 
 ## `walkRoom` and the border flip (Nov 2026)
 

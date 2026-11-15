@@ -118,7 +118,8 @@ rooms the 50-part cap. `wolf` (`per: [ATTACK]`,
 - **Scout**: `[MOVE]`.
 - **Combat carrier** (`spawn.ts combatCarrier(energy, maxPairs = 25)`): Swiper
   (sized to the energy on hand), Sktrucker and Looter (25 pairs), Skvulture
-  (17 pairs). n CARRY and n MOVE ending in a fixed tail (`kCombatCarrierTails`):
+  (17 pairs), Vulture (`memory.size` pairs, from the nearest spawns whose room
+  can afford it, else the largest room's capacity; spawn priority 0). n CARRY and n MOVE ending in a fixed tail (`kCombatCarrierTails`):
   none under 13 pairs, `MMMMM` from 13 (1300 energy), `MMMMMCMMMMM` from 18
   (1800), so the last CARRY parts ride with five MOVE each (full speed loaded
   on swamp). Damage eats from the front, and each part ahead of the tail is

@@ -93,6 +93,7 @@ export class Remote extends Farm {
             this.suppressGuard();
             this.suppressWolf();
             this.suppressInvaderCore();
+            this.scavenge();
             this.reserve();
             if (!this.memory.metas) this.planMetas();
             this.harvest();

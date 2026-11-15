@@ -6,6 +6,7 @@ import { Wolf } from "job.wolf";
 import { Guard } from "job.guard";
 import { Mini } from "job.mini";
 import { suppressMicro, suppressPup } from "suppress";
+import { kVulturePace, kVulturePairCost, lootEstimate, LootEstimate, vultureTrip } from "job.vulture";
 import { Reserver } from "job.reserver";
 import { whoami } from "Rewalker";
 import { getSpots } from "spots";
@@ -82,6 +83,7 @@ export class Farm extends Mission {
             this.suppressGuard();
             this.suppressWolf();
             this.suppressInvaderCore();
+            this.scavenge();
             this.reserve();
         }
         if (!this.foreignReserved()) {
@@ -111,9 +113,46 @@ export class Farm extends Mission {
 
     status(): string {
         if (this.windingDown) return super.status();
+        const loot = this.lootEstimate();
         return super.status() +
             (this.homeReady() ? "" : " home-not-ready") +
-            (this.spawnReady() ? "" : " spawn-not-ready");
+            (this.spawnReady() ? "" : " spawn-not-ready") +
+            (loot && loot.energy > 0 ? ` loot:${loot.energy}/${loot.size}` : "");
+    }
+
+    // What a vulture would find in the room now (job.vulture.ts
+    // lootEstimate), or null without vision or a home room.
+    lootEstimate(): LootEstimate | null {
+        const room = this.room;
+        const home = this.getRoomName("home");
+        if (!room || !home) return null;
+        return lootEstimate(room, vultureTrip(home, room.name));
+    }
+
+    // Leftovers of a fight (15 Nov 2026): one vulture (job.vulture.ts) to
+    // carry the dropped energy and the tombstones home, sized from
+    // lootEstimate (memory.size CARRY + MOVE pairs, capped by the largest
+    // spawn room's capacity) and laid only when that is one part or more.
+    // Needs vision, lays nothing while an armed hostile is in the room (the
+    // vulture already out keeps working round it), none while the mission
+    // has a vulture (egg, hatch or creep), one egg per kVulturePace ticks.
+    // Shared by Farm, Remote and ClaimedRemote (Remote.run calls it too).
+    scavenge() {
+        const room = this.room;
+        if (!room || room.hostiles.length) return null;
+        const have = [...this.roleCreeps("vulture"), ...this.roleHatches("vulture"), ...this.roleEggs("vulture")];
+        if (have.length) return null;
+        const loot = this.lootEstimate();
+        if (!loot || loot.size < 1) return null;
+        const cap = Math.max(0, ..._.map(Game.spawns, s => s.room.energyCapacityAvailable));
+        const size = Math.min(loot.size, Math.floor(cap / kVulturePairCost));
+        if (size < 1) return null;
+        const egg = this.paceCreeps("vulture", kVulturePace);
+        if (!egg) return null;
+        Memory.creeps[egg.name].size = size;
+        debug.log(this.name, "vulture", egg.name, "size", size, "for", loot.energy, "energy in",
+            loot.piles, "piles and", loot.tombs, "tombs in", room.name);
+        return egg;
     }
 
     // Enough farmers to carry away everything the sources regenerate.
