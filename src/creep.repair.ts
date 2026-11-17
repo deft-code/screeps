@@ -61,6 +61,26 @@ function shouldRepair(struct: Structure, repairPower: number): boolean {
     return repairable(struct) && (struct.hurts >= repairPower || struct.hitsMax < repairPower);
 }
 
+// Hits of repair work standing in `room` now, by the rules repairPick
+// follows: every hurt structure of ours that does not decay up to its
+// hitsMax, every rampart and wall under the room's maxHits up to it, and
+// every road and container worn to kWearFraction of its maxHits or lower
+// up to it. A scan of every structure: callers cache it (ms.hub.ts).
+export function repairNeed(room: Room): number {
+    let hits = 0;
+    for (const struct of room.find(FIND_STRUCTURES)) {
+        if (!decaying(struct)) {
+            if ((struct as OwnedStructure).my && struct.hits < struct.hitsMax) hits += struct.hitsMax - struct.hits;
+            continue;
+        }
+        const max = room.maxHits(struct as Structure<BuildableStructureConstant>);
+        if (!(max > 0) || struct.hits >= max) continue;
+        if (!rampartish(struct) && struct.hits / max > kWearFraction) continue;
+        hits += max - struct.hits;
+    }
+    return hits;
+}
+
 @injecter(Creep)
 export class CreepRepair extends CreepBuild {
     idleRepairAny() {

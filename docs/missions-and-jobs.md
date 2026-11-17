@@ -450,7 +450,7 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
      │                       straight to the home storage, else terminal (ours, with space), else the home container with the most free
      │                       space (memory.dropid), then the next; every transfer passes what fits; null when home has no space
      └─ JobRole              bridge to legacy roles: start() calls creep.run()/after() (job.role.ts)
-         ├─ Worker  @register              (job.worker.ts)
+         ├─ Worker  @register              (job.worker.ts)  roleWorker; a worker the Hub marked (memory.wboost) takes XLH2O at a lab in its first 200 ticks; Hub.workerPlan sets the head count (CLAUDE.md Hub row)
          ├─ Ctrl    @register              (job.ctrl.ts)   pure job (no role.ctrl.ts, no boosts): ctrl spot, fill from an adjacent store to one upgrade's worth (empty: carry nudge so the withdraw feeds the same tick's upgrade), upgrade; ecap rules; spawns only with the room full (energyAvailable >= min(capacity, 5000))
          ├─ Hub     @register              (job.hub.ts)    needs storage + meta 'hub' spot
          ├─ Hauler  @register  priority 9  (job.hauler.ts) energy = min(2500, ecap/2)
@@ -949,7 +949,7 @@ if no creeps at all:              nJobs(Reboot, 1)        # emergency: body size
 nCreeps('startup', max(1, 6-rcl)) # 5 at RCL1 down to 1 at RCL5+
   || (ecap >= 550 && (nCreeps('bsrc',1) || nCreeps('asrc',1)))
   || nCreeps('hauler', 1)
-nJobs(Worker, 1); nJobs(Ctrl, 1); if storage: nJobs(Hub, 1)
+workers by Hub.workerPlan (1 to the RCL cap of 2/3/4 by build and repair load, the storage gate, XLH2O-boosted from 3 at RCL7+); nJobs(Ctrl, 1); if storage: nJobs(Hub, 1)
 nJobs(Upgrader, Upgrader.want(room))   # 0 at RCL8 / no storage / < 100k, else storage energy / 100k (150k = 1.5); laid last (priority -1)
 super.run(); return "critical"
 ```

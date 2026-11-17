@@ -1,6 +1,8 @@
 import { Mission, MissionMemory } from "mission";
 import { register, Priority } from "process";
-import { Worker } from "job.worker";
+import { Worker, kBoostBy, kWorkerBoost, workerWork } from "job.worker";
+import { repairNeed } from "creep.repair";
+import { homeStock } from "job.wicktwo";
 import { Ctrl } from "job.ctrl";
 import { Hub as HubJob } from "job.hub";
 import { Reboot } from "job.reboot";
@@ -33,6 +35,41 @@ const kPileUpgrade = 1500;
 const kSrcerLead = 30;
 // Ticks a cached spawn -> src spot walk stays good; roads and spawns change.
 const kSrcDistPace = 5000;
+
+// Workers (workerPlan). Head count caps by RCL: 2 up to RCL6, 3 at RCL7, 4
+// at RCL8.
+const kWorkerCaps = [0, 2, 2, 2, 2, 2, 2, 3, 4];
+// Construction progress a worker is counted on for per energy of its
+// lifetime budget (one energy per WORK per tick, 24k for a 16-WORK
+// worker): one worker per 24k of progress wanted. The engine's BUILD_POWER
+// is 5 a WORK a tick, which a worker reaches only while it stands at a site
+// with energy aboard; the rest of its life is walking and refilling.
+const kBuildPerEnergy = 1;
+// Hits repaired per energy (REPAIR_POWER 100 a WORK a tick at 1 energy).
+const kRepairPerEnergy = 100;
+// The room's repair need is a scan of every structure: redone every
+// kRepairScan ticks, give or take kRepairJitter.
+const kRepairScan = 15;
+const kRepairJitter = 5;
+// The head count from which the build boost is looked at (RCL7 and 8).
+const kBoostWorkers = 3;
+const kBoostRCL = 7;
+
+export interface WorkerPlan {
+    // Workers wanted (a head count).
+    n: number
+    // New workers take the build boost (kWorkerBoost).
+    boost: boolean
+    // What it was computed from, for status(): progress to build, hits to
+    // repair, the load in unboosted worker lifetimes, the plain (unboosted)
+    // count, the RCL cap and the energy gate.
+    build: number
+    repair: number
+    load: number
+    plain: number
+    cap: number
+    gate: number
+}
 
 interface SrcDist {
     xy: number   // the meta spot the walk was measured to
@@ -68,7 +105,8 @@ interface HubMemory extends MissionMemory {
 // 1 + (walk from spawn + 30) / 1500 so the replacement arrives as the old
 // one dies; otherwise nHaulers() haulers (1 + one per
 // kHaulerScale of dropped energy over kEnergyTolerance, max kMaxHaulers);
-// one Worker; one Ctrl; one
+// one Worker, up to the RCL's cap (2, 3 at RCL7, 4 at RCL8) while there is
+// much to build or repair and the storage holds the energy (workerPlan); one Ctrl; one
 // Hub once the room has storage (Hub.spawn also waits for the 'hub' spot);
 // and one Chemist (job.chemist.ts) while the room has a terminal and a lab;
 // one Hubminer (job.hubminer.ts) while the Meta_min extractor stands on a
@@ -125,7 +163,13 @@ export class Hub extends Mission {
             (asrc && this.nCreeps('asrc', this.nSrcers(room, 'asrc')))) ||
             this.nCreeps('hauler', this.nHaulers(room));
 
-        this.nJobs(Worker, 1);
+        // One worker, more while there is much to build or repair
+        // (workerPlan). One is replaced as it dies (nJobs); several are a
+        // head count (paceNJobs), as the ctrls below.
+        const plan = this.workerPlan(room);
+        const wegg = plan.n > 1 ? this.paceNJobs(Worker, plan.n) : this.nJobs(Worker, 1);
+        if (wegg && plan.boost) Memory.creeps[wegg.name].wboost = true;
+        this.tendWorkers(room, plan);
         // One ctrl is replaced as it dies (nJobs); several are a head count
         // (paceNJobs: nJobs(n) keeps ~2n-1, more creeps than spots).
         const ctrls = this.nCtrls(room);
@@ -182,6 +226,98 @@ export class Hub extends Mission {
         return _.sum(room.find(FIND_DROPPED_RESOURCES, {
             filter: r => r.resourceType === RESOURCE_ENERGY,
         }), r => r.amount);
+    }
+
+    // The room's repair need (creep.repair.ts repairNeed), scanned every
+    // kRepairScan +- kRepairJitter ticks and kept on the heap between.
+    private repairScan: { hits: number, next: number } | null = null;
+
+    repairNeed(room: Room): number {
+        const kept = this.repairScan;
+        if (kept && Game.time < kept.next) return kept.hits;
+        const hits = repairNeed(room);
+        this.repairScan = { hits, next: Game.time + kRepairScan - kRepairJitter + _.random(2 * kRepairJitter) };
+        return hits;
+    }
+
+    // Workers of the mission that have the build boost on, or are marked
+    // for it and still young enough to take it (eggs and hatches too).
+    boostedWorkers(): number {
+        const all = [...this.roleCreeps("worker"), ...this.roleHatches("worker"), ...this.roleEggs("worker")];
+        return all.filter(w => {
+            const c = w.c;
+            if (c && !c.spawning) {
+                if (_.any(c.body, p => p.type === WORK && p.boost === kWorkerBoost)) return true;
+                return !!w.memory.wboost && (c.ticksToLive || 0) >= kBoostBy;
+            }
+            return !!w.memory.wboost;
+        }).length;
+    }
+
+    // How many workers, and whether new ones take the build boost
+    // (16 Nov 2026; one worker whatever the work until then).
+    //   budget  the energy one worker spends in a life: its WORK parts
+    //           (workerWork: the largest worker the room's capacity
+    //           builds, 16 from 3300 up) x 1500, 24k at most.
+    //   load    work standing in the room in worker lifetimes: progress
+    //           left on our construction sites / (budget x kBuildPerEnergy)
+    //           + hits to repair (repairNeed, cached) / (budget x
+    //           kRepairPerEnergy).
+    //   plain   ceil(load), at least 1, at most the RCL's cap (kWorkerCaps)
+    //           and at most one per budget of energy in the storage (the
+    //           energy gate; under one budget: one worker).
+    //   boost   at RCL7 and 8 with plain at 3 or more, and the room able to
+    //           boost (a lab for it, and kWorkerBoost in the room's stores
+    //           and labs for every worker the boosted count wants that is
+    //           not boosted or marked yet): the count is ceil(load / the
+    //           boost's multiplier) under the same cap and the same energy
+    //           gate (a boosted worker spends no more energy), and the eggs
+    //           laid are marked. Without the boost: plain.
+    workerPlan(room: Room): WorkerPlan {
+        const rcl = room.controller?.level || 0;
+        const cap = kWorkerCaps[rcl] || 1;
+        const work = Math.max(1, workerWork(room.energyCapacityAvailable));
+        const budget = work * CREEP_LIFE_TIME;
+        const build = _.sum(room.find(FIND_MY_CONSTRUCTION_SITES), s => s.progressTotal - s.progress);
+        const repair = this.repairNeed(room);
+        const load = build / (budget * kBuildPerEnergy) + repair / (budget * kRepairPerEnergy);
+        const gate = Math.max(1, Math.floor((room.storage?.store.energy || 0) / budget));
+        const count = (x: number) => Math.max(1, Math.min(Math.ceil(x), cap, gate));
+        const plain = count(load);
+        const plan: WorkerPlan = { n: plain, boost: false, build, repair, load, plain, cap, gate };
+        if (rcl < kBoostRCL || plain < kBoostWorkers) return plan;
+        const mult = (BOOSTS[WORK] as any)[kWorkerBoost]?.build || 1;
+        if (!(mult > 1) || !room.findBoostLab(kWorkerBoost)) return plan;
+        const boosted = count(load / mult);
+        const short = Math.max(0, boosted - this.boostedWorkers());
+        if (homeStock(room, kWorkerBoost) < short * work * LAB_BOOST_MINERAL) return plan;
+        plan.n = boosted;
+        plan.boost = true;
+        return plan;
+    }
+
+    // Per tick upkeep of the workers alive: the lab is asked for the boost
+    // while a marked worker has yet to take it (an egg or hatch included,
+    // so the Chemist has it loaded by the time the worker steps out), and
+    // memory.norenew is set on the workers that are to live their lives
+    // out instead of renewing (idleImmortal): the surplus over the head
+    // count (boosted and marked ones kept first, then the youngest), and
+    // every unboosted, unmarked one while boosted workers are wanted, so
+    // its replacement is laid marked.
+    tendWorkers(room: Room, plan: WorkerPlan) {
+        const isBoosted = (c: Creep) => _.any(c.body, p => p.type === WORK && !!p.boost);
+        const pending = [...this.roleHatches("worker"), ...this.roleEggs("worker")].filter(w => w.memory.wboost);
+        const alive = this.roleCreeps("worker").filter(w => !!w.c);
+        const waiting = alive.filter(w => w.memory.wboost && !isBoosted(w.c) && (w.c.ticksToLive || 0) >= kBoostBy);
+        if (pending.length || waiting.length) room.requestBoost(kWorkerBoost);
+
+        const rank = (w: typeof alive[0]) => (isBoosted(w.c) || w.memory.wboost ? 1e6 : 0) + (w.c.ticksToLive || 0);
+        const sorted = _.sortBy(alive, w => -rank(w));
+        sorted.forEach((w, i) => {
+            const plainOne = !isBoosted(w.c) && !w.memory.wboost;
+            if (i >= plan.n || (plan.boost && plainOne)) w.memory.norenew = true;
+            else delete w.memory.norenew;
+        });
     }
 
     // Upgraders wanted: Upgrader.want (storage surplus below RCL8) or one for
@@ -279,6 +415,14 @@ export class Hub extends Mission {
         return Math.min(kMaxHaulers, 1 + extra);
     }
 
+    // " workers:2/3 gate:4 build:31000 repair:1200000 load:2.1" and
+    // " boosted" while new workers take the boost.
+    workerStatus(room: Room): string {
+        const p = this.workerPlan(room);
+        return ` workers:${p.n}/${p.cap} gate:${p.gate} build:${p.build} repair:${p.repair} load:${p.load.toFixed(1)}`
+            + (p.boost ? ` boosted(plain ${p.plain})` : "");
+    }
+
     status(): string {
         const room = this.room;
         const lvl = room?.controller?.level;
@@ -289,7 +433,7 @@ export class Hub extends Mission {
         const reserve = this.memory.reserve !== undefined ? ` reserve:${this.memory.reserve}` : "";
         const asker = room ? upgraderAsker(room.name) : null;
         const upg = asker ? ` upgrader:[${asker}]` : "";
-        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}${upg}` : "";
+        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}${upg}${this.workerStatus(room)}` : "";
         return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}` + haul;
     }
 }

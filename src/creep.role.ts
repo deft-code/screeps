@@ -347,6 +347,8 @@ export class CreepRole extends CreepExtra {
       this.dlog("room outgrew body, not renewing", this.memory.ecap, this.room.energyCapacityAvailable);
       return;
     }
+    // A surplus worker lives its life out (ms.hub.ts tendWorkers).
+    if (this.memory.norenew) return;
     if (this.room.energyFreeAvailable !== 0) return;
     if (this.ticksToLive >= (CREEP_LIFE_TIME - (600 / this.body.length))) {
       this.dlog("too young to renew", this.ticksToLive);
