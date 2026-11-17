@@ -113,6 +113,7 @@ import 'ms.trader';
 import 'ms.experiment';
 import 'ms.balance';
 import 'ms.furiosa';
+import 'ms.lilith';
 import 'ms.xfer';
 import 'ms.xferstartup';
 import 'ms.capture';

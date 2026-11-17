@@ -7,7 +7,7 @@
 //                      one wrapper per power, home and birth rooms, Rewalker
 //                      walks, spawning and renewing, and the quests: swipe
 //                      (swipe.ts), fedex (fedexquest.ts), startup
-//                      (startupquest.ts), bait (baitquest.ts)
+//                      (newroomquest.ts), bait (baitquest.ts)
 //
 // getPowerCreep(name) hands out the MyPowerCreep for a name (one per global;
 // `exists` says whether the account has it), myPowerCreeps() lists mine.
@@ -26,7 +26,7 @@ import { IntentLog, issue, MyBaseCreep, walkRoom, walkTo } from "mybasecreep";
 import { Intents } from "intents";
 import * as swipe from "swipe";
 import { FedexQuestOpts, questFedex } from "fedexquest";
-import { questStartup, StartupQuestOpts } from "startupquest";
+import { questNewroom, NewroomQuestOpts } from "newroomquest";
 import { BaitQuestOpts, questBait } from "baitquest";
 import { renewDue, renewRoomOf, runBankRenew } from "renewbank";
 import { minSwipePrice, swipeWorth, unitValue } from "swipeworth";
@@ -496,13 +496,13 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
         return questFedex(this, destRoom, srcRoom, opts);
     }
 
-    // --- startup: an operator boosts a young room (startupquest.ts) ---------------
+    // --- startup: an operator boosts a young room (newroomquest.ts) ---------------
 
     // The startup quest's ladder in `roomName` (enable power, regen sources,
     // operate the spawn and extensions, haul), its renew trips to opts.home
     // and the opportunistic GENERATE_OPS. A status string.
-    questStartup(roomName: string, opts: StartupQuestOpts): string {
-        return questStartup(this, roomName, opts);
+    questNewroom(roomName: string, opts: NewroomQuestOpts): string {
+        return questNewroom(this, roomName, opts);
     }
 
     // --- bait: draw an armed hostile's fire from shield to shield (baitquest.ts) ---

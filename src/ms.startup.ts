@@ -28,6 +28,11 @@ import { remoteSpawns } from "spawnold";
 import { PaveAll } from "ms.paveall";
 import { MemPath, Path, fromXY } from "Rewalker";
 import * as debug from "debug";
+import { questFlag, questFlagName } from "ms.furiosa";
+import { createFlagAt } from "flag";
+
+// The quest an operator runs for the room (the flag prefix PowerCreepService knows).
+const kNewroomQuest = "newroom";
 
 // RCL at which the assisted room is on its own and the mission winds down.
 const kDoneRCL = 4;
@@ -420,48 +425,62 @@ export class Startup extends Mission implements HarvestMission {
     }
 
     // `operator = '<power creep>'` (persisted; null releases): a power creep
-    // of ours boosts the room with the startup quest
-    // (MyPowerCreep.questStartup, startupquest.ts: enable power, regen the
+    // of ours boosts the room with the newroom quest
+    // (MyPowerCreep.questNewroom, newroomquest.ts: enable power, regen the
     // mined sources, operate a busy spawn and the extensions, haul, generate
     // ops; renew trips to the home room's power spawn, ops topped up from
-    // the home stores) while the room is ours. Stamped and driven every tick
-    // like the recruit (the creep's own service, if any, stands back), and
-    // once the room is ours brought out at the home room's power spawn
-    // while unspawned and off its spawn cooldown (MyPowerCreep.spawnIn): no
-    // service of its own is needed. A creep that is also this mission's
-    // recruit is left to the recruit; one stamped by another mission is
-    // left alone. With the route
-    // held (hold) it waits in the home room, and on the road it stops in the
-    // room before a guarded one (gated) like the fedexes; a renew trip home
-    // waits there only while its ticks to live allow.
+    // the home stores) while the room is ours. The mission only keeps the
+    // quest flag "newroom<n>_<creep>" in the room (on the controller); the
+    // creep's own service (PowerCreepService, ms.furiosa.ts: `Lilith`,
+    // `Furiosa`) must be scheduled: it spawns the creep and runs the quest
+    // from the flag, taking this mission's home room and route watch (with
+    // the route held it waits at home, on the road it stops in the room
+    // before a guarded one). A flag named as the creep must stand (it pins the
+    // service's home; a quest flag without that parent is removed). Setting null, a wind-down, or another operator
+    // removes the flag. Until 16 Nov 2026 the mission stamped, spawned and
+    // drove the creep itself.
     get operator(): string | null {
         return this.smem.operator ?? null;
     }
 
     set operator(name: string | null) {
+        if (name !== this.smem.operator) this.dropOperatorFlag(this.smem.operator);
         if (name) this.smem.operator = name;
         else delete this.smem.operator;
     }
 
     operatorStatus = "";
 
+    // Keep the operator's quest flag in the room (see `operator`): the
+    // creep's own service runs the quest from it.
     runOperator(controller: StructureController | undefined | null) {
         const name = this.smem.operator;
         if (!name) {
             this.operatorStatus = "";
             return;
         }
-        const pc = getPowerCreep(name);
-        const home = this.homeName;
-        if (name === this.smem.recruit) this.operatorStatus = "also the recruit; recruit wins";
-        else if (!pc.exists) this.operatorStatus = "no such power creep";
-        else if (!home) this.operatorStatus = "no home room";
-        else if (!controller?.my) this.operatorStatus = "waiting for the room";
-        // Stamped before it is spawned, so its own service (ms.furiosa.ts)
-        // does not bring it out at another power spawn the same tick.
-        else if (!pc.recruit(this.name)) this.operatorStatus = `taken by ${pc.recruitedBy}`;
-        else if (!pc.spawned) this.operatorStatus = pc.spawnIn(home).status;
-        else this.operatorStatus = pc.questStartup(this.roomName, { home, hold: this.hold, gate: (pos, dest) => this.gated(pos, dest) });
+        // A child flag without its parent is removed (flag.ts runChildFlag).
+        if (!Game.flags[name]) {
+            this.operatorStatus = `no flag named ${name} (the quest flag's parent)`;
+            return;
+        }
+        if (!questFlag(kNewroomQuest, name, this.roomName)) {
+            const at = controller?.pos || new RoomPosition(25, 25, this.roomName);
+            const n = _.find(_.range(0, 50), i => !Game.flags[questFlagName(kNewroomQuest, name, i)]) || 0;
+            const flagName = questFlagName(kNewroomQuest, name, n);
+            const err = createFlagAt(this.roomName, at.x, at.y, flagName, COLOR_GREY, COLOR_GREY);
+            debug.log(this.name, "quest flag", flagName, "for operator", name, "at", at, err);
+        }
+        const service = Service.getType(name) as (Service & { lastStatus?: string }) | null;
+        this.operatorStatus = service ? service.lastStatus || "" : `no ${name} service scheduled`;
+    }
+
+    // Remove the operator's quest flag from the room.
+    dropOperatorFlag(name: string | null | undefined) {
+        const flag = name ? questFlag(kNewroomQuest, name, this.roomName) : undefined;
+        if (!flag) return;
+        debug.log(this.name, "removing quest flag", flag.name);
+        flag.remove();
     }
 
     // A leftover storage, terminal or factory that still holds something:
@@ -823,6 +842,7 @@ export class Startup extends Mission implements HarvestMission {
         this.removeRoadMetas();
         this.setPrebuild(false);
         this.dropBoostPad();
+        this.dropOperatorFlag(this.smem.operator);
     }
 
     // `keep = true` (persisted; null or false = off): the mission does not
@@ -947,6 +967,7 @@ export class Startup extends Mission implements HarvestMission {
         const other = super.evolve(cmd);
         if (other && !same) {
             this.dropBoostPad();
+            this.dropOperatorFlag(mem.operator);
             askUpgrader(this.roomName, this.name, false);
         }
         if (other && same && other !== this) {

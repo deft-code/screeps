@@ -1,5 +1,5 @@
 // Sources under PWR_REGEN_SOURCE (an operator's startup quest,
-// startupquest.ts): what a regenerated source yields, so its miner can be
+// newroomquest.ts): what a regenerated source yields, so its miner can be
 // sized to take it. A level 2 regen adds 100 energy every 15 ticks to the
 // 10 a tick of a 3000 source: 16.7 a tick, which six WORK (12 a tick) leave
 // a third of in the ground. In W5N1 (12 Nov 2026) the first regens gained

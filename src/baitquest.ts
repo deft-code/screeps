@@ -2,7 +2,7 @@ import type { MyPowerCreep } from "powercreep";
 import { defaultRewalker, WalkOptions, WalkReturnCode } from "Rewalker";
 import { walkTo } from "mybasecreep";
 import { roomCenterPos } from "intel";
-import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest";
+import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "newroomquest";
 
 // The bait quest: a power creep with PWR_SHIELD stands just outside the
 // reach of a room's armed hostiles, shields itself when they close in, and
@@ -99,7 +99,7 @@ import { effectLeft, kRenewedTTL, powerSpawnIn, renewBelow } from "startupquest"
 // stands (the rampart stands from the tick after the cast), so it is only
 // taken while kHopTicks ticks of the damage she is under now leave her over
 // the floor: one such tick is 170 hits against a 17 RANGED_ATTACK creep.
-// Renew: under the walk home (route rooms x 50 + 300, startupquest's
+// Renew: under the walk home (route rooms x 50 + 300, newroomquest's
 // renewBelow) she latches a renew trip to opts.home's power spawn, until
 // kRenewedTTL. Leaving (renew, heal, reload or a pause) with a target close
 // she leapfrogs out (leaveUnderFire: a shield, a hop toward the exit when

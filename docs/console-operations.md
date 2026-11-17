@@ -101,7 +101,7 @@ getService('Hub W5N1').ctrls = 2          // fixed Ctrl head count where the dum
 getService('Hub W5N1').reserve = 30000    // storage energy banked before the controller gets the rest: full-size ctrls from there, one upgrader per 30k in the storage (null = 150k / 100k)
 getService('Startup W5N1 W3N4').fedexes = 6     // fixed fedex head count (null = feedRoom's own); none are laid once the room has a terminal, whatever this says
 getService('Startup W5N1 W3N4').homeFloor = 0   // home energy floor kept by buying (default 200000; 0 = never buy)
-getService('Startup W5N1 W3N4').operator = 'Lilith'   // power creep operator for the room: spawned at the home power spawn, startup quest (null releases)
+getService('Startup W5N1 W3N4').operator = 'Lilith'   // power creep operator for the room: the mission keeps the quest flag newroom_Lilith on the controller, the Lilith service (scheduleService('Lilith'), parent flag Lilith) runs the newroom quest from it; null removes the flag
 JSON.stringify(Memory.powerCreeps.Lilith.startq)   // its task, renew latch and totals
 scheduleService('Bait W5N3 W3N4 Magellan')   // a shield power creep baits the room's armed hostiles; spawned at W3N4's power spawn
 getService('Bait W5N3 W3N4 Magellan').pause()      // home and wait; resume() sends it back; windDown() walks it home and releases it

@@ -5,8 +5,8 @@ import { regenLevel } from "regen";
 import { kRenewMargin, kTicksPerRoom } from "renewbank";
 
 // The startup quest: a power creep (an operator) helps a young room get up
-// to speed (MyPowerCreep.questStartup; Startup's `operator = '<name>'`).
-// One tick of it, questStartup(me, roomName, opts), answers a status string.
+// to speed (MyPowerCreep.questNewroom; Startup's `operator = '<name>'`).
+// One tick of it, questNewroom(me, roomName, opts), answers a status string.
 //
 // Outside the ladder, every tick:
 //   - Renew: once ticks to live fall under the walk home (route rooms x
@@ -150,7 +150,7 @@ declare global {
     }
 }
 
-export interface StartupQuestOpts {
+export interface NewroomQuestOpts {
     // The mission's home room: renews there (when it has a power spawn) and
     // tops up ops from its stores.
     home: string
@@ -564,7 +564,7 @@ export function powerSpawnIn(roomName: string): StructurePowerSpawn | undefined 
 // Where she renews: opts.home with a power spawn of ours, else her own home
 // with one; null when neither has one (she works on: a renew trip to a room
 // without a power spawn would only park her there until she runs out).
-function renewRoom(me: MyPowerCreep, opts: StartupQuestOpts): string | null {
+function renewRoom(me: MyPowerCreep, opts: NewroomQuestOpts): string | null {
     if (powerSpawnIn(opts.home)) return opts.home;
     const own = me.homeName;
     return own && powerSpawnIn(own) ? own : null;
@@ -594,7 +594,7 @@ function opsStore(home: Room | undefined): StructureStorage | StructureTerminal 
 
 // May this renew be taken at a power bank? Not with so few ops aboard that
 // the home stores are wanted (kBankOpsFloor).
-function bankOk(me: MyPowerCreep, opts: StartupQuestOpts): boolean {
+function bankOk(me: MyPowerCreep, opts: NewroomQuestOpts): boolean {
     if (opsOf(me) >= kBankOpsFloor) return true;
     if (!me.hasPower(PWR_OPERATE_SPAWN) && !me.hasPower(PWR_OPERATE_EXTENSION)) return true;
     return !opsStore(Game.rooms[opts.home]);
@@ -639,7 +639,7 @@ function idleOps(me: MyPowerCreep, mem: StartupQuestMemory) {
 
 // --- one tick --------------------------------------------------------------------------
 
-export function questStartup(me: MyPowerCreep, roomName: string, opts: StartupQuestOpts): string {
+export function questNewroom(me: MyPowerCreep, roomName: string, opts: NewroomQuestOpts): string {
     const pos = me.pos;
     if (!pos) return "not spawned";
     const mem = startupMemory(me);
@@ -652,7 +652,7 @@ export function questStartup(me: MyPowerCreep, roomName: string, opts: StartupQu
     return ret;
 }
 
-function step(me: MyPowerCreep, mem: StartupQuestMemory, pos: RoomPosition, roomName: string, opts: StartupQuestOpts): string {
+function step(me: MyPowerCreep, mem: StartupQuestMemory, pos: RoomPosition, roomName: string, opts: NewroomQuestOpts): string {
     const here = pos.roomName;
     const ttl = me.ticksToLive;
     const renewAt = renewRoom(me, opts);
