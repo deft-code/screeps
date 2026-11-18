@@ -2,6 +2,7 @@ import { Priority, register } from "process";
 import * as debug from "debug";
 import { Mission, MissionMemory } from "mission";
 import { getPowerCreep, MyPowerCreep } from "powercreep";
+import { homeAnchor } from "baitquest";
 
 interface BaitMemory extends MissionMemory {
     // Set by pause(): the power creep goes home and waits there.
@@ -80,10 +81,18 @@ export class Bait extends Mission {
     // Wind-down: home first, then release and kill.
     runRelease(pc: MyPowerCreep, home: string): Priority {
         const mine = pc.exists && pc.recruitedBy === this.name;
-        // Off the border tile too: one left on an exit is carried across
-        // it next tick, and nothing drives her back.
+        // At the quest's home wait spot (within 3 of the storage, else the
+        // power spawn; one more for a crowded spot), not merely in the room:
+        // released one step inside the exit, nothing drives her on, and
+        // Magellan stood on the one tile W3N4's west pocket is left by and
+        // held Furiosa on the border for 900 ticks (18 Nov 2026). With
+        // neither structure: off the border tile, which would carry her
+        // back across.
         const p = pc.pos;
-        const atHome = !!p && p.roomName === home && p.x > 0 && p.y > 0 && p.x < 49 && p.y < 49;
+        const room = Game.rooms[home];
+        const anchor = room && homeAnchor(room);
+        const atHome = !!p && p.roomName === home &&
+            (anchor ? p.inRangeTo(anchor, 4) : p.x > 0 && p.y > 0 && p.x < 49 && p.y < 49);
         if (mine && pc.spawned && !atHome) {
             pc.recruit(this.name);
             this.lastStatus = `winding down: ${pc.questBait(this.roomName, { home, paused: true })}`;

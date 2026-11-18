@@ -1276,6 +1276,15 @@ export class Rewalker {
             if (core && creep.owner.username === kInvaderUser && creep.getActiveBodyparts(ATTACK)
                 && shut.has(toXY(creep.pos))) rampartGuard = true
         }
+        // A parked power creep is charged like a parked creep (18 Nov 2026:
+        // nothing was, and Furiosa stood 900 ticks behind Magellan, released
+        // on the one tile out of W3N4's west pocket, replanning the same
+        // walk through it).
+        for (const pc of room.find(FIND_POWER_CREEPS as FindConstant) as unknown as PowerCreep[]) {
+            const stuck = this.getStuckTicks(pc)
+            if (stuck <= 3 || mat.get(pc.pos.x, pc.pos.y) === 0xff) continue
+            mat.set(pc.pos.x, pc.pos.y, pc.my ? Math.min(kMyStuckCap, 10 + stuck) : 100 + stuck)
+        }
         if (rampartGuard) this.applyRampartReach(mat, room.name, shut)
 
         // Use recent tombstones to identify hostile rooms and increase the travel cost accordingly.

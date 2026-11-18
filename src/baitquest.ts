@@ -866,7 +866,7 @@ function loadUp(me: MyPowerCreep, room: Room, load: Load): string | null {
 
 // Waiting at home: beside the storage (else the power spawn) where the
 // towers can reach her.
-function homeAnchor(home: Room): RoomPosition | null {
+export function homeAnchor(home: Room): RoomPosition | null {
     const anchor = home.storage || powerSpawnIn(home.name);
     return anchor ? anchor.pos : null;
 }
