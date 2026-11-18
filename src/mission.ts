@@ -32,6 +32,8 @@ export interface MissionMemory {
     sparkjoy?: number
     // Swipe: energy is not worth taking (ignoreEnergy).
     noenergy?: boolean
+    // Swipe: take every resource, priced or not (the `takeAll` setter).
+    takeall?: boolean
     // Swipe: a fixed swiper count in place of the estimate (swipers = n).
     swipers?: number
     // Swipe: route rooms last seen held by an armed player creep, as

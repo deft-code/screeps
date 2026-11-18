@@ -66,6 +66,11 @@ const kTripOverhead = 60;
 // gone instead of staying to contest the energy with whoever harvests the
 // room (psy372's harvesters in W6N2, Nov 2026).
 //
+// `takeAll = true` (persisted) drops the price test: every resource is
+// worth the trip, the most valuable still first (W4N2, 18 Nov 2026: O, U,
+// ops and XZH2O among 210k units the price test would have left in a
+// storage and terminal opened for the purpose).
+//
 // Every kSparkJoyPace (+ random kSparkJoyJitter) ticks sparkJoy() looks
 // through the home room's storage and terminal for worthless resources (a
 // negative buy-order price: nobody bids for them) and, finding any, lays one
@@ -85,6 +90,16 @@ export class Swipe extends Mission {
     set ignoreEnergy(on: boolean) {
         if (on) this.memory.noenergy = true;
         else delete this.memory.noenergy;
+    }
+
+    // Take everything the room holds, whatever it sells for (persisted).
+    get takeAll(): boolean {
+        return !!this.memory.takeall;
+    }
+
+    set takeAll(on: boolean) {
+        if (on) this.memory.takeall = true;
+        else delete this.memory.takeall;
     }
 
     // A fixed swiper count, or null for the estimate.
@@ -184,6 +199,7 @@ export class Swipe extends Mission {
     // Read by Swiper.
     worth(res: ResourceConstant): boolean {
         if (res === RESOURCE_ENERGY && this.ignoreEnergy) return false;
+        if (this.takeAll) return true;
         return worthSwiping(res, this.home);
     }
 
@@ -245,7 +261,7 @@ export class Swipe extends Mission {
 
     status(): string {
         const guarded = this.guardedBy;
-        return super.status() + ` minPrice:${Math.round(this.minPrice())}${this.ignoreEnergy ? " noenergy" : ""}`
+        return super.status() + ` minPrice:${Math.round(this.minPrice())}${this.ignoreEnergy ? " noenergy" : ""}${this.takeAll ? " takeAll" : ""}`
             + ` route:${this.routeRooms().join(">")}${guarded ? ` GUARDED:${guarded}${this.baited ? " baited" : " holding"}` : ""} ${this.lastWant}`;
     }
 }

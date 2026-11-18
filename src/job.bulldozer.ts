@@ -15,6 +15,9 @@ const kWorkPerMove = 1;
 const kMaxBodyEnergy = 25 * BODYPART_COST[WORK] + 25 * BODYPART_COST[MOVE];
 // The dismantle boost.
 export const kDozerBoost = RESOURCE_CATALYZED_ZYNTHIUM_ACID;
+// A dozer waits at home for a boost the room holds until it has this many
+// ticks left to live, then goes with what it has.
+const kBoostBy = 1300;
 
 // Structure types a bulldozer never counts as a target: walked over, not through.
 const kWalkedOver: StructureConstant[] = [STRUCTURE_ROAD, STRUCTURE_CONTAINER];
@@ -57,11 +60,25 @@ export function dozeableStruct(s: Structure): boolean {
     return !_.contains(kWalkedOver, s.structureType) && !_.contains(kUndozeable, s.structureType);
 }
 
+// Stores a bulldozer opens and never takes down (18 Nov 2026, W4N2's
+// storage and terminal under 1.1M ramparts): dismantled, what one holds
+// goes into a ruin that decays; standing with its rampart off, the swipers
+// withdraw from it (swipe.ts).
+const kLootStores: StructureConstant[] = [STRUCTURE_STORAGE, STRUCTURE_TERMINAL, STRUCTURE_FACTORY];
+
+// Is `s` one of those, of somebody else's, holding anything?
+export function lootStore(s: Structure): boolean {
+    if ((s as OwnedStructure).my || !_.contains(kLootStores, s.structureType)) return false;
+    const store = (s as StructureStorage).store;
+    return !!store && store.getUsedCapacity() > 0;
+}
+
 // What stands on a tile to be dismantled, the rampart first: it shields the
-// rest. Empty without vision of the room.
+// rest; never a loot store (lootStore: its tile is clear once the rampart
+// over it is gone). Empty without vision of the room.
 export function dozeable(pos: RoomPosition): Structure[] {
     if (!Game.rooms[pos.roomName]) return [];
-    const structs = _.filter(pos.lookFor(LOOK_STRUCTURES), dozeableStruct);
+    const structs = _.filter(pos.lookFor(LOOK_STRUCTURES), s => dozeableStruct(s) && !lootStore(s));
     return _.sortBy(structs, s => s.structureType === STRUCTURE_RAMPART ? 0 : 1);
 }
 
@@ -83,8 +100,12 @@ export function coverAt(pos: RoomPosition): StructureRampart | null {
 // While in its home room with unboosted WORK parts it asks the labs for
 // XZH2O (room.requestBoost; the Chemist fills the lab) and takes the boost
 // when a lab has it ready. The mission asks too while the dozer is an egg or
-// spawning, so the lab is usually loaded by the time it steps out. It never
-// waits for a boost that is not there.
+// spawning, but the Chemist can be later than that (18 Nov 2026: 200 ticks
+// to drain the claimed lab and fetch the boost from the terminal, and both
+// W4N2 dozers left bare, a quarter of the dismantle), so while the room's
+// stores hold the boost for its bare parts the dozer waits beside the
+// claimed lab until the lab holds all of it, kBoostBy ticks to live at the
+// latest (awaitBoost). It never waits for a boost the room does not hold.
 @register
 export class Bulldozer extends JobCreep {
     // From the mission's spawn room when it names one (JobCreep
@@ -111,7 +132,35 @@ export class Bulldozer extends JobCreep {
             l.mineralAmount >= LAB_BOOST_MINERAL && l.store.energy >= LAB_BOOST_ENERGY) || null;
     }
 
+    // Bare WORK parts.
+    get bare(): number {
+        return this.c.body.filter(p => p.type === WORK && !p.boost).length;
+    }
+
+    // The claimed home lab to wait beside while the boost is on its way
+    // (see the header), or null: not at home, nothing bare, too old, the
+    // lab already holds it all, or the room does not hold it.
+    awaitBoost(): StructureLab | null {
+        const c = this.c;
+        if (this.memory.noboost || this.pos.roomName !== this.homeName) return null;
+        const bare = this.bare;
+        if (!bare || (c.ticksToLive || 0) < kBoostBy) return null;
+        const need = bare * LAB_BOOST_MINERAL;
+        const lab = c.room.requestBoost(kDozerBoost);
+        if (!lab) return null;
+        const loaded = lab.mineralType === kDozerBoost ? lab.mineralAmount : 0;
+        if (loaded >= need && lab.store.energy >= bare * LAB_BOOST_ENERGY) return null;
+        const stores = (c.room.storage?.store[kDozerBoost] || 0) + (c.room.terminal?.store[kDozerBoost] || 0);
+        const carried = _.sum(c.room.find(FIND_MY_CREEPS), o => o.store[kDozerBoost] || 0);
+        return loaded + stores + carried >= need ? lab : null;
+    }
+
     start(): Task2Ret {
+        const wait = this.awaitBoost();
+        if (wait) {
+            if (!this.pos.isNearTo(wait)) return this.moveTarget(wait, 1);
+            return "wait";
+        }
         const lab = this.boostLab();
         if (lab) return this.boost(lab);
 

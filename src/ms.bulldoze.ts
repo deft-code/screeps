@@ -1,7 +1,7 @@
 import { Mission, MissionMemory } from "mission";
 import { register, Priority } from "process";
 import * as debug from "debug";
-import { Bulldozer, dozeable, kDozerBoost } from "job.bulldozer";
+import { Bulldozer, dozeable, kDozerBoost, lootStore } from "job.bulldozer";
 import { coordsFromXY, fromXY, toXY } from "Rewalker";
 import { createFlagAt, FlagExtra } from "flag";
 import { theRadar } from "radar";
@@ -59,7 +59,11 @@ const kDozers = 1;
 //      a target can be added by hand by placing one); a flag whose name
 //      starts with "bulldoze" (legacy) appends its tile, moves it to the
 //      front and is removed.
-//   2. Tiles we can see with nothing dozeable left on them are dropped.
+//   2. Tiles we can see with nothing dozeable left on them are dropped. A
+//      storage, terminal or factory of somebody else's that holds anything
+//      is not dozeable (lootStore): list its tile and the dozers take the
+//      rampart off it and leave the store to the swipers,
+//      getService('Bulldoze W4N2 W3N4').add(new RoomPosition(28, 46, 'W4N2')).
 //   3. Every kPlanPace ticks, and whenever the destination changes, plan the
 //      breach: a path from the anchor (the home room's first spawn without
 //      a flag yet) to the destination where plains and swamp cost the
@@ -242,8 +246,14 @@ export class Bulldoze extends Mission {
     }
 
     // Blocking hits per tile -> cost. undefined for rooms we cannot see.
+    // A loot store (job.bulldozer lootStore) is never dismantled, so the
+    // breach does not run through one.
     matrix(roomName: string): CostMatrix | undefined {
-        return hitsMatrix(roomName);
+        const mat = hitsMatrix(roomName);
+        const room = Game.rooms[roomName];
+        if (!mat || !room) return mat;
+        for (const s of room.find(FIND_STRUCTURES, { filter: lootStore })) mat.set(s.pos.x, s.pos.y, 0xff);
+        return mat;
     }
 
     // Where the breach is planned from: the anchor flag once it stands,
