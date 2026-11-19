@@ -181,6 +181,7 @@ import 'Visual';
 
 import 'metastruct';
 import 'metabubble';
+import 'metaetc';
 import 'metaboot';
 import 'mission';
 import 'matrix';

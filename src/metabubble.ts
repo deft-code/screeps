@@ -11,13 +11,17 @@ import { fromXY } from "Rewalker";
 // nothing). It covers every structure the room's other metas plan, roads
 // and ramparts aside:
 //
-//  1. A structure 2 or 3 tiles from the room edge and within kReach of an
-//     exit tile has no room for a shell in front of it: it gets a rampart of
-//     its own (kRampartLevel) and leaves the list.
-//  2. So does one 4 or 5 tiles from the edge within kReach of a tile one
-//     step in from an exit.
+//  Every structure has a reach, how far out its shell stands: kReach (3),
+//  and kSpawnReach (5) for a spawn (since 18 Nov 2026).
+//
+//  1. A structure within its reach of the room edge and of an exit tile
+//     has no room for a shell in front of it: it gets a rampart of its own
+//     (kRampartLevel) and leaves the list.
+//  2. So does one 1 or 2 tiles further from the edge, within its reach of a
+//     tile one step in from an exit. (A spawn that close at reach 5 is
+//     tried at kReach first, and keeps that reach when it fits.)
 //  3. The shell: from the middle exit tile of each entrance (entrances.ts),
-//     one PathFinder search to within kReach of any structure left, every
+//     one PathFinder search to within its reach of any structure left, every
 //     structure and exit tile impassable, the earlier shell tiles too. The
 //     tile the path ends on gets a rampart (kRampartLevel) with a road under
 //     it (kRoadLevel) and becomes impassable; repeated until no complete
@@ -44,8 +48,13 @@ import { fromXY } from "Rewalker";
 const kRampartLevel: PlanLevel = 5;
 const kRoadLevel: PlanLevel = 7;
 // How far from a structure a shell tile stands, and how close to an exit a
-// structure must be to get its own rampart instead.
+// structure must be to get its own rampart instead; a spawn's shell stands
+// further out.
 const kReach = 3;
+const kSpawnReach = 5;
+function reachOf(stype: string): number {
+    return stype === STRUCTURE_SPAWN ? kSpawnReach : kReach;
+}
 // Shell tiles added behind a crossing, the last with the traffic entry.
 const kGateDepth = 2;
 // CPU a tick the planner may spend, and a search's op budget.
@@ -111,12 +120,17 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
     const exits = roomExitTiles(roomName);
 
     // Every structure another meta plans, at any level, roads and ramparts aside.
+    // reach: each tile's reach, the largest of the structures planned on it.
     const all = new Map<number, RoomPosition>();
+    const reach = new Map<number, number>();
     for (const meta of man.metas) {
         if (meta.name === mem.name) continue;
         _.forEach(meta.mem.structs, (lvls, stype) => {
             if (stype === STRUCTURE_ROAD || stype === STRUCTURE_RAMPART) return;
-            _.forEach(lvls!, xys => _.forEach(xys!, xy => all.set(xy, fromXY(xy, roomName))));
+            _.forEach(lvls!, xys => _.forEach(xys!, xy => {
+                all.set(xy, fromXY(xy, roomName));
+                reach.set(xy, Math.max(reach.get(xy) || 0, reachOf(stype!)));
+            }));
         });
     }
     if (!all.size) {
@@ -134,11 +148,19 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
     // 1 and 2: structures too close to an exit for a shell get their own rampart.
     let own = 0;
     const inner = innerTiles(exits, roomName);
-    for (const [xy, pos] of [...left]) {
+    // No room for a shell `r` out from `pos` (r = 3: the edge bands 2-3 and
+    // 4-5 this was first written with).
+    const close = (pos: RoomPosition, r: number) => {
         const er = edgeRange(pos);
-        const close = er <= 3 && within(pos, exits, kReach)
-            || (er === 4 || er === 5) && within(pos, inner, kReach);
-        if (!close) continue;
+        return er <= r && within(pos, exits, r)
+            || (er === r + 1 || er === r + 2) && within(pos, inner, r);
+    };
+    for (const [xy, pos] of [...left]) {
+        if (!close(pos, reach.get(xy)!)) continue;
+        if (reach.get(xy)! > kReach && !close(pos, kReach)) {
+            reach.set(xy, kReach);
+            continue;
+        }
         addMemStruct(mem, STRUCTURE_RAMPART, kRampartLevel, xy);
         left.delete(xy);
         own++;
@@ -149,7 +171,7 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
     const cm = new PathFinder.CostMatrix();
     for (const pos of all.values()) cm.set(pos.x, pos.y, 0xFF);
     for (const e of exits) cm.set(e.x, e.y, 0xFF);
-    const goals = [...left.values()].map(pos => ({ pos, range: kReach }));
+    const goals = [...left].map(([xy, pos]) => ({ pos, range: reach.get(xy)! }));
     if (goals.length) {
         for (const e of entrances) {
             const origin = entranceMiddle(e, roomName);
