@@ -7,7 +7,8 @@
 //                      one wrapper per power, home and birth rooms, Rewalker
 //                      walks, spawning and renewing, and the quests: swipe
 //                      (swipe.ts), fedex (fedexquest.ts), startup
-//                      (newroomquest.ts), bait (baitquest.ts)
+//                      (newroomquest.ts), bait (baitquest.ts), operate
+//                      (operatequest.ts)
 //
 // getPowerCreep(name) hands out the MyPowerCreep for a name (one per global;
 // `exists` says whether the account has it), myPowerCreeps() lists mine.
@@ -28,6 +29,7 @@ import * as swipe from "swipe";
 import { FedexQuestOpts, questFedex } from "fedexquest";
 import { questNewroom, NewroomQuestOpts } from "newroomquest";
 import { BaitQuestOpts, questBait } from "baitquest";
+import { questOperate } from "operatequest";
 import { renewDue, renewRoomOf, runBankRenew } from "renewbank";
 import { minSwipePrice, swipeWorth, unitValue } from "swipeworth";
 
@@ -513,6 +515,17 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
     // the trips home to renew, heal and reload (opts.home). A status string.
     questBait(roomName: string, opts: BaitQuestOpts): string {
         return questBait(this, roomName, opts);
+    }
+
+    // --- operate: keep a room's factory and labs under their powers (operatequest.ts) ---
+
+    // The operate quest in `roomName`: enable power, PWR_OPERATE_FACTORY
+    // while the room's FactoryPlan aims at a leveled product,
+    // PWR_OPERATE_LAB on the labs running the reaction, ops generated,
+    // fetched and banked. `hint`: a tile to wait on (the quest flag's). A
+    // status string.
+    questOperate(roomName: string, hint: RoomPosition | null = null): string {
+        return questOperate(this, roomName, hint);
     }
 
     // --- renew ------------------------------------------------------------------

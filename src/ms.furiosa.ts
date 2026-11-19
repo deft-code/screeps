@@ -17,7 +17,7 @@ const kRenewBelow = 300;
 // too little life to come back and renew (8 hours of spawn cooldown).
 const kHomeRenewBelow = 1200;
 // The quests runChildren knows.
-const kQuests = ["swipe", "newroom"];
+const kQuests = ["swipe", "newroom", "operate"];
 
 interface FuriosaMemory {
     // Room whose power spawn the creep is homed on.
@@ -88,6 +88,11 @@ function startupOf(roomName: string): RoomBoss | null {
 //           it winds down, and lends its home room and route watch (hold,
 //           gate); without one the home is this service's. Since 16 Nov
 //           2026: until then Startup stamped and drove the creep itself.
+//   operate MyPowerCreep.questOperate(child room, the flag's tile): the
+//           operator of a mature room (operatequest.ts: enable power,
+//           PWR_OPERATE_FACTORY for the room's FactoryPlan, PWR_OPERATE_LAB
+//           on the reacting labs, ops). Runs while the flag stands; the
+//           renew trips are this service's (under kHomeRenewBelow at home).
 // With no usable child flag she walks to within kIdleRange of the Furiosa flag
 // (no such flag: of the home power spawn).
 //
@@ -95,7 +100,7 @@ function startupOf(roomName: string): RoomBoss | null {
 // one named by the service (the class name), the parent flag is the flag of
 // that name, the children are every flag named "<quest><n>_<name>" (flag.ts
 // removes a child flag whose parent flag is missing, so the parent must
-// stand). Furiosa and Lilith (ms.lilith.ts) are it.
+// stand). Furiosa, Lilith (ms.lilith.ts) and McDuck (ms.mcduck.ts) are it.
 // While a mission's recruit stamp on her is fresh (MyPowerCreep.recruit:
 // Startup's `recruit = 'Furiosa'`, the fedex quest, or its `operator`, the
 // startup quest) this service stands back; the mission drives her and renews
@@ -210,6 +215,10 @@ export class PowerCreepService extends Service {
                     return `newroom ${room}: ` + pc.questNewroom(room, {
                         home, hold: boss ? boss.hold : null, gate: boss ? (pos, dest) => boss.gated(pos, dest) : undefined,
                     });
+                }
+                case "operate": {
+                    const room = child.pos.roomName;
+                    return `operate ${room}: ` + pc.questOperate(room, child.pos);
                 }
                 default:
                     debug.log(this.name, "unknown child flag", child.name, "prefix", prefix);
