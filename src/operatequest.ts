@@ -29,7 +29,8 @@ import { factoryOperator, factoryWantsOperate } from "factoryplan";
 // next on, a tile that is nobody's: no road, no structure, no site, no meta
 // spot (parkTile: the quest flag's own tile when that is within reach of
 // the target, so the flag picks the waiting place beside the hub; else the
-// free tile with the most targets in reach, kept while it serves). It renews in passing
+// free tile with the most targets in reach, kept while it serves). It
+// stays on the free tile it has until the next cast is kAhead ticks off. It renews in passing
 // whenever it stands beside the power spawn under kRenewTop.
 
 // Recast when the effect has this few ticks left.
@@ -42,6 +43,9 @@ const kOpsHigh = 1500;
 // Renew in passing under this many ticks to live.
 const kRenewTop = 4000;
 const kRange = 3;
+// With nothing due it walks to the next target's waiting tile only this
+// close to the cast.
+const kAhead = 100;
 
 export interface OperateQuestMemory {
     // Casts by kind, ops generated, for status().
@@ -233,6 +237,10 @@ function step(me: MyPowerCreep, mem: OperateQuestMemory, roomName: string, hint:
         }
     }
     const next = all[0];
+    // Nothing comes due for a while and the tile is nobody's: stay. The
+    // labs drop off the list whenever the Chemist is reloading them, and
+    // walking to the hub and back each time is 20 tiles for nothing.
+    if (next && next.left > kAhead && freeTile(room, pos.x, pos.y, me)) return `next ${next.label} in ${next.left}: staying`;
     const anchor = next ? next.obj.pos : (room.storage || ctrl).pos;
     const tile = parkTile(me, mem, room, anchor, all.map(t => t.obj.pos), hint);
     const what = next ? `next ${next.label} in ${next.left}` : "nothing to operate";
