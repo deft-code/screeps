@@ -57,6 +57,12 @@ import * as debug from "debug";
 // Finished plan targets and anything of level 1 or more go to the terminal
 // (for sale, or for a factory of the next level), the rest to the storage
 // (outDest).
+//
+// The plan's inputs are not for sale: factoryReserved(room, res) is true
+// for every commodity and deposit resource under one of the targets, and
+// the Trader (ms.trader.ts) makes no sell candidate for those in this room.
+// The targets themselves, and anything the plan has no use for, sell as
+// their stock rules say.
 
 // Batches of the running step the factory is loaded for.
 const kBatches = 10;
@@ -207,6 +213,19 @@ export function outDest(roomName: string, res: string): "terminal" | "storage" {
     return "storage";
 }
 
+// Is `res` an input the room's factory plan will use: a commodity or
+// deposit resource under one of its targets (not a target itself unless it
+// feeds another, not a base mineral or energy, which have their own
+// reserve). The Trader sells none of these: on the plan's first day the
+// live trader sold 800 keanium_bar out of W3N4 in the hundred ticks after
+// the factory started on condensate, and the factory spent the next cycles
+// compressing K to replace them (19 Nov 2026).
+export function factoryReserved(roomName: string, res: string): boolean {
+    if (kRaw.has(res)) return false;
+    const plan = factoryPlanOf(roomName);
+    return !!plan && plan.inputs().has(res);
+}
+
 function effectLeft(obj: RoomObject, power: PowerConstant): number {
     const e = _.find(obj.effects || [], x => (x.effect ?? (x as { power?: number }).power) === power);
     return e ? e.ticksRemaining : 0;
@@ -285,6 +304,22 @@ export class FactoryPlan extends Service {
     reset(): ResourceConstant[] {
         delete this.mem.plan;
         return this.plan;
+    }
+
+    private inputsOf?: [string, Set<string>];
+
+    // Everything under the plan's targets in the recipe tree, base
+    // minerals and energy aside (factoryReserved).
+    inputs(): Set<string> {
+        const plan = this.plan;
+        const key = plan.join(",");
+        if (this.inputsOf && this.inputsOf[0] === key) return this.inputsOf[1];
+        const out = new Set<string>();
+        for (const target of plan) {
+            for (const r of chainOf(target).slice(1)) if (!kRaw.has(r)) out.add(r);
+        }
+        this.inputsOf = [key, out];
+        return out;
     }
 
     private tallyAt = -1;

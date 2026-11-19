@@ -210,6 +210,13 @@ A factory does nothing by itself: the `FactoryPlan <room>` service (19 Nov
   target from 50 up. `outDest`: plan targets and leveled commodities go to
   the terminal, the rest to the storage.
 
+- **Reserved inputs**: `factoryReserved(room, res)` is true for every
+  commodity and deposit resource under one of the plan's targets (base
+  minerals and energy aside). The Trader (`ms.trader.ts` `consider`) makes
+  no sell candidate for those in that room (`sell: reserved for the factory
+  plan` in its `status()`): on 19 Nov 2026 the live trader sold 800
+  keanium_bar out of W3N4 just as the factory started on condensate.
+
 The shovel stands on the hub meta's `shovel` spot (beside storage, terminal
 and factory) and makes one withdraw or transfer a tick: what is in hand
 goes into the factory when the factory is short of it, else to its bin;

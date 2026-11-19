@@ -5,6 +5,7 @@ import { isSuspect, kStandardPlan, planOf, terminalBusy, useTerminal } from "mar
 import { RoomIntel } from "intel";
 import { Band, BandInfo, bandOf, bandStr, roomStock, ruleFor, ruledResources, StockRule } from "stockrules";
 import { energyValue, oldestOf, slowOf, trackOf, transferRate, tryGetBuyOrderPrice, tryGetSellOrderPrice } from "market";
+import { factoryReserved } from "factoryplan";
 
 // The trader (docs/market-design.md, section 8: bands). Every tick it looks at
 // a few ruled resources (kPerTick, round robin), and for each paper variant
@@ -479,7 +480,9 @@ export class Trader extends Service {
             const mult = band.sellMult;
             const down = stock - band.lo;
             const liquidate = band.band === "liquidate";
-            if (!liquidate && fairSell === undefined) seen.notes.push("sell: no fair sell");
+            // An input of the room's factory plan stays for the factory.
+            if (factoryReserved(room.name, v.res)) seen.notes.push("sell: reserved for the factory plan");
+            else if (!liquidate && fairSell === undefined) seen.notes.push("sell: no fair sell");
             else if (!(down > 0)) seen.notes.push("sell: at the band's bottom");
             else {
                 // Liquidate: sellMult 0, so the floor is only the rule's
