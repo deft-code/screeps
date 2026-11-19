@@ -30,9 +30,10 @@ current `main`) and `flag.darkRun()` for rooms without vision (after the dead
 code written against teams still functions under missions.
 
 Porting note: `teamHub`'s spawn order (`reboot, hauler, hub, defender, micro,
-asrc, bsrc, worker, shovel, controller, mineral, chemist`) is the closest
-ancestor of `GlobalRespawn` and a good checklist for what jobs are still
-missing (`defender`, `shovel`, `mineral`/`minecart`, `chemist`, `cap`, `mason`).
+asrc, bsrc, worker, shovel, controller, mineral, chemist`; the shovel entry
+and `role.shovel.ts` were removed on 19 Nov 2026 for the `Shovel` job) is the
+closest ancestor of `GlobalRespawn` and a good checklist for what jobs are
+still missing (`defender`, `cap`, `mason`).
 
 ## Old base planner (`src/room.keeper.ts`, `src/planner.ts`)
 

@@ -31,6 +31,17 @@ asking mission, `until` the tick it lapses unless asked again), which stand
 ahead of the plan; written for a room with no `LabPlan` too, where nothing
 reads it. Survives resets; the service's `kill()` leaves it.
 
+### `Memory.factoryplan` (`factoryplan.ts`)
+
+`{ [room]: { plan?: resource[], mineralFloor?: number, current?: resource | null, target?: resource | null, busy?: tick, operator?: { level, by, until }, made?: { [res]: units }, err?: string } }`:
+the `FactoryPlan <room>` service's console plan (absent = the default for
+the factory's level), the base-mineral reserve it leaves alone (absent =
+10k), the step being made and the plan target it serves, the last tick it
+had work (Hub lays a shovel within 200 ticks of it), the note of the power
+creep with PWR_OPERATE_FACTORY on duty there (`factoryOperator`, written
+for a room with no plan too), units produced by product, and what the last
+`produce` waited for.
+
 ### `Memory.balance` (`ms.balance.ts`)
 
 `{ rooms: string[], thorium?: string, share?: { [room]: { preset?: "startup" | "standard", want?: { [res]: n }, give?: "all" | { except: res[] } | res[] } }, shared?: string[] }`:

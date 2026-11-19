@@ -53,6 +53,22 @@ Process                      run(): Priority; kill()           (process.ts)
      │                                            partial unload too), so the next child takes over without a trip back.
      │                                            No usable child flag: walk to within 5 of the Furiosa flag and wait. TTL < 300: runRenew
      │                                            at the home power spawn instead of any child behaviour.
+     ├─ McDuck       @register  (ms.mcduck.ts)    "McDuck"; PowerCreepService (ms.furiosa.ts) for the power creep of that name, as Lilith (ms.lilith.ts).
+     │                                            Quest flag "operate<n>_McDuck" -> MyPowerCreep.questOperate(flag room, flag tile) (operatequest.ts): enableRoom when
+     │                                            the controller has no power enabled; factoryOperator(room, his PWR_OPERATE_FACTORY level) every tick; a power is
+     │                                            cast again when its effect has 3 ticks or fewer left, the factory (only while factoryWantsOperate: the FactoryPlan's
+     │                                            target is leveled) ahead of the labs (reactingLabs: output labs whose plan is what the two input labs make, inputs
+     │                                            at 50+), the one nearest its end first; ops under the cast's cost are fetched from storage/terminal (to 500), over
+     │                                            1500 with nothing due banked down to 500; PWR_GENERATE_OPS on any tick no other power went out. Idle: the free tile
+     │                                            (no road, structure, site or meta spot) within 3 of the target due next, the flag's tile when in reach. Renews in
+     │                                            passing beside the power spawn under 4000 ticks to live; the service's own trip under 1200 at home.
+     ├─ FactoryPlan  @register  (factoryplan.ts)  "FactoryPlan <room>"; plain Service, no creeps. Ordered targets without quotas (default: the commodities of the
+     │                                            factory's level, regional first, then the level-0 regional ones; console add/remove/reset). Every tick: choose() =
+     │                                            the first target with a makeable step (the target with a batch of every component in the room, else the first short
+     │                                            component that can be made; bars compressed only for a regional target; 10k of each base mineral and 20k energy
+     │                                            left alone), produce() off cooldown when the factory holds the step's components (and the effect, for a leveled
+     │                                            step). orders() for the shovel: load (10 batches), low (2 batches), out (off-chain leftovers; the finished target
+     │                                            from 50). Leveled targets only under a fresh factoryOperator note. status(), mineralFloor.
      └─ Mission (abstract)   owns eggs/hatch/creeps lists in Memory.missions[name]
          ├─ GlobalRespawn    @register  (ms.globalrespawn.ts)  ACTIVE
          ├─ Bulldoze         @register  (ms.bulldoze.ts)       "Bulldoze <target> [home]"; args[2] is home and spawn room (every dozer hatches there; none: the target room and distance-picked spawns);
@@ -476,6 +492,13 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 harvest (info.mineral); the mineral is the one under the meta's extractor, type-checked every tick, never the room's first mineral;
          │                                                 body 2 WORK per MOVE up to 32/16 (4000) sized to room capacity, from the room's own spawns only and only with the full cost in
          │                                                 hand; mined out it recycles at the nearest spawn
+         ├─ Shovel @register               (job.shovel.ts) the factory's loader; CARRY x 20 + MOVE (1050; fewer CARRY in a smaller room) from the room's own spawns with
+         │                                                 the whole body's energy in the room, the spawn beside the spot hatching it onto it; Hub/Thorhub lay
+         │                                                 nJobs(Shovel, Shovel.want(room)): 1 while the hub meta has a `shovel` spot and the room's FactoryPlan had work within
+         │                                                 200 ticks; on the spot, one action a tick: in hand -> the factory when it is short of that component, else
+         │                                                 terminal/storage (outDest); empty -> one hand of the first component under its load (a full hand short, or under
+         │                                                 `low`) from the fuller of storage and terminal, else one hand of the first `out` resource from the factory;
+         │                                                 renews at the spawn beside it; recycles there after 300 idle ticks
          ├─ Hubminecart @register          (job.hubminecart.ts) Chemist subclass: the cart behind the Hubminer; [CARRY, CARRY, MOVE] x 3 (450) from the room's own spawns;
          │                                                 Hub/Thorhub lay nJobs(Hubminecart, Hubminecart.want(room)): 1 while the Meta_min container holds anything, 2 past half full;
          │                                                 empty: withdraw from that container; loaded: Chemist.deliver (a lab wanting it, else terminal, else storage); empty under
@@ -824,6 +847,8 @@ scheduleService('Always Mini W28S4')   // args[1]=job class, args[2]=room; one c
 scheduleService('Selloff W3N4')      // args[1]=room; sells the terminal's non-energy stock (random order) into buy orders, one deal per cooldown, skipping orders that pay less per unit than the shipping energy is worth (transfer rate x energy buy-order price); under 25k terminal energy keeps one 10k energy buy order 1cr over the best foreign bid (Memory.selloff[room].bid); kills itself on shardSeason (no market) Buys or bids for no energy at all while the room's storage holds 100k+ energy (kStorageRich, Nov 2026): the terminal is the hub creep's to fill then, and a sale short of shipping energy waits (logged every 100 ticks); status() shows `storage:rich`.
 scheduleService('Trader')            // no args; market trader: paper fills per band variant (vg15, vg10) in Memory.trader.sim; getService('Trader').live('vg15', 1.2e9) deals that variant for real (floor halts it; resume(); live(null) stops); traderReport(), traderReport('live', 25), traderWatch(), reset(); rules via stockRules()/stockRule(); the pricer's suspects()/blacklist() apply
 scheduleService('Furiosa')           // power creep Furiosa; picks a home power spawn room into Memory.furiosa.home
+scheduleService('McDuck')            // power creep McDuck (PowerCreepService); a McDuck flag pins the home, an operate_McDuck flag runs the operate quest in its room
+scheduleService('FactoryPlan W3N4')  // args[1]=room; the factory's product chooser, orders for the Hub's shovel
 scheduleService('Balance'); getService('Balance').addRooms('W26S8', 'W25S7')  // no args; rooms via addRoom/addRooms/removeRoom (Memory.balance.rooms); thorium to W25S7 (setThoriumRoom), RCL<8 minerals to the nearest RCL8 room, base minerals to a 10k floor among RCL8 rooms, then the fullest terminal sends half the energy gap to the emptiest when the gap is >= 5k; stocks() for the base minerals per RCL8 room
 ```
 

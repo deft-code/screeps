@@ -57,9 +57,9 @@ a hub holding a mineral never withdraws that tick. The returns in step 5 skip
 the link work and the terminal drain, so a terminal at its 300k capacity while
 it is the energy sink freezes the hub entirely.
 
-`role.shovel.ts` is the same skeleton with factory and power spawn rungs on
-top. No job lays a shovel; it is out of scope here, but the chain helpers
-below are written so it could share them.
+`role.shovel.ts` was the same skeleton with factory and power spawn rungs on
+top; it was removed on 19 Nov 2026 for the `Shovel` job (`job.shovel.ts`),
+which only carries the `FactoryPlan`'s orders.
 
 ## 3. Engine rules the design rests on
 
@@ -178,9 +178,8 @@ What the early returns become:
   copied.
 - `storageBalance` and `hubNeed` stay in `struct.link.ts`: `balanceSplit`
   uses them too. The snapshot calls each once.
-- `role.shovel.ts` is left alone. If it is ever laid again it should build the
-  same snapshot plus factory and power spawn fields and reuse the energy
-  rungs.
+- The shovel is out of scope: `job.shovel.ts` (19 Nov 2026) carries the
+  factory's orders and none of the hub's rungs.
 
 ## 6. Steps
 

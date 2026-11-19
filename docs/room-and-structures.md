@@ -175,12 +175,46 @@ another terminal via `Game.terminals`, which is never defined). `exports.run`
 sellMetal -> sellOff, but nothing calls it on the live build. Constants:
 `kEnergyLow 50k`, `kEnergyHi 60k`, `kMaxMineral 35k`, `kMaxEnergy 100k`.
 
-## Factory (`src/struct.factory.ts`)
+## Factory (`src/factoryplan.ts`)
 
-`runFactory(room)`: produce `RESOURCE_ALLOY` when terminal and factory hold
-under 1000; on missing components, recursively `produce` sub-commodities and
-ask the terminal to `requestMineral`/`autoBuy`. `needs(orig)` walks
-`COMMODITIES`. `unloads` = `[RESOURCE_ALLOY]` (used by the shovel role).
+A factory does nothing by itself: the `FactoryPlan <room>` service (19 Nov
+2026) drives it, as `LabPlan` drives the labs. Until then `runFactory`
+(`struct.factory.ts`, removed) made alloy toward 1000 from the strat.
+
+- **Plan**: an ordered list of products, no quotas (everything that can be
+  turned into the higher commodity is). Default: the commodities of the
+  factory's level, regional ones (a deposit resource in the chain) first,
+  then the others (composite), then the level-0 regional commodities
+  (alloy, cell, condensate, wire). `add`/`remove` make a console plan
+  (`Memory.factoryplan[room].plan`), `reset()` drops it.
+- **Step** (`choose`, every tick): the first target with a makeable step;
+  the step is the target when the room holds a batch of every component,
+  else the first short component that can be made, deepest first. A short
+  component that cannot be made blocks the target. Stock = storage +
+  terminal + factory + our creeps' loads; 10k of each base mineral
+  (`mineralFloor`) and 20k energy are left out. Bars are compressed only
+  for a regional target; the decompressions in `COMMODITIES` are no recipes.
+- **Level**: leveled recipes need the factory at that level under
+  PWR_OPERATE_FACTORY, and the first use of the power fixes the level. The
+  plan aims at them only while a power creep reports itself on duty
+  (`factoryOperator(room, level, by)`, every tick from the operate quest;
+  lapses after 200 ticks) and the factory has no level or that one;
+  `factoryWantsOperate(room)` is the factory when the target is leveled.
+- **Produce** (`run`): off cooldown, with the step's components in the
+  factory and, for a leveled step, the effect on it. `mem.err` says what it
+  is waiting for.
+- **Orders** (`orders()`, read by the shovel, `job.shovel.ts`): `load` =
+  10 batches of each component of the step (fewer when the room has less),
+  `low` = two batches (topped up under it even by a small load), `out` =
+  what the factory holds outside the target's chain, and the finished
+  target from 50 up. `outDest`: plan targets and leveled commodities go to
+  the terminal, the rest to the storage.
+
+The shovel stands on the hub meta's `shovel` spot (beside storage, terminal
+and factory) and makes one withdraw or transfer a tick: what is in hand
+goes into the factory when the factory is short of it, else to its bin;
+empty-handed it takes the first component to load, else the first thing to
+take out.
 
 ## Containers, controller, sources, tombstones
 

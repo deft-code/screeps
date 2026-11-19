@@ -103,6 +103,11 @@ getService('Startup W5N1 W3N4').fedexes = 6     // fixed fedex head count (null 
 getService('Startup W5N1 W3N4').homeFloor = 0   // home energy floor kept by buying (default 200000; 0 = never buy)
 getService('Startup W5N1 W3N4').operator = 'Lilith'   // power creep operator for the room: the mission keeps the quest flag newroom_Lilith on the controller, the Lilith service (scheduleService('Lilith'), parent flag Lilith) runs the newroom quest from it; null removes the flag
 JSON.stringify(Memory.powerCreeps.Lilith.startq)   // its task, renew latch and totals
+scheduleService('McDuck'); createFlagAt('W3N4', 28, 19, 'McDuck', COLOR_RED, COLOR_RED); createFlagAt('W3N4', 18, 11, 'operate_McDuck', COLOR_GREY, COLOR_GREY)   // power creep McDuck: home pinned by the McDuck flag, the operate quest (factory, labs, ops) in the quest flag's room, waiting on the flag's tile
+getService('McDuck').status(); JSON.stringify(Memory.powerCreeps.McDuck.opq)   // what he is doing; casts by kind, ops generated, the waiting tile
+scheduleService('FactoryPlan W3N4'); getService('FactoryPlan W3N4').status()   // the factory's chooser: step and target, the shovel's load/out orders, plan stock, totals made
+getService('FactoryPlan W3N4').add('composite'); getService('FactoryPlan W3N4').remove('composite'); getService('FactoryPlan W3N4').reset()   // console plan (ordered targets, no quotas); reset = the default for the factory's level
+getService('FactoryPlan W3N4').mineralFloor = 20000   // base minerals the plan leaves in the room (null = 10k)
 scheduleService('Bait W5N3 W3N4 Magellan')   // a shield power creep baits the room's armed hostiles; spawned at W3N4's power spawn
 getService('Bait W5N3 W3N4 Magellan').pause()      // home and wait; resume() sends it back; windDown() walks it home and releases it
 JSON.stringify(Memory.powerCreeps.Magellan.baitq)  // the bait quest's latches, wait spot and totals
