@@ -358,7 +358,6 @@ class TeamExtra extends FlagExtra {
       metasrc(this, 'asrc') ||
       metasrc(this, 'bsrc') ||
       worker(this) ||
-      shovel(this) ||
       controller(this) ||
       mineral(this) ||
       chemist(this) ||
@@ -700,11 +699,6 @@ function reserve(flag: TeamExtra) {
   }
 
   return flag.paceRole('reserver', n, {})
-}
-
-function shovel(flag: TeamExtra) {
-  if (!(flag.room?.controller?.level! >= 7)) return false;
-  return flag.replaceRole('shovel', 1);
 }
 
 function shunts(flag: TeamExtra) {

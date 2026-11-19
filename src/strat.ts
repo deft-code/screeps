@@ -7,7 +7,6 @@ import { theRadar } from "radar";
 import { TObserver } from "tstruct.observer";
 import { updateIntel } from "intel";
 import { defaultRewalker } from "Rewalker";
-import { runFactory } from "struct.factory";
 import { exec, Priority, Process } from "process";
 import { hasMetas } from "metastruct";
 import * as debug from "debug";
@@ -290,7 +289,6 @@ export class ClaimedStrat extends NullStrat implements IStrat {
         this.doLinks();
         this.doUpkeep();
         drawMinerals(this.room);
-        runFactory(this.room);
         return "normal";
     }
 

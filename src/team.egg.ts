@@ -255,12 +255,6 @@ class EggFlag extends Flag {
     return this.closeEgg('scout', mem)
   }
 
-  shovelEgg (_mem?: any) {
-    return this.localEgg('shovel', {
-      egg: { body: 'hub' }
-    });
-  }
-
   startupEgg () {
     return this.localEgg('startup')
   }
