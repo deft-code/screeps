@@ -1397,7 +1397,11 @@ export class Rewalker {
         if (!murdered) return false
         const tower = _.any(room.find(FIND_HOSTILE_STRUCTURES), s => s.structureType === STRUCTURE_TOWER)
         if (tower) return true
-        const bots = ['Invader', 'SourceKeeper']
+        // The keepers' name has a space in it: until 18 Nov 2026 this list
+        // read 'SourceKeeper', so every death of ours in a keeper room (to
+        // the keepers or to Invaders) marked it, and W4N4 at 28 sent the
+        // W4N2 swipers round by two rooms with player guards in them.
+        const bots = ['Invader', kKeeperUser]
         return _.any(room.find(FIND_HOSTILE_CREEPS), c => !this.isAllied(c) &&
             !_.includes(bots, c.owner.username) &&
             hasActivePart(c, ATTACK, RANGED_ATTACK))
