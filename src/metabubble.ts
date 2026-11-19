@@ -14,6 +14,13 @@ import { fromXY } from "Rewalker";
 //  Every structure has a reach, how far out its shell stands: kReach (3),
 //  and kSpawnReach (5) for a spawn (since 18 Nov 2026).
 //
+//  Constructed walls another meta plans are part of the defence, not
+//  something to defend (since 18 Nov 2026): no shell is drawn round them,
+//  and every search takes their tiles as impassable, so a shell ends
+//  against a planned wall line as it does against terrain. Only planned
+//  walls count (the upkeep keeps those standing; a wall built by hand
+//  counts once an etc meta adopts it).
+//
 //  1. A structure within its reach of the room edge and of an exit tile
 //     has no room for a shell in front of it: it gets a rampart of its own
 //     (kRampartLevel) and leaves the list.
@@ -121,12 +128,18 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
 
     // Every structure another meta plans, at any level, roads and ramparts aside.
     // reach: each tile's reach, the largest of the structures planned on it.
+    // walls: the planned constructed walls, impassable and not shielded.
     const all = new Map<number, RoomPosition>();
     const reach = new Map<number, number>();
+    const walls = new Map<number, RoomPosition>();
     for (const meta of man.metas) {
         if (meta.name === mem.name) continue;
         _.forEach(meta.mem.structs, (lvls, stype) => {
             if (stype === STRUCTURE_ROAD || stype === STRUCTURE_RAMPART) return;
+            if (stype === STRUCTURE_WALL) {
+                _.forEach(lvls!, xys => _.forEach(xys!, xy => walls.set(xy, fromXY(xy, roomName))));
+                return;
+            }
             _.forEach(lvls!, xys => _.forEach(xys!, xy => {
                 all.set(xy, fromXY(xy, roomName));
                 reach.set(xy, Math.max(reach.get(xy) || 0, reachOf(stype!)));
@@ -137,6 +150,9 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
         f.log("bubble: no planned structures to shield");
         return null;
     }
+    // A tile planned as a wall by one meta and as something else by another
+    // is shielded as the something else.
+    for (const xy of all.keys()) walls.delete(xy);
     const left = new Map(all);
     const shell = new Set<number>();
     const addShell = (pos: RoomPosition) => {
@@ -165,11 +181,12 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
         left.delete(xy);
         own++;
     }
-    yield `edge: ${own} structures ramparted, ${left.size} to shield`;
+    yield `edge: ${own} structures ramparted, ${left.size} to shield, ${walls.size} planned walls`;
 
     // 3: the shell, entrance by entrance.
     const cm = new PathFinder.CostMatrix();
     for (const pos of all.values()) cm.set(pos.x, pos.y, 0xFF);
+    for (const pos of walls.values()) cm.set(pos.x, pos.y, 0xFF);
     for (const e of exits) cm.set(e.x, e.y, 0xFF);
     const goals = [...left].map(([xy, pos]) => ({ pos, range: reach.get(xy)! }));
     if (goals.length) {
@@ -206,6 +223,7 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
         const from = fromXY(originXy, roomName);
         const gm = new PathFinder.CostMatrix();
         for (const pos of all.values()) gm.set(pos.x, pos.y, 0xFF);
+        for (const pos of walls.values()) gm.set(pos.x, pos.y, 0xFF);
         // The crossing is where a path meets phase 3's ring, never a gate
         // tile laid for an earlier entrance: the first plan of W3N4 chained
         // the gates of three entrances inward behind one another (7 Nov 2026).
