@@ -383,19 +383,19 @@ export class MyCreep extends TCreep implements MyBaseCreep {
         return issueWork(this, () => this.c.upgradeController(controller) as ScreepsReturnCode, controller);
     }
 
-    // The CLAIM actions and generateSafeMode are not tracked: they conflict
-    // with nothing, so a double issue is harmless.
+    // The CLAIM actions share the claim slot (they conflict with nothing;
+    // Declaimer.fire reads it). generateSafeMode is not tracked.
 
     attackController(controller: StructureController): ScreepsReturnCode {
-        return this.c.attackController(controller);
+        return issue(this, "claim", () => this.c.attackController(controller), controller);
     }
 
     claimController(controller: StructureController): ScreepsReturnCode {
-        return this.c.claimController(controller) as ScreepsReturnCode;
+        return issue(this, "claim", () => this.c.claimController(controller) as ScreepsReturnCode, controller);
     }
 
     reserveController(controller: StructureController): ScreepsReturnCode {
-        return this.c.reserveController(controller) as ScreepsReturnCode;
+        return issue(this, "claim", () => this.c.reserveController(controller) as ScreepsReturnCode, controller);
     }
 
     generateSafeMode(controller: StructureController): ScreepsReturnCode {

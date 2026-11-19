@@ -16,7 +16,7 @@ chose sub-behaviour:
 | BLUE | `teamCore` | owned room using shunts (`core`/`aux`) and `coresrc`/`auxsrc` miners |
 | GREEN | `teamHub` | owned room using hub/shovel/asrc/bsrc (the metastruct-era base) |
 | YELLOW | `teamRemote` | remote mining: reservers, harvesters, pavers, truckers; builds road pathways |
-| RED | `teamWhat` | by name: `startup`, `declaim`, `wipe`, `logo`, `commando`, `kraken`, `zombie`, `deposit` |
+| RED | `teamWhat` | by name: `startup`, `wipe`, `logo`, `commando`, `kraken`, `zombie`, `deposit` |
 | GREY | `teamWho` | spawn the role named by the flag at `memory.pace` |
 | WHITE | `teamOnce` | one creep then flip to BROWN |
 | BROWN | `teamDone` | abort eggs, remove flag when empty |

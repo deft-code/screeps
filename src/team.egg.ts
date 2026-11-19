@@ -153,10 +153,6 @@ class EggFlag extends Flag {
     return this.localEgg('ctrl', mem)
   }
 
-  declaimerEgg (mem?: any) {
-    return this.maxEgg('declaimer', mem)
-  }
-
   defenderEgg (mem?: any) {
     return this.localEgg('defender', mem)
   }

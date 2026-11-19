@@ -86,6 +86,7 @@ per-room strats start themselves. What each process does:
 | `SkFarm <room> <home>` | Source Keeper farm from `home`: scout while out of sight, then one skhunter, one skvulture (walks averse to every armed hostile, keepers included, and waits out of the rings for a target or hunter inside them), three skharvesters (none while an armed non-keeper enemy is there), one sktrucker per source container holding 500+ (with an armed non-keeper enemy in the room none is laid, the trucker eggs already laid are dropped, and the truckers alive carry what they have home and wait there), one prospector while a keeper tombstone lies within 5 of the mineral and home holds under 50k of it, all paced per 1450 ticks; two wolves against a healing Invader, one guard against any armed non-keeper. Picks a harvest spot per source and mineral (furthest tile from the nearest lair) and keeps an `rsrc` meta per spot. `harvesting = false` stops the harvester/trucker eggs; `invaderless = true` background-radars the sector's eight keeper rooms and lays no skharvesters while a core in any of them is deployed or deploys within 3000 ticks. A core in the farm room itself holds every role but the scout |
 | `CoreMiner <room> <home>` | mines a sector centre room's mineral (`ms.coreminer.ts`): a scout for vision every 1400 ticks, one prospector per 1450 ticks from `home` while the mineral has amount, home holds under 50k of it, and the room holds no hostile creep of anyone's and no invader core |
 | `Loot <room> [home]` | loots a beaten invader stronghold: scout for vision, one canopener (32 WORK 16 MOVE) per container under a foreign rampart, one looter while an uncovered container holds anything; winds down once every container is empty |
+| `Declaim <room> [home]` | takes a room off its owner (`ms.declaim.ts`, `job.declaimer.ts`): declaimers (MOVE x n then CLAIM x n) walk to the controller and `attackController` it on one tick, 300 ticks off the downgrade timer per CLAIM part; a timer at zero drops a level, RCL1 to nobody's. Sizing each tick in sight: need = ceil(ticksToDowngrade / 300) CLAIM, pairs = what the spawn pool affords (25 at most; the home room's spawns, else the nearest), count = ceil(need / pairs) capped by the standable tiles beside the controller (`ctrlSpots`), size = ceil(need / count); what is laid or alive counts against the need, eggs are laid one a tick, and none while the controller's block (1000 ticks after an attack) or safe mode outlasts the lead (spawn time + 50 a room + 50). A declaimer beside the controller fires when its own CLAIM parts, or those of all the declaimers there, zero the timer, with under 5 ticks to live, when the hostiles in reach deal more than its MOVE parts hold, with no MOVE part left, or when every spot holds a declaimer; firing fires every declaimer there once (the `claim` intent slot). One volley per block until the controller has no owner, then it winds down; radar for vision, a scout after 50 blind ticks. `status()` shows `down blocked spots need have max lead` and what it lays or why not |
 | `Raze <room> [home]` | one razer clears a room of foreign structures and sites and recycles when done |
 | `Nidoran <room> [player]` | paired chaos dismantlers rotate through a player's reserved remote rooms within 2 hops of the seed room |
 | `Bulldoze <room> <home>` | boosted dozers open a breach from an anchor flag (`aim(x, y)`, `dozers = n`); a listed tile holding a storage, terminal or factory with anything in it loses only its rampart (`lootStore`, `add(pos)` lists a tile by hand), so a `Swipe` can empty it |
@@ -197,7 +198,7 @@ a fight; `micro`, `pup` and `coyote` (`suppress.ts`: the micro first, then a one
 for a guarded route room, `memory.troom`); `swiper` and `konmari` (`Swipe`;
 the swiper's body is `spawn.ts`'s combat carrier); `vulture` (`Farm`/`Remote`/`ClaimedRemote` `scavenge`: a
 combat carrier of `memory.size` pairs that carries a fight's dropped energy and tombstones home on averse walks, waits
-50 ticks in the room with nothing to take, then recycles); `razer` (`Raze`);
+50 ticks in the room with nothing to take, then recycles); `razer` (`Raze`); `declaimer` (`Declaim`);
 `canopener` and `looter` (`Loot`); `chaos` (`Nidoran`); `bulldozer`
 (`Bulldoze`); `skhunter`, `skvulture`, `skharvester`, `sktrucker`, `prospector`
 (`SkFarm`; the prospector also for `Reactor`); `crow` (`Capture`); `wickone`, `wicktwo`,
@@ -219,7 +220,8 @@ else with a `roleXxx` method is loaded but no job spawns it.
 - Intents (`intents.ts`): check `this.intents.canWork()`/`canAttack()`/
   `canRange()`/`canMove()`/`canTransfer()`/... before deciding on an action
   (skip the target picking too), and record after a successful one with
-  `setWork(target)`/`setAttack`/`setRange`/`setMove(dir)`/`setTransfer`/...
+  `setWork(target)`/`setAttack`/`setRange`/`setMove(dir)`/`setTransfer`/... The CLAIM actions share the `claim` slot
+  (`canClaim`/`setClaim`).
   The wrapper actions on `MyCreep`/`MyPowerCreep` record by themselves and
   refuse nothing. No `moveTo`/`moveByPath`: walks go through the Rewalker.
 - Prototype extension: `@extender` (class extends the game class), `@injecter(Klass)`,
@@ -394,6 +396,7 @@ traderReport(); traderReport('vg15', 20); getService('Trader').reset()   // ledg
 getService('Trader').status()          // per room and ruled resource: stock, band and multipliers, cap/floor, candidate or why none (status('vg10') for that variant)
 require('intel').RoomIntel.get('W24S8').centerPos     // room centre (findRoomCenter), cached in intel.center; recenter() redoes it
 getService('Swipe W6N2 W3N4').resume()   // undo windDown() before the mission has killed itself
+scheduleService('Declaim W4N3 W3N4')    // declaimers attack the controller together until the room has no owner; status() shows the timer, the CLAIM needed and what it lays or why not
 scheduleService('ClaimedRemote W4N1 W5N1')    // Remote with the room claimed: claimer, then an upkeep below RCL2 or 3000 ticks from a downgrade; status() shows rcl and downgrade
 createFlagAt('W4N1', 14, 4, 'Kraken', COLOR_RED, COLOR_RED); scheduleService('Kraken W4N1 W5N1')   // wall graffiti, top left corner on the flag; move the flag to move it; getService('Kraken W4N1 W5N1').show = true draws the plan
 getService('Capture W5N6').setParent('InvaderCoreThree W5N6 W3N4')   // any mission: wind down when that mission winds down or is gone (status() shows parent:[...]); setParent(null) clears

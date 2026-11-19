@@ -17,14 +17,17 @@
 //              none while attacking: harvest, build, repair, dismantle,
 //              upgradeController (canWork / setWork)
 //   say, power, upgrade   the odd ones; set(kind, what) / has(kind)
+//   claim      the CLAIM actions: attackController, claimController,
+//              reserveController (canClaim / setClaim). They conflict with
+//              nothing; the slot is there so a Declaimer told to fire by
+//              several of its squad attacks once (job.declaimer.ts)
 //
 // Not tracked, since they conflict with nothing and a double issue is
-// harmless: the CLAIM actions (attackController, claimController,
-// reserveController) and generateSafeMode, spawn, renew, enableRoom, suicide, signController,
+// harmless: generateSafeMode, spawn, renew, enableRoom, suicide, signController,
 // notifyWhenAttacked, cancelOrder, rename, delete.
 
 export type IntentKind = "move" | "pull" | "pulled" | "withdraw" | "transfer" | "pickup" | "drop"
-    | "melee" | "range" | "say" | "power" | "upgrade";
+    | "melee" | "range" | "say" | "power" | "upgrade" | "claim";
 
 export class Intents {
     move?: DirectionConstant;
@@ -39,6 +42,7 @@ export class Intents {
     say?: string;
     power?: PowerConstant;
     upgrade?: any;
+    claim?: any;
 
     // --- checks: is the slot free this tick? ---------------------------------------
 
@@ -53,6 +57,8 @@ export class Intents {
     canRange(): boolean { return !this.range; }
     // the work actions: both slots free
     canWork(): boolean { return !this.melee && !this.range; }
+    // attackController, claimController or reserveController
+    canClaim(): boolean { return !this.claim; }
 
     has(kind: IntentKind): boolean { return !!this[kind]; }
 
@@ -73,6 +79,7 @@ export class Intents {
     setAttack(target: any) { this.melee = target; }
     setRange(target: any) { this.range = target; }
     setWork(target: any) { this.melee = this.range = target; }
+    setClaim(target: any) { this.claim = target; }
 
     set(kind: IntentKind, what: any) { (this as any)[kind] = what; }
 }

@@ -564,9 +564,10 @@ enemyOf / enemyById / enemiesIn      enemy.ts       the registry (tobj.ts Regist
   MyPowerCreep's `IntentLog`). Slots `move` (the direction stepped),
   `pull`/`pulled` (names), `withdraw`, `transfer`, `pickup`, `drop`, `melee`
   (attack, heal), `range` (the ranged three), both for the work actions, and
-  the odd ones (`say`, `power`, `upgrade`). Not tracked, since they conflict
-  with nothing: the CLAIM actions (attackController, claimController,
-  reserveController), generateSafeMode, spawn, renew,
+  the odd ones (`say`, `power`, `upgrade`), and `claim` for the CLAIM actions
+  (attackController, claimController, reserveController; since 18 Nov 2026,
+  for `Declaimer.fire`). Not tracked, since they conflict with nothing:
+  generateSafeMode, spawn, renew,
   enableRoom, suicide, signController. Checks
   `canMove()`, `canWithdraw()`, `canTransfer()`, `canPickup()`, `canDrop()`,
   `canAttack()`, `canRange()`, `canWork()` (both slots), `has(kind)`; records

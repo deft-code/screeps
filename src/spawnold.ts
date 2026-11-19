@@ -435,15 +435,6 @@ export function buildBody(spawns: StructureSpawn[], eggMem: EggMem, { maxRCL }: 
     case 'ctrl':
       [spawn, body] = buildCtrl(spawns, eggMem)
       break
-    case 'declaimer':
-      spawn = energySpawn(spawns, 650)
-      if (!spawn) break
-      body = energyDef(_.defaults({}, eggMem, {
-        move: 1,
-        per: [CLAIM],
-        energy: spawn.room.energyAvailable
-      }) as EnergyDef)
-      break
     case 'defender':
       spawn = _.find(spawns,
         s => s.room.energyAvailable * 2 >= s.room.energyCapacityAvailable)

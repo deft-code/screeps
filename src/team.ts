@@ -109,8 +109,6 @@ class TeamExtra extends FlagExtra {
   teamWhat(): boolean {
     const w = this.what().toLowerCase()
     switch (w) {
-      case 'declaim':
-        return this.teamDeclaim()
       case 'wipe':
         return this.teamWipe()
       case 'logo':
@@ -256,17 +254,6 @@ class TeamExtra extends FlagExtra {
       this.setColor(COLOR_BLUE, COLOR_BROWN)
     }
     return false;
-  }
-
-  teamDeclaim() {
-    if (!this.room!.controller) return false
-    if (this.room!.controller!.my) return false
-    if (!this.room!.controller!.owner) {
-      this.setColor(COLOR_BLUE, COLOR_BROWN)
-      return false;
-    }
-    if (this.room!.controller!.upgradeBlocked > 600) return false
-    return this.paceRole('declaimer', 950)
   }
 
   teamWipe() {

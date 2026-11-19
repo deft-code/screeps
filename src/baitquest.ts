@@ -285,8 +285,9 @@ function partPower(h: Creep, type: BodyPartConstant, base: number, key: string):
     return sum;
 }
 
-// What `h` can deal to a creep on pos in one tick.
-function damageAt(h: Creep, pos: RoomPosition): number {
+// What `h` can deal to a creep on pos in one tick (boosts included; also
+// Declaimer.threat).
+export function damageAt(h: Creep, pos: RoomPosition): number {
     const range = h.pos.getRangeTo(pos);
     let dmg = 0;
     if (range <= 3) dmg += partPower(h, RANGED_ATTACK, RANGED_ATTACK_POWER, "rangedAttack");

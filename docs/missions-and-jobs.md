@@ -202,6 +202,11 @@ Process                      run(): Priority; kill()           (process.ts)
          │                                                     a spot per source and mineral (spots, heap only: the walkable tile beside it furthest by Manhattan distance from the nearest lair),
          │                                                     and keeps an rsrc meta (Meta_rsrc) per source spot in the room's MetaManager (ensureMetas; windDown removes them and
          │                                                     their sites) for Skharvesters (sourceMetas, HarvestMission). status(): keepers alive, the top one's hits, the spots
+         ├─ Declaim          @register  (ms.declaim.ts)        "Declaim <room> [home]" (18 Nov 2026): plan() each tick in sight: need = ceil(ticksToDowngrade / 300) CLAIM, pairs = min(25,
+         │                                                     pool capacity / 650), count = min(free ctrlSpots, ceil(left / pairs)), size = ceil(left / count), left = need less the CLAIM of
+         │                                                     eggs, hatches and creeps the block will not outlive; one layEgg('declaimer') a tick with memory.size; nothing while upgradeBlocked
+         │                                                     or safeMode > lead (size * 6 + 50 * dist + 50); theRadar.observe while blind, nJobs(Scout, 1) after 50 blind ticks with nothing
+         │                                                     on the way; windDown() once the controller has no owner (or is ours)
          ├─ Raze             @register  (ms.raze.ts)           "Raze <room> [home]"; nJobs(Razer, 1) until the razer decommissions (memory.decomm) or the room is
          │                                                     visible with no dozeableStruct another player owns (FIND_HOSTILE_STRUCTURES), then windDown() (purges an unhatched egg)
          ├─ StealReactor     @register  (ms.stealreactor.ts)   "StealReactor <core>" (Oct 2026, `StealReactor W15S5`): theRadar.observe(core) every tick; memory.home = the owned
@@ -424,6 +429,10 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
      │                       init() does the retreat/flee every tick (the `fleeing` flag: start() and donate move nothing that tick); donate is the first method on the fixed @task (15 Oct 2026): memory.task2 = {name: "donate", id: 1, args: [the taker's id]} until it answers "start";
      │                       empty in the mission room with ttl under 2 x memory.tripLeg + 30 it recycles at a spawn there; while the mission winds down it delivers, then recycles
      ├─ Bulldozer @register  (job.bulldozer.ts) 1 WORK per MOVE (25W/25M at full energy, 2:1 until 14 Oct 2026); boosts XZH2O at home when a lab has it ready, waiting beside the claimed lab while the room's stores hold the boost for its bare parts and it has 1300+ ticks to live (`awaitBoost`); planWalk over mission.dozePositions() at range 1, @task doze(xy, room) dismantles the tile (rampart first; never a storage, terminal or factory of somebody else's holding anything, `lootStore`: only the rampart over it, so the swipers can withdraw)
+     ├─ Declaimer @register  (job.declaimer.ts) MOVE x memory.size then CLAIM x memory.size (Declaimer.pool: spawn room, else home, else closeSpawns); walks to a free ctrlSpots tile and waits;
+     │                       fireReason(): own power >= ticksToDowngrade, the squad's (declaimersNear) power >= it, ttl < 5, threat() (baitquest damageAt + active towers) > MOVE hits, no MOVE
+     │                       left, every spot a declaimer; fire() sets intents.claim, attacks, and fires the others beside the controller (a set slot ends the chain); suicides once
+     │                       upgradeBlocked > ttl or the controller has no owner
      ├─ Razer    @register   (job.razer.ts) the Bulldozer body (job.bulldozer dozerSpawn, spawns nearest home); in the Raze room @task dismantle the dozeableStruct with the cheapest walk
      │                       (planWalk over targets(); rampart on the tile first), then walks onto the foreign sites (job.scout stompable); idle `idleTicks` (kIdleTicks, 10) -> memory.decomm,
      │                       @task decomm = JobCreep.recycleAt(originSpawn()): the spawn that hatched it (memory.nest, else a home spawn) and recycleCreep, suicide with none; a foreign safe mode counts as nothing to do

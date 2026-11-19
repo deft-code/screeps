@@ -160,7 +160,7 @@ To bring one back, write a `Job*` class ([missions-and-jobs.md](missions-and-job
 | `depositfarmer` | `role.depositfarmer.ts` | Highway deposit farming (needs the dead radar/deposit pipeline). |
 | `harvester`, `harvestaga`, `miner`, `srcer`, `coresrc`, `auxsrc` | 2017 mixins | Older source miners; `srcer` (159 lines) is the pre-meta static miner. |
 | `trucker`, `truckaga`, `collector`, `cart`, `farmer`, `zombiefarmer`, `dropper` | 2017 mixins | Remote-mining logistics for the flag team system. |
-| `upgrader`, `paver`, `reserver`, `claimer`, `declaimer`, `scout`, `manual`, `recycle` | 2017 mixins / `.ts` | Utility roles. `role.recycle.ts` is not imported at all. `paver`, `reserver`, `claimer`, `scout` have Task2 job ports (`job.*.ts`) that the missions use instead. |
+| `upgrader`, `paver`, `reserver`, `claimer`, `scout`, `manual`, `recycle` | 2017 mixins / `.ts` | Utility roles. `role.recycle.ts` is not imported at all. `paver`, `reserver`, `claimer`, `scout` have Task2 job ports (`job.*.ts`) that the missions use instead. The 2017 `declaimer` (`role.declaimer.ts`, one MOVE and every CLAIM the room afforded) was deleted on 18 Nov 2026 for the `Declaimer` job (`job.declaimer.ts`, the `Declaim` mission): equal MOVE and CLAIM, MOVE in front, and a squad that fires on one tick. |
 | `guard`, `mini`, `tower`, `wolf`, `micro`, `defender`, `medic`, `caboose`, `archer`, `rambo`, `ram`, `bulldozer`, `opener`, `cleaner`, `stomper`, `drain`, `chemist`, `power` | 2017 mixins | Combat, siege, lab, and power roles. `role.power.ts` has hardcoded MMO room `W29N11`. |
 
 ## Task and return conventions (legacy layer)
