@@ -416,6 +416,7 @@ getService('Startup W5N1 W3N4').operator = 'Lilith'   // a power creep as the ro
 scheduleService('Lilith'); createFlagAt('W3N4', 30, 19, 'Lilith', COLOR_RED, COLOR_RED); createFlagAt('W5N1', 11, 15, 'newroom_Lilith', COLOR_GREY, COLOR_GREY)   // a power creep's service, its parent flag (pins the home power spawn room) and a quest flag by hand
 scheduleService('Bait W5N3 W3N4 Pilot'); getService('Bait W5N3 W3N4 Pilot').pause()   // power creep Pilot baits W5N3's armed hostiles from W3N4's power spawn; resume(); windDown() walks it home and releases it
 Game.flags.hub_Dawn.setColor(COLOR_GREY, COLOR_WHITE)   // WHITE child: moved by flee from the genesis flag (room from Meta_hub.placeRadius), colour back next tick; then YELLOW, GREEN as usual
+replanMetas('W5N1', 'extn')   // replan the saved metas named extn* from their child flags and save; every plan drops tiles on terrain walls and room edges (pruneTerrain; a class with static wallRoads keeps its wall roads)
 placeBestExtn('Dawn', 2); Game.flags.Dawn.setColor(COLOR_ORANGE, COLOR_PURPLE)   // the best next extension field(s) as GREY child flags (console: n of them; PURPLE genesis: one); then YELLOW, GREEN
 getService('Startup W5N1 W3N4').keep = true   // no automatic wind-down at RCL4 with a terminal (null = off); status() shows keep
 placeBoost('Dawn'); getService('Startup W5N1 W3N4').boost = 'XGH2O'   // boost pad: boost_<genesis> child flag by flee (YELLOW, GREEN), then the switch (null = off); boostRoles, creditFloor = n

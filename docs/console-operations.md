@@ -93,6 +93,7 @@ Boot layout of a new room (`metaboot.ts`, works blind; details in metastruct.md)
 ```js
 layoutBoot('W5N1', 'Dawn', 24, 39)        // genesis + dumper_/spawnsrc_/bsrc_ child flags; then YELLOW, GREEN
 placeExtns('Dawn', 7)                     // extna child flags by flee from the spawnminer; then YELLOW, GREEN
+replanMetas('W5N1', 'extn')               // replan the saved metas named extn* from their child flags and save (drops tiles on terrain walls; mission metas and flagless ones are kept)
 placeBestExtn('Dawn', 2)                  // the best next extension fields (extna/extnb/extnc, flee from the genesis flag, shortest less radius) as GREY child flags; then YELLOW, GREEN
 Game.flags.Dawn.setColor(COLOR_ORANGE, COLOR_PURPLE)     // the same for one field, from the genesis flag; it goes back to CYAN
 Game.flags.lab_Dawn.setColor(COLOR_GREY, COLOR_WHITE)    // move a child flag by flee from the genesis flag (classes with a placeRadius); colour back next tick; then YELLOW, GREEN

@@ -304,6 +304,25 @@ so put the genesis flag where the storage will be or re-plan them with BLUE
 once the hub is saved (an unsaved hub in `newer` does not count). The traffic
 follows the saved storage by itself. `wall` still needs the saved storage site.
 
+## Impossible tiles (`MetaStructure.pruneTerrain`)
+
+A plan never holds a tile the room cannot build on. `pruneTerrain()` drops
+from a meta's `structs` and `points` every tile on a terrain wall and every
+tile on the room's edge (x or y 0 or 49), and `makeTemplate` skips template
+cells that fall off the room. So a template laid against a wall (an `extna`
+with one corner in it) keeps the tiles that fit and loses the rest, roads
+included. Kept on a wall: an extractor (a mineral's tile is wall) and, for a
+class with `static wallRoads = true`, its roads (tunnels); no class sets it
+yet, and `Meta_etc.adopt` skips a road standing on a wall for the same
+reason. It runs on every genesis plan (`planMeta`, so a YELLOW pass draws
+and logs `on terrain wall, not planned: ...`) and on every meta the manager
+takes (`MetaManager.setMeta`: mission metas, bubble, etc). A meta loaded
+from memory is not pruned: plans saved before 29 Nov 2026 keep their wall
+tiles until replanned. `replanMetas(room, prefix)` (console) replans the
+saved metas whose name starts with `prefix` from their child flags and
+saves them, without the YELLOW/GREEN round. A field pruned to nothing
+declares no traffic leaf.
+
 ## Boot layouts and flee placement (`src/metaboot.ts`)
 
 A room booted without a hub (first: W5N1, Nov 2026) is planned from three

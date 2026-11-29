@@ -398,6 +398,9 @@ export function makeTemplate(mem: MetaMem, l: legend, points: string[], tmpl: st
             const tile = row[ix];
             if (tile === '.') continue;
             const [tx, ty] = rotate(ix - ox, iy - oy, mem.color);
+            // Off the room: nothing to plan (and coordsToXY would pack it
+            // into another tile's xy).
+            if (x + tx < 0 || x + tx > 49 || y + ty < 0 || y + ty > 49) continue;
             const xy = coordsToXY(x + tx, y + ty);
 
             const i = parseInt(tile, 10);
@@ -742,6 +745,8 @@ export class MetaManager {
 
     setMeta(meta: MetaStructure) {
         _.remove(this.metas, m => m.name === meta.name);
+        const dropped = meta.pruneTerrain();
+        if (dropped.length) console.log(`${this.name} ${meta.name}: on terrain wall, not planned: ${dropped.join(" ")}`);
         this.warnClashes(meta);
         this.trafficDirty = true;
         this.metas.push(meta);
@@ -1549,6 +1554,9 @@ export class MetaStructure {
     // Clear tiles a placement keeps between the template and terrain walls
     // (0 when unset: the template may touch them).
     static placeWall?: number;
+    // Opt-in: this meta's roads may lie on terrain walls (tunnels).
+    // pruneTerrain() drops them otherwise. No class sets it yet.
+    static wallRoads = false;
 
     pos: RoomPosition
     constructor(public mem: MetaMem, readonly manager: MetaManager) {
@@ -1638,6 +1646,59 @@ export class MetaStructure {
     originTraffic(dest: number | null, range: number, rcl = kTrafficLevel): TrafficMem[] {
         if (!dest) return [];
         return [{ src: kOrigin, dest, range, rcl, swamp: rcl }];
+    }
+
+    // Drop from the plan what the room makes impossible: every structure and
+    // standing spot on a terrain wall or on the room's edge (x or y 0 or 49,
+    // where the game allows no structure). A template laid against a wall
+    // keeps the tiles that fit and loses the rest. Kept on a wall: an
+    // extractor (a mineral's tile is wall) and, for a class with wallRoads,
+    // roads.
+    // Run on every plan (planMeta) and on every meta the manager takes
+    // (MetaManager.setMeta); returns what was dropped, for the log.
+    pruneTerrain(): string[] {
+        const t = Game.map.getRoomTerrain(this.manager.name);
+        const wallRoads = (this.constructor as typeof MetaStructure).wallRoads;
+        const onEdge = (xy: number) => {
+            const [x, y] = coordsFromXY(xy);
+            return x <= 0 || x >= 49 || y <= 0 || y >= 49;
+        };
+        const onWall = (xy: number) => {
+            const [x, y] = coordsFromXY(xy);
+            return (t.get(x, y) & TERRAIN_MASK_WALL) !== 0;
+        };
+        const dropped: string[] = [];
+        const structs = this.mem.structs;
+        for (const stype of Object.keys(structs) as BuildableStructureConstant[]) {
+            const keepWall = stype === STRUCTURE_EXTRACTOR || (stype === STRUCTURE_ROAD && wallRoads);
+            const lvls = structs[stype]!;
+            for (const lvl of Object.keys(lvls) as unknown as PlanLevel[]) {
+                const [bad, good] = _.partition(lvls[lvl]!, xy => onEdge(xy) || (!keepWall && onWall(xy)));
+                if (!bad.length) continue;
+                for (const xy of bad) dropped.push(`${stype}@${coordsFromXY(xy)}`);
+                if (good.length) lvls[lvl] = good;
+                else delete lvls[lvl];
+            }
+            if (_.isEmpty(lvls)) delete structs[stype];
+        }
+        for (const name of Object.keys(this.mem.points)) {
+            const xy = this.mem.points[name];
+            if (!onEdge(xy) && !onWall(xy)) continue;
+            dropped.push(`spot ${name}@${coordsFromXY(xy)}`);
+            delete this.mem.points[name];
+        }
+        if (this.mem.retire) {
+            for (const key of Object.keys(this.mem.retire)) {
+                const xy = parseInt(key, 10);
+                if (!this.claims(xy)) delete this.mem.retire[xy];
+            }
+        }
+        return dropped;
+    }
+
+    // Does the plan hold any structure at all (after pruneTerrain it may not).
+    hasStructs(): boolean {
+        return !_.isEmpty(this.mem.structs);
     }
 
     // Is the tile's planned structure retired at this RCL?
@@ -1976,7 +2037,37 @@ function planMeta(f: Flag) {
     f.log("Planning Meta", calcRole(f.name), klass?.name);
     if (!klass) return null;
     const man = getMetaManager(f.pos.roomName);
-    return klass.plan(f, man);
+    const meta = klass.plan(f, man);
+    const dropped = meta?.pruneTerrain();
+    if (dropped?.length) f.log("on terrain wall, not planned:", dropped.join(" "));
+    return meta;
+}
+
+// Console: replan the saved metas of `room` whose name starts with `prefix`
+// ("extn": every extension field) from their child flags and save them, as a
+// genesis YELLOW then GREEN would for a moved flag. Metas with no child flag
+// or no flag-driven plan (the mission metas) are left as they are.
+//   replanMetas('W5N1', 'extn')
+export function replanMetas(room: string, prefix: string): string {
+    const man = getMetaManager(room);
+    const genesis = man.memory.name ? Game.flags[man.memory.name] as FlagExtra | undefined : undefined;
+    if (!genesis) return `${room}: no genesis flag`;
+    const out: string[] = [];
+    let saved = false;
+    for (const old of man.metas.filter(m => m.name.startsWith(prefix))) {
+        const child = genesis.getChild(old.name);
+        const next = child && child.pos.roomName === room ? planMeta(child) : null;
+        if (!next) {
+            out.push(`${old.name}: kept`);
+            continue;
+        }
+        man.setMeta(next);
+        saved = true;
+        delete genesis.memory.newer?.[old.name];
+        out.push(`${old.name}: replanned`);
+    }
+    if (saved) man.save();
+    return out.join(", ") || `${room}: no meta named ${prefix}*`;
 }
 
 // Where asrc/bsrc and ctrl path to: the saved storage site, else the child's
@@ -2209,7 +2300,7 @@ class Meta_extna extends Meta_extn {
         rer
         ere`;
     trafficLeaves(): TrafficNode[] {
-        return [{ xy: this.mem.xy, range: 1 }];
+        return this.hasStructs() ? [{ xy: this.mem.xy, range: 1 }] : [];
     }
 }
 
@@ -2223,7 +2314,7 @@ class Meta_extnb extends Meta_extn {
         erere
         eerer`;
     trafficLeaves(): TrafficNode[] {
-        return [{ xy: this.mem.xy, range: 2 }];
+        return this.hasStructs() ? [{ xy: this.mem.xy, range: 2 }] : [];
     }
 }
 
@@ -2239,7 +2330,7 @@ class Meta_extnc extends Meta_extn {
         .eerere
         ..eeree`;
     trafficLeaves(): TrafficNode[] {
-        return [{ xy: this.mem.xy, range: 3 }];
+        return this.hasStructs() ? [{ xy: this.mem.xy, range: 3 }] : [];
     }
 }
 

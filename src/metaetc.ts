@@ -62,6 +62,12 @@ export class Meta_etc extends MetaStructure {
     // Returns what happened, for the log.
     static adopt(mem: MetaMem, man: MetaManager, stype: string, xy: number, lvl: PlanLevel): "added" | "have" | "planned" | "skip" {
         if (!buildable(stype)) return "skip";
+        // A road on a terrain wall (a tunnel): setMeta's pruneTerrain would
+        // drop it, no meta class has wallRoads yet. Say so here instead.
+        if (stype !== STRUCTURE_EXTRACTOR && !Meta_etc.wallRoads) {
+            const [x, y] = coordsFromXY(xy);
+            if (Game.map.getRoomTerrain(man.name).get(x, y) & TERRAIN_MASK_WALL) return "skip";
+        }
         if (_.any(mem.structs[stype]!, xys => _.contains(xys!, xy))) return "have";
         if (_.any(man.planned(), m => m.name !== mem.name && m.hasAny(stype, xy))) return "planned";
         addMemStruct(mem, stype, lvl, xy);

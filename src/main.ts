@@ -71,6 +71,7 @@ global.spawnLoads = () => require('spawnload').report();
 global.layoutBoot = (room: string, genesis: string, x: number, y: number) => require('metaboot').layoutBoot(room, genesis, x, y);
 global.placeExtns = (genesis: string, n?: number, role?: string) => require('metaboot').placeExtns(genesis, n, role);
 global.placeBoost = (genesis: string) => require('metaboot').placeBoost(genesis);
+global.replanMetas = (room: string, prefix: string) => require('metastruct').replanMetas(room, prefix);
 global.placeBestExtn = (genesis: string, n?: number) => require('metaboot').placeBestExtn(genesis, n);
 global.createFlagAt = (...args: any[]) => require('flag').createFlagAt(...args);
 
