@@ -103,6 +103,25 @@ repos/screeps/engine/commits` shows what changed last. The season's own
 additions (nests, raiders, traders, score) are server mods and are not
 there.
 
+## New constants: diff the globals
+
+The season's own additions (a `FIND_` constant for the nests, a score
+getter) show up as global names shard2 does not have.
+`survey/globals-shard2.txt` is shard2's list of upper-case globals (430
+names, 30 Nov 2026). Once the season runs, in Git Bash:
+
+```
+echo 'Object.keys(global).filter(k=>/^[A-Z][A-Z0-9_]+$/.test(k)).sort().join(" ")' | npx gulp console 2>&1 | grep "^< " | sed 's/^< //' | tr ' ' '\n' | sort > season12/survey/globals-season.txt
+tr ' ' '\n' < season12/survey/globals-shard2.txt | sort | comm -13 - season12/survey/globals-season.txt
+```
+
+The second command prints the names only the season has (the three
+`TERMINAL_NODE` ones at least). Their values:
+`npx gulp console --cmd "JSON.stringify([STRUCTURE_TERMINAL_NODE, TERMINAL_NODE_HITS])"`.
+New methods hide on prototypes instead:
+`Object.getOwnPropertyNames(Game.map)`, `Object.keys(Game)`,
+`Object.keys(Game.market)`.
+
 ## After the first tick
 
 1. `npx gulp seasonInfo --full`: new posts, custom object types, the
@@ -110,5 +129,6 @@ there.
    credits, nodes, the order book by room.
 2. `npx gulp survey --room E5N5 --range 5`: what stands in the highways.
 3. `npx gulp worldMap`: strongholds and neighbours.
-4. Write what they show into rules.md ("Not known before the first tick")
+4. The globals diff above.
+5. Write what they show into rules.md ("Not known before the first tick")
    and api.md ("Still to declare").

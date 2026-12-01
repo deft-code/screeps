@@ -219,15 +219,12 @@ Missing, in the order the season will ask for it:
 2. **A level 2 stronghold's own drill**: `InvaderCoreThree` takes one with
    the level 3 body, which is more boost than it needs; a lighter body is
    a small change once one has been watched.
-3. **A power bank mission.** Sketch: radar the sector's highways for banks
-   (`intel.ts` already notes a bank's hits); take one only when its decay
-   leaves time (power x 2 at least an hour of work away); a pair per bank
-   tile of `attacker` (ATTACK, XUH2O and XGHO2 when we have them: the bank
-   reflects half the damage) and `healer` (HEAL, XLHO2), haulers timed to
-   arrive as the bank falls (2M hits at the pair's damage rate); abort and
-   recycle when another player is already on it or shows up armed. Unboosted
-   it is three pairs for most of their lives; boosted, one pair and 700
-   ticks.
+3. **A power bank mission.** Designed in powerbank-design.md: scan the
+   highways, take a bank only when its decay leaves time and nobody else
+   is on it, attacker and healer pairs (the bank returns half of every
+   hit), haulers timed to the bank's fall. Unboosted it is three RCL8
+   pairs in turn; with UH and LO two; a tier-3 solo creep does it in one
+   life.
 4. **A deposit job** for the level-0 chain, on the combat-carrier pattern
    (deposits cool down as they are mined: several short visits beat one
    long one).

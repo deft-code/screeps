@@ -32,6 +32,7 @@ untested.
 | [world.md](world.md) | the world's shape, our sector's minerals, E6N7's terrain, where the hub fits |
 | [strategy.md](strategy.md) | where score comes from, phases and gates, the terminal network for us, what the code lacks |
 | [lab-plan.md](lab-plan.md) | boosts for the stronghold drills: minerals, lab time, the console plan |
+| [powerbank-design.md](powerbank-design.md) | power banks: the numbers, three teams, the mission to write |
 | [tooling.md](tooling.md) | reaching the season server from the shell: `room`, `survey`, `worldMap`, the chronicle API |
 | [discord-plan.md](discord-plan.md) | how to read the Screeps Discord with the user's account without risking it |
 | `survey/` | raw recon: `world.json` (every room: owner, mineral), `E5N5-r5.json` (our sector, every room's objects) |
