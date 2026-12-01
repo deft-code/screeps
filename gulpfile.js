@@ -7,6 +7,7 @@ const screeps = require('gulp-screeps')
 const fs = require('fs')
 const path = require('path')
 const consoleTools = require('./console-tools')
+const seasonTools = require('./season-tools')
 const del = require('del')
 
 const ts = require('gulp-typescript');
@@ -276,6 +277,33 @@ gulp.task('room', function () {
     return Promise.resolve()
   }
   return consoleTools.roomObjects(credentials, room, { json: process.argv.includes('--json') })
+})
+
+// Map reconnaissance without vision (season-tools.js, season12/tooling.md).
+// Usage: npx gulp survey --room E6N7 [--range 5] [--quiet]   one room-objects
+//          request per room of the square, ~110 rooms a minute; summaries in
+//          season12/survey/<room>-r<range>.json
+//        npx gulp worldMap [--room E0S0] [--range 51]         map-stats: which
+//          rooms exist, owners, minerals; season12/survey/world-*.json
+gulp.task('survey', function () {
+  const center = seasonTools.argValue('--room')
+  if (!center) {
+    console.error('Usage: npx gulp survey --room <center> [--range 5] [--quiet]')
+    process.exitCode = 1
+    return Promise.resolve()
+  }
+  return seasonTools.survey(credentials, {
+    center,
+    range: parseInt(seasonTools.argValue('--range') || '5', 10),
+    quiet: process.argv.includes('--quiet'),
+  })
+})
+
+gulp.task('worldMap', function () {
+  return seasonTools.worldMap(credentials, {
+    center: seasonTools.argValue('--room') || 'E0S0',
+    range: parseInt(seasonTools.argValue('--range') || '51', 10),
+  })
 })
 
 // Decodes Screeps stack trace tokens (module:line:col) back to original TS source

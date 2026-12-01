@@ -1,3 +1,5 @@
+import { isNpcUser } from "season12";
+
 // A tombstone beside one of our spawns is a recycled creep, not a kill:
 // spawn.recycleCreep leaves the body next to the spawn. Those must not mark
 // the room as a combat zone or repel paths from the base.
@@ -1401,9 +1403,9 @@ export class Rewalker {
         // read 'SourceKeeper', so every death of ours in a keeper room (to
         // the keepers or to Invaders) marked it, and W4N4 at 28 sent the
         // W4N2 swipers round by two rooms with player guards in them.
-        const bots = ['Invader', kKeeperUser]
+        // Season 12's raiders are the game's creeps too (isNpcUser).
         return _.any(room.find(FIND_HOSTILE_CREEPS), c => !this.isAllied(c) &&
-            !_.includes(bots, c.owner.username) &&
+            !isNpcUser(c.owner.username) &&
             hasActivePart(c, ATTACK, RANGED_ATTACK))
     }
 

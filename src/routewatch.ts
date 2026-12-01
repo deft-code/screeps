@@ -3,7 +3,8 @@ import { Toxic } from "job.toxic";
 import { baitAssigned, baiters } from "baitquest";
 import { getMyCreep } from "mycreep";
 import { theRadar } from "radar";
-import { defaultRewalker, kInvaderUser } from "Rewalker";
+import { defaultRewalker } from "Rewalker";
+import { isNpcUser } from "season12";
 import * as debug from "debug";
 
 // Route watching for a mission that walks civilians through rooms other
@@ -119,9 +120,10 @@ export function hold(m: Mission): string | null {
     return guardedBy(m);
 }
 
-// A creep that counts as a guard: armed, a player's, not an ally's.
+// A creep that counts as a guard: armed, a player's, not an ally's. The
+// game's own creeps (keepers, Invaders, Season 12's raiders) are not.
 function isGuard(c: Creep): boolean {
-    return c.hostile && !c.keeper && c.owner.username !== kInvaderUser && !defaultRewalker().isAllied(c);
+    return c.hostile && !c.keeper && !isNpcUser(c.owner.username) && !defaultRewalker().isAllied(c);
 }
 
 // The tiles in `next` a creep walking from `pos` through it toward `after`

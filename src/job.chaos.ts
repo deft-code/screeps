@@ -1,3 +1,4 @@
+import { isNode } from "season12";
 import { JobCreep } from "job.creep";
 import { register, taskbroken, Task2Ret } from "mycreep";
 import { CreepMove } from "creep.move";
@@ -41,7 +42,7 @@ declare global {
 // What a chaos in `room` may dismantle: not ours, with hits, not kNoChaos.
 export function chaosTargets(room: Room): Structure[] {
     return room.find(FIND_STRUCTURES, {
-        filter: s => !(s as OwnedStructure).my && s.hits > 0 && !_.contains(kNoChaos, s.structureType),
+        filter: s => !(s as OwnedStructure).my && s.hits > 0 && !_.contains(kNoChaos, s.structureType) && !isNode(s),
     });
 }
 

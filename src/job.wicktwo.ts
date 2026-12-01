@@ -1,3 +1,4 @@
+import { isNode } from "season12";
 import { JobCreep } from "job.creep";
 import { register, Task2Ret } from "mycreep";
 import { fighterWalk } from "mybasecreep";
@@ -406,10 +407,12 @@ export class Wicktwo extends JobCreep {
     }
 
     // Structures a wick may shoot in `room`: not ours, with hits, none of
-    // kIgnored; containers only once nothing else is left.
+    // kIgnored, never the room's terminal node (it can be shot, and the
+    // network it carries is ours too); containers only once nothing else
+    // is left.
     structures(room: Room): Structure[] {
         const all = room.find(FIND_STRUCTURES).filter(s =>
-            !(s as OwnedStructure).my && s.hits > 0 && !_.contains(kIgnored, s.structureType));
+            !(s as OwnedStructure).my && s.hits > 0 && !_.contains(kIgnored, s.structureType) && !isNode(s));
         const main = all.filter(s => s.structureType !== STRUCTURE_CONTAINER);
         return main.length ? main : all;
     }

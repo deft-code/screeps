@@ -3,6 +3,7 @@ import * as debug from "debug";
 import { kStandardPlan, planOf, planResources, ruledResources, ruleForPlan } from "stockrules";
 import { padStock } from "optboost";
 import { terminalBusy, useTerminal } from "marketcfg";
+import { terminalConnected } from "season12";
 
 // Smallest energy gap between the fullest and emptiest terminal that is
 // worth a send; half the gap goes.
@@ -212,6 +213,7 @@ export class Balance extends Service {
     ship(term: StructureTerminal, res: ResourceConstant, amount: number, dest: StructureTerminal, why: string): boolean {
         const have = term.store[res] || 0;
         const to = dest.room.name;
+        if (this.cutOff(term, to, why)) return false;
         const room = dest.store.getFreeCapacity(res) || 0;
         const fee = (n: number) => Game.market.calcTransactionCost(n, term.room.name, to);
         amount = Math.min(amount, have, room);
@@ -229,6 +231,16 @@ export class Balance extends Service {
             return false;
         }
         debug.log(this.name, "sent", amount, res, term.room.name, "->", to, `(${why})`);
+        return true;
+    }
+
+    // Season 12: a send between rooms the terminal network does not join
+    // this tick would return ERR_NO_PATH (season12.ts). Every rule asks
+    // here first, so a cut pair is passed over and the next rule or the
+    // next destination gets the terminal.
+    cutOff(term: StructureTerminal, to: string, why: string): boolean {
+        if (terminalConnected(term.room.name, to)) return false;
+        if (Game.time % kLogPace === 0) debug.log(this.name, term.room.name, "has no terminal path to", to, `(${why})`);
         return true;
     }
 
@@ -313,7 +325,10 @@ export class Balance extends Service {
         const senders = terms.filter(t => !terminalBusy(t) && !sent.has(t.id));
         if (!senders.length) return;
         const high = _.max(senders, t => t.store.energy);
-        const low = _.min(terms, t => t.store.energy);
+        // The emptiest terminal the sender reaches (all of them off Season 12).
+        const reach = terms.filter(t => terminalConnected(high.room.name, t.room.name));
+        if (reach.length < 2) return;
+        const low = _.min(reach, t => t.store.energy);
         if (high.id === low.id) return;
         const gap = high.store.energy - low.store.energy;
         if (gap < kMinGap) return;
@@ -414,6 +429,7 @@ export class Balance extends Service {
     }
 
     shareSend(term: StructureTerminal, res: ResourceConstant, amount: number, dest: StructureTerminal, why: string): boolean {
+        if (this.cutOff(term, dest.room.name, why)) return false;
         let went = false;
         if (res === RESOURCE_ENERGY) {
             // The giver's terminal keeps kShareKeepEnergy for its own fees.

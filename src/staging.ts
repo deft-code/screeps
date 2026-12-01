@@ -1,3 +1,4 @@
+import { isNode } from "season12";
 import { defaultRewalker, atExit } from "Rewalker";
 import { roomCenterPos } from "intel";
 import { roomExitTiles } from "entrances";
@@ -94,6 +95,8 @@ export function blockHits(s: Structure): number | null {
     if (s.structureType === STRUCTURE_RAMPART && ((s as StructureRampart).my || (s as StructureRampart).isPublic)) return null;
     if ((s as OwnedStructure).my || !s.hits) return Infinity;
     if (s.structureType === STRUCTURE_INVADER_CORE || s.structureType === STRUCTURE_POWER_BANK) return Infinity;
+    // A terminal node stands on a terrain wall: never a way through.
+    if (isNode(s)) return Infinity;
     return s.hits;
 }
 

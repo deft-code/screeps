@@ -1,3 +1,4 @@
+import { isNode } from "season12";
 import { JobCreep } from "job.creep";
 import { register, taskbroken, Task2Ret } from "mycreep";
 import { closeSpawns } from "spawnold";
@@ -54,6 +55,8 @@ export function dozerSpawn(spawns: StructureSpawn[], homeName: string, pinned = 
 // of the types above. Ramparts count (a hostile one blocks the tile).
 export function dozeableStruct(s: Structure): boolean {
     if ((s as OwnedStructure).my) return false;
+    // A terminal node (Season 12) refuses dismantle and holds 2M hits.
+    if (isNode(s)) return false;
     // hits only: a rampart whose owner lost the controller reads hitsMax 0
     // and still stands with millions of hits.
     if (!s.hits) return false;

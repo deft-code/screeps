@@ -124,10 +124,33 @@ function historyPrice(res: ResourceConstant): number {
 export function unitValue(res: ResourceConstant): number {
     // No resource (an empty store's first): getHistory() without one
     // answers every resource's history.
-    if (!res || marketDisabled()) return 0;
+    if (!res) return 0;
+    if (marketDisabled()) return staticValue(res);
     const live = tryGetBuyOrderPrice(res);
     const ema = buyOrderPriceEma(res);
     return Math.max(0, live > 0 ? live : 0, ema > 0 ? ema : 0, historyPrice(res));
+}
+
+// Where the price tracking is off (the seasonal shard): the engine's own
+// weights for stronghold loot (@screeps/common lib/strongholds.js:
+// coreDensities by commodity level, containerRewards for the compressed
+// forms), so a sweeper takes the device before the wire and the liquid
+// before the bars. Season 12 scores a commodity by its level, which is the
+// same order. Compounds by their tier (the name's length), energy last.
+const kLevelValue = [10, 220, 1400, 5100, 14000, 31500];
+const kCompressedValue: { [res: string]: number } = {
+    [RESOURCE_UTRIUM_BAR]: 5, [RESOURCE_LEMERGIUM_BAR]: 5, [RESOURCE_ZYNTHIUM_BAR]: 5, [RESOURCE_KEANIUM_BAR]: 5,
+    [RESOURCE_OXIDANT]: 5, [RESOURCE_REDUCTANT]: 5, [RESOURCE_PURIFIER]: 5, [RESOURCE_GHODIUM_MELT]: 20,
+    [RESOURCE_BATTERY]: 10, [RESOURCE_COMPOSITE]: 10, [RESOURCE_CRYSTAL]: 15, [RESOURCE_LIQUID]: 30,
+};
+export function staticValue(res: ResourceConstant): number {
+    if (res === RESOURCE_ENERGY) return 0;
+    if (kCompressedValue[res]) return kCompressedValue[res];
+    if (res === RESOURCE_POWER || res === RESOURCE_OPS) return 20;
+    const recipe = (COMMODITIES as { [res: string]: { level?: number } })[res];
+    if (recipe && res.length > 1) return kLevelValue[recipe.level || 0] || kLevelValue[0];
+    // H 1, OH 2, GHO2 4, XGHO2 5.
+    return Math.min(res.length, 5);
 }
 
 // The resources of a store that are `worth` taking, most valuable first.

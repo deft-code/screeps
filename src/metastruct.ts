@@ -55,9 +55,11 @@ const kRetirePace = 10;
 // Structures that decay when nobody repairs them; retire() leaves them to it.
 const kDecays: StructureConstant[] = [STRUCTURE_ROAD, STRUCTURE_CONTAINER, STRUCTURE_RAMPART];
 
-// Factory products are only good for selling, and the seasonal world has no
-// market, so no factory is built there; the hub meta still reserves the tile.
-const kNoFactoryShards = ["shardSeason"];
+// Shards where no factory is built (the hub meta still reserves the tile).
+// Until Dec 2026 that was the seasonal shard: factory products are only good
+// for selling and the seasons had no market. Season 12 scores by commodities
+// sold to NPC traders, so the list is empty.
+const kNoFactoryShards: string[] = [];
 function factoryDisabled(): boolean {
     return _.contains(kNoFactoryShards, Game.shard.name);
 }
@@ -371,7 +373,7 @@ export type legend = {
     [tile: string]: [PlanLevel, BuildableStructureConstant]
 }
 
-function rotate(x: number, y: number, color: ColorConstant): [number, number] {
+export function rotate(x: number, y: number, color: ColorConstant): [number, number] {
     switch (color) {
         case COLOR_RED: return [-x, y];
         case COLOR_ORANGE: return [x, -y];
@@ -1382,6 +1384,14 @@ export class MetaManager {
                     return false;
                 }
             }
+        }
+        // Never the room's last spawn: a plan whose spawn tile is not the
+        // tile the first spawn was placed on (a hub flag put anywhere but
+        // one step from it) would otherwise purge the one spawn at RCL1 to
+        // make room for its own site, and nothing could rebuild it.
+        if (s.structureType === STRUCTURE_SPAWN && s.room.find(FIND_MY_SPAWNS).length <= 1) {
+            if (Game.time % 100 === 0) s.room.log(`not destroying the room's only spawn ${s} for a planned site; move the plan onto it (layoutHome) or adopt it with an etc meta`);
+            return false;
         }
         // destroy() needs our room or our structure: in a room we do not
         // own, a leftover road, container or foreign building stays.

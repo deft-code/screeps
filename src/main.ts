@@ -15,7 +15,7 @@ import { tick as paceTick } from "pace";
 import * as cache from "cache";
 const xx = Game.time;
 // Build stamp: bump by hand on a push to tell which code the shard runs.
-global.BUILD_STAMP = "2026-11-05a";
+global.BUILD_STAMP = "2026-11-30a";
 console.log(Game.time, ":", Game.time - xx, "injecting, tick and cache, build", global.BUILD_STAMP);
 cache.injectAll();
 
@@ -69,6 +69,8 @@ global.spawnLoads = () => require('spawnload').report();
 // of a new room, and extension fields and the boost pad placed by flee;
 // placeBestExtn picks the field (extna/b/c) with the shortest flee less its radius.
 global.layoutBoot = (room: string, genesis: string, x: number, y: number) => require('metaboot').layoutBoot(room, genesis, x, y);
+// The flags of a hub layout around the spawn that already stands (the first spawn of a respawn).
+global.layoutHome = (genesis: string, spawn?: string, dry?: boolean) => require('metaboot').layoutHome(genesis, spawn, dry);
 global.placeExtns = (genesis: string, n?: number, role?: string) => require('metaboot').placeExtns(genesis, n, role);
 global.placeBoost = (genesis: string) => require('metaboot').placeBoost(genesis);
 global.replanMetas = (room: string, prefix: string) => require('metastruct').replanMetas(room, prefix);
@@ -87,6 +89,7 @@ global.traderReport = (scn?: string, fills?: number) => require('ms.trader').rep
 global.traderWatch = () => require('ms.trader').watchReport();
 
 import 'reactor';  // defines the season-only globals as undefined off-season; must load first
+import 'season12';  // same for the terminal node globals (Season 12), and the season12() console report
 import 'strat';
 
 import 'ms.globalrespawn';
@@ -112,6 +115,7 @@ import 'ms.hub';
 import 'ms.thorhub';
 import 'ms.selloff';
 import 'ms.trader';
+import 'ms.npcsell';
 import 'ms.experiment';
 import 'ms.balance';
 import 'ms.furiosa';
@@ -283,6 +287,20 @@ function genPixels() {
 
 process.Service.boot();
 
+// A fresh world (a respawn, a new season) has nothing scheduled, so nothing
+// would run until someone typed scheduleService('GlobalRespawn') on the
+// console. With a spawn of ours standing in a room at RCL2 or under and no
+// service scheduled at all, the bootstrap mission is scheduled by itself.
+// Anything scheduled (GlobalRespawn evolved into a Hub, say) and any older
+// room keep this off.
+function autoBootstrap() {
+  if (Game.time % 10 || Memory.scheduler.services.length) return;
+  const spawns = _.values<StructureSpawn>(Game.spawns);
+  if (!spawns.length || _.any(spawns, s => (s.room.controller?.level || 0) > 2)) return;
+  debug.log("fresh world: a spawn stands and nothing is scheduled; scheduling GlobalRespawn");
+  process.Service.schedule('GlobalRespawn');
+}
+
 export const loop = main
 function main() {
   if (Game.shard.name !== 'shard2' && Game.shard.name !== 'shardSeason') {
@@ -291,6 +309,7 @@ function main() {
   }
   // Tick-rate sampler behind pace.humanize (mineral regen labels).
   paceTick();
+  autoBootstrap();
 
   // Off since 14 Nov 2026: a pixel empties the bucket (10000), which filled
   // again every ~40 ticks, and the creeps paused for a few ticks each time
