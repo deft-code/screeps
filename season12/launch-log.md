@@ -15,6 +15,15 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | ~800 | RCL2 |
 | 1300 | `asrc0`, then `bsrc0`: stationary miners |
 | 1716 | first extension at 2606 / 3000 |
+| ~1850 | 350 capacity; the 3 WORK miners replaced the 2 WORK ones within 130 ticks (`srcers` upsizing, first run) |
+| ~2400 | 400 capacity |
+| ~2780 | 450 capacity, 4 WORK miners |
+| ~3150 | 500 capacity |
+| 3963 | 550 capacity (five extensions, ~2,200 ticks after the first miner); 5 WORK miners; `GrowFarm E5N7 E6N7` scheduled, E5N7 still unowned |
+
+Site progress between ticks 3195 and 3835 (4 WORK miners): 12.6 energy a
+tick into the extension and the two source containers, with 100-500
+energy lying in piles at any sample.
 
 ## What went wrong, in order
 
@@ -44,4 +53,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
   (3 WORK at 350, 4 at 450, 5 at 550).
 - Seven to nine startups share that income; several walk to the same
   small pile. Their upkeep is about 0.2 energy a tick each.
-- The farm (E5N7) waits for 550 capacity: the farmer body needs it.
+- The farm (E5N7) waited for 550 capacity: the farmer body needs it.
+- The controller got nothing between RCL2 (tick ~800) and tick 3963
+  (progress 155, downgrade timer at 7,000 of 10,000): everything went to
+  capacity. RCL3 is 45,000.
