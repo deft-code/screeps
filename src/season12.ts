@@ -199,6 +199,22 @@ global.season12 = (orderRoom?: string) => {
         }
     }
     lines.push(`nodes ${nodes.join(" ") || "none"}`);
+    // Who else is in sight, and any structure type the game's own tables
+    // do not list: how the raiders and their nests first show up.
+    const owners: { [name: string]: number } = {};
+    const odd: { [type: string]: string } = {};
+    const kUnbuildable = ["controller", "keeperLair", "portal", "powerBank", "invaderCore", kNodeType];
+    for (const room of rooms) {
+        for (const c of room.find(FIND_HOSTILE_CREEPS)) {
+            const name = c.owner.username + (isNpcUser(c.owner.username) ? "(npc)" : "");
+            owners[name] = (owners[name] || 0) + 1;
+        }
+        for (const s of room.find(FIND_STRUCTURES) as { structureType: string, pos: RoomPosition }[]) {
+            if (s.structureType in CONSTRUCTION_COST || kUnbuildable.includes(s.structureType)) continue;
+            odd[s.structureType] = `${room.name}@${s.pos.x},${s.pos.y}`;
+        }
+    }
+    lines.push(`other creeps in sight ${JSON.stringify(owners)}; unlisted structure types ${JSON.stringify(odd)}`);
     const terms = rooms.filter(r => r.terminal?.my).map(r => r.name);
     for (const a of terms) {
         const cut = terms.filter(b => b !== a && !terminalConnected(a, b));
