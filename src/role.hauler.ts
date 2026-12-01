@@ -4,6 +4,13 @@ import { CreepHeal } from 'creep.heal';
 // The base hauler (Hub/GlobalRespawn through job.hauler.ts's JobRole
 // bridge): towers first, then the spawn pool, then drains source
 // containers and the terminal into labs, towers, containers and storage.
+// The ctrl creep the haulers of a room without a storage drop their loads
+// beside (feedCtrl); piles within 2 of it are the controller's.
+export function ctrlFed(room: Room): Creep | null {
+  if (room.storage) return null
+  return _.find(room.find(FIND_MY_CREEPS), c => /^ctrl[0-9]+$/.test(c.name) && !c.spawning) || null
+}
+
 @injecter(Creep)
 export class CreepHauler extends CreepHeal {
   roleHauler () {
@@ -29,7 +36,8 @@ export class CreepHauler extends CreepHeal {
     }
 
     if (this.store.getFreeCapacity()) {
-      what = this.taskPickupAny()
+      const fed = ctrlFed(this.room)
+      what = this.taskPickupAny([], fed)
       if (what) return what
 
       // Only clear drains when we have significant space.
@@ -93,7 +101,25 @@ export class CreepHauler extends CreepHeal {
           break
       }
     }
-    return this.taskTransferStorage()
+    return this.taskTransferStorage() || this.feedCtrl()
+  }
+
+  // A room with no storage and nowhere else to put a load (1 Dec 2026):
+  // carry it to the ctrl creep and drop it at its feet, where the ctrl
+  // picks it up (job.ctrl.ts) and the startups building or upgrading there
+  // recharge. In E6N7 the controller is a 35-tile walk round a wall band
+  // from the nearer source: the haulers stood full beside a full spawn
+  // while 100-carry startups fed the controller's container site 2.7
+  // energy a tick and 4,000 lay in piles at the sources.
+  feedCtrl () {
+    if (this.room.storage || !this.store.energy) return false
+    if (this.store.getFreeCapacity() > this.store.getUsedCapacity()) return false
+    const ctrl = ctrlFed(this.room)
+    if (!ctrl) return false
+    if (this.pos.isNearTo(ctrl)) {
+      return this.drop(RESOURCE_ENERGY) === OK && 'success'
+    }
+    return this.moveNear(ctrl)
   }
 
   taskTransferStorage () {
@@ -104,7 +130,11 @@ export class CreepHauler extends CreepHeal {
   }
 
   afterHauler () {
-    if (this.room.terminal && this.room.terminal.my) {
+    // Not the pile it just dropped for the ctrl (feedCtrl).
+    const fed = ctrlFed(this.room)
+    if (fed && this.pos.inRangeTo(fed, 2)) {
+      // nothing to nom here
+    } else if (this.room.terminal && this.room.terminal.my) {
       this.idleNomNom()
     } else {
       this.idleNom()

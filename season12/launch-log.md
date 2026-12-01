@@ -46,6 +46,25 @@ energy lying in piles at any sample.
    the controller for 400+ ticks, a one-WORK worker took the east tile.
    Now the ctrl waits for a store, the worker for 550 capacity.
 
+5. **The controller is behind a wall band** (ticks 4000-5300). Walls at
+   x 17-34, y 31-37 and x 26-28, y 27-30 put the controller a 35-tile
+   walk from the east source and 55 from the spawn, round by y 44-46 and
+   up a swamp edge at x 34. The only site left was the controller's
+   container (5,000): 100-carry startups put 2.7 energy a tick into it
+   out of 16 mined, the two haulers (150 and 200 carried, built from half
+   the capacity) stood full beside a full spawn, and the piles at the
+   sources grew to 6,800. Fixed: a hauler with nowhere to put a load
+   carries it to the ctrl creep and drops it there (`feedCtrl`), and
+   `GlobalRespawn`'s haulers are built from the whole capacity (350
+   carried at 550).
+6. **Startups walking back for every 100 energy** (ticks 5640-6000): with
+   the container built the controller got 3.9 a tick. Fixed: a startup
+   near the controller takes from the container or the piles there and
+   upgrades (`ctrlFeed`), and the mission keeps more haulers until a
+   storage stands. Measured after: 7.0 a tick over ticks 6048-6532, 10
+   over the last 180, both sources mined out each cycle (20 a tick),
+   6,000+ still in piles at the sources and decaying.
+
 ## Still slow
 
 - An extension is 3,000 energy: 550 capacity (five of them) is 15,000,

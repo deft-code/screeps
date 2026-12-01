@@ -39,6 +39,18 @@ export class CreepBootstrap extends CreepHeal {
       return this.moveRoom({ pos: new RoomPosition(25, 25, this.memory.home!) })
     }
 
+    // Upgrading from what the haulers bring (1 Dec 2026): E6N7's controller
+    // is a 35-tile walk from the nearer source, and a startup that went
+    // back for every 100 energy spent its life walking. With a hauler in
+    // the room and nothing but roads to build, a startup near the
+    // controller takes from the container or the piles there and upgrades.
+    const feed = this.ctrlFeed()
+    if (feed) {
+      if (this.store.energy) return this.taskUpgradeRoom()
+      what = feed instanceof Resource ? this.taskPickup(feed) : this.taskWithdraw(feed, RESOURCE_ENERGY)
+      if (what) return what
+    }
+
     if (!this.store.energy) {
       what = this.taskRechargeHarvest()
       if (what) return what
@@ -71,6 +83,21 @@ export class CreepBootstrap extends CreepHeal {
       this.taskRepairOrdered() ||
       this.taskUpgradeRoom() ||
       this.taskCampSrcs()
+  }
+
+  // The container or pile near our controller a startup standing there
+  // upgrades from, or null when it should carry on as a generalist.
+  ctrlFeed(): StructureContainer | Resource | null {
+    const ctrl = this.room.controller
+    if (!ctrl || !ctrl.my || ctrl.level >= 8 || !this.pos.inRangeTo(ctrl, 6)) return null
+    if (this.room.storage || this.room.hostiles.length) return null
+    if (!_.any(this.room.find(FIND_MY_CREEPS), c => /^hauler[0-9]+$/.test(c.name))) return null
+    if (_.any(this.room.find(FIND_MY_CONSTRUCTION_SITES), s => s.structureType !== STRUCTURE_ROAD)) return null
+    const cont = _.find(this.room.findStructs(STRUCTURE_CONTAINER) as StructureContainer[],
+      c => c.pos.inRangeTo(ctrl, 4) && c.store.energy >= 50)
+    if (cont) return cont
+    return _.find(ctrl.pos.findInRange(FIND_DROPPED_RESOURCES, 5),
+      r => r.resourceType === RESOURCE_ENERGY && r.amount >= 50) || null
   }
 
   taskRechargeHarvest() {

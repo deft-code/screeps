@@ -503,12 +503,13 @@ export class CreepCarry extends CreepMove {
     return this.idleNomType(RESOURCE_ENERGY)
   }
 
-  taskPickupAny(exclude = []) {
+  taskPickupAny(exclude = [], notNear: Creep | null = null) {
     const resource = _.find(
       this.room.find(FIND_DROPPED_RESOURCES),
       r => {
         if (r.amount < 20) return false
         if (_.contains(exclude, r.resourceType)) return false;
+        if (notNear && r.pos.inRangeTo(notNear, 2)) return false
         if (!this.pos.inRangeTo(r, r.amount)) return false
         if (this.room.controller && this.room.controller.my) {
           if (!this.room.terminal && r.resourceType !== RESOURCE_ENERGY) return false

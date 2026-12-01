@@ -87,7 +87,9 @@ export class GlobalRespawn extends Mission {
         const haul = this.haulable(this.room);
         this.nCreeps('startup', Math.max(1, 6 - rcl)) ||
             this.srcers('asrc', ecap) || this.srcers('bsrc', ecap) ||
-            (haul && this.nCreeps('hauler', 2));
+            // Four (about seven alive) until a storage stands: the walk
+            // to the controller is the room's long haul.
+            (haul && this.nCreeps('hauler', this.room.storage ? 2 : 4));
 
         // Not at RCL1 (1 Dec 2026): the spawn has 300 energy every 300
         // ticks by itself there, a worker has nothing to build and a ctrl
