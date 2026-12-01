@@ -250,6 +250,17 @@ export class CreepWork extends CreepRepair {
       tmem.spot = spot
     }
 
+    // Close by with every tile of the source taken by someone else: give
+    // the task up, so the next pick is a source with room (a second startup
+    // waited 500 ticks behind the one tile of E6N7's east source).
+    if (!this.pos.isNearTo(src) && this.pos.inRangeTo(src, 3)) {
+      const room = _.any(src.spots, s => {
+        const cs = this.room.lookForAt(LOOK_CREEPS, s)
+        return !cs.length || cs[0].name === this.name
+      })
+      if (!room) return false
+    }
+
     const where = spot ? this.movePos({pos: spot}) : false
     const err = this.harvest(src)
     if (err === OK) {

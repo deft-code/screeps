@@ -47,7 +47,12 @@ export class CreepBootstrap extends CreepHeal {
     // Only in a room we own: a pioneer sent ahead of the claim (ms.startup.ts)
     // cannot upgrade, and returning here would keep it from ever building.
     const ctrl = this.home.controller
-    if (ctrl && ctrl.my && ctrl.level < 2) {
+    // With a spawn short of energy the spawn comes first (1 Dec 2026): a
+    // fresh room's spawn makes one creep per 300 ticks by itself, and every
+    // startup's first loads walked past it to the controller (47 tiles in
+    // E6N7) while the eggs behind it waited.
+    const pool = this.room.energyAvailable < this.room.energyCapacityAvailable
+    if (ctrl && ctrl.my && ctrl.level < 2 && !pool) {
       this.dlog('controller override')
       return this.taskUpgradeRoom()
     }
@@ -57,6 +62,11 @@ export class CreepBootstrap extends CreepHeal {
       this.taskTransferPool() ||
       this.taskBuildStructs(STRUCTURE_TOWER) ||
       this.taskTurtleMode() ||
+      // Capacity before roads (1 Dec 2026): taskBuildOrdered starts with
+      // the roads, and a swamp road is 1500 energy, three RCL2 extensions.
+      this.taskBuildStructs(STRUCTURE_SPAWN) ||
+      this.taskBuildStructs(STRUCTURE_EXTENSION) ||
+      this.taskBuildStructs(STRUCTURE_CONTAINER) ||
       this.taskBuildOrdered() ||
       this.taskRepairOrdered() ||
       this.taskUpgradeRoom() ||
@@ -84,7 +94,16 @@ export class CreepBootstrap extends CreepHeal {
     // this.idleBuild() || this.idleRepairAny()
 
     if (this.store.getUsedCapacity() > this.store.getFreeCapacity()) {
-      this.idleBuild() || this.idleRepairAny() || this.idleUpgrade()
+      // Below RCL3 no road is built in passing (1 Dec 2026): in E6N7 two
+      // startups stood on a source for 500 ticks, building the swamp road
+      // site beside it faster than they mined (10 a tick against 4), never
+      // full, never leaving, the second with no tile on the source at all.
+      if ((this.room.controller?.level || 0) < 3) {
+        const site = _.find(this.pos.findInRange(FIND_MY_CONSTRUCTION_SITES, 3), s => s.structureType !== STRUCTURE_ROAD)
+        if (site && this.intents.canWork()) this.goBuild(site, false)
+      } else {
+        this.idleBuild() || this.idleRepairAny() || this.idleUpgrade()
+      }
     }
     this.idleHarvest()
   }

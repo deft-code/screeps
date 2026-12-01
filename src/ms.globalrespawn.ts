@@ -33,10 +33,39 @@ export class GlobalRespawn extends Mission {
     // ticks of a room: the startups harvest and carry for themselves) a
     // hauler egg only takes the spawn from a startup: two three-part
     // haulers hatched ahead of any startup until Nov 2026.
+    // Since 1 Dec 2026 only a store counts: the srcers drop-mine from the
+    // first tick and the startups, which have no tile left to mine on,
+    // carry the piles.
     haulable(room: Room): boolean {
-        if (_.any(this.memory.creeps, name => /^(asrc|bsrc|spawnminer)\d+$/.test(name))) return true;
-        if (_.any(room.find(FIND_DROPPED_RESOURCES), r => r.resourceType === RESOURCE_ENERGY && r.amount >= 100)) return true;
+        if (room.storage) return true;
         return _.any(room.findStructs(STRUCTURE_CONTAINER) as StructureContainer[], c => c.store.energy > 0);
+    }
+
+    // A srcer per planned source meta from the first tick (1 Dec 2026; it
+    // waited for 550 capacity before). E6N7's sources have three tiles
+    // between them, so eight startups mined 5 energy a tick out of 20: at
+    // 300 capacity a srcer is WORK WORK MOVE, 4 a tick that never leaves
+    // its tile, and the startups carry what it drops. When the room can
+    // build a bigger one than the one alive (5 WORK at 550), the next is
+    // laid at once and the small one goes when it hatches.
+    srcers(role: string, ecap: number): boolean {
+        if (!this.room.meta.getMeta(role)) return false;
+        if (this.nCreeps(role, 1)) return true;
+        const alive = _.filter(this.roleCreeps(role), c => c.c && !c.c.spawning);
+        const pending = this.hasEgg(role) || this.roleHatches(role).length > 0;
+        if (alive.length > 1) {
+            const small = _.min(alive, c => c.c!.getActiveBodyparts(WORK));
+            debug.log(this.name, "retiring small srcer", small.c!.name);
+            small.c!.suicide();
+            return false;
+        }
+        if (alive.length !== 1 || pending) return false;
+        const works = alive[0].c!.getActiveBodyparts(WORK);
+        const can = Math.min(6, Math.floor((ecap - 50) / 100));
+        if (works >= can || this.room.energyAvailable < ecap) return false;
+        debug.log(this.name, "laying a bigger", role, works, "->", can);
+        this.layEgg(role);
+        return true;
     }
 
     get room() {
@@ -55,14 +84,22 @@ export class GlobalRespawn extends Mission {
         // A srcer only where its meta is planned (as Hub does): a bsrc egg
         // in a room with no bsrc meta had nowhere to go and held 550 of the
         // spawn's energy back from everything behind it.
-        const bsrc = !!this.room.meta.getMeta('bsrc');
-        const asrc = !!this.room.meta.getMeta('asrc');
+        const haul = this.haulable(this.room);
         this.nCreeps('startup', Math.max(1, 6 - rcl)) ||
-            ecap >= 550 && ((bsrc && this.nCreeps('bsrc', 1)) || (asrc && this.nCreeps('asrc', 1))) ||
-            (this.haulable(this.room) && this.nCreeps('hauler', 2));
+            this.srcers('asrc', ecap) || this.srcers('bsrc', ecap) ||
+            (haul && this.nCreeps('hauler', 2));
 
-        this.nJobs(Worker, 1);
-        this.nJobs(Ctrl, 1);
+        // Not at RCL1 (1 Dec 2026): the spawn has 300 energy every 300
+        // ticks by itself there, a worker has nothing to build and a ctrl
+        // nobody to bring it energy, and their eggs, laid on the first
+        // tick, stood ahead of the second startup.
+        // The worker from 550 capacity (before that every egg should be a
+        // startup or a srcer); the ctrl once there is a store to feed it
+        // from: ctrl0 stood empty at the controller for 400 ticks.
+        if (rcl >= 2) {
+            ecap >= 550 && this.nJobs(Worker, 1);
+            haul && this.nJobs(Ctrl, 1);
+        }
 
         this.room.storage && this.nJobs(Hub, 1);
         this.nJobs(Upgrader, Upgrader.want(this.room));

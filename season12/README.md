@@ -7,26 +7,27 @@ terminal network: a chain of active terminal nodes, one in every room,
 between our terminal and the trader's. Raiders from nests in the highways
 attack the nodes.
 
-## Status (30 Nov 2026, before the first tick)
+## Status (1 Dec 2026, the opening)
 
 | | |
 |---|---|
-| spawn | **not placed.** Placement is open and 45 players have used it; E6N7 was free at the last look |
-| code on the season server | pushed (`npx gulp season`), build `2026-11-30a`, read back: 266 modules |
-| code on shard2 | the same build, 150 s of console with no error |
-| season `Memory` | empty; `GlobalRespawn` schedules itself once a spawn stands |
+| spawn | `Home` in E6N7 at 14,32, placed 17:57 UTC once the 4 access keys were accepted (`POST /api/seasons/access/granted`; refused as "not enough" until then) |
+| start | ticks from 18:00 UTC; the first global reset cost 73 CPU, `autoBootstrap` scheduled `GlobalRespawn`, no error. RCL2 at tick ~800 |
+| layout | genesis `Port` at 14,34: hub (spawn tile on the spawn), asrc, bsrc, ctrl, cap at 9,34, all committed |
+| bootstrap lessons | launch-log.md |
+| code on shard2 | build `2026-11-30a`; the bootstrap changes of 1 Dec are on the season server only |
 | rules | read (rules.md); the raiders, the nests, the traders and the score table are unknown until ticks run |
 | tooling | room view, sector survey, world map and code push all work before the start; the console only after |
 
-Not verified, because nothing can run there yet: anything that needs a
-tick on the season server. launch-checklist.md marks each step tested or
-untested.
+Still untried: `NpcSell` against a real order book, the raiders' owner
+name, level 2 strongholds on the level 3 mission.
 
 ## Files
 
 | file | what |
 |---|---|
-| [launch-checklist.md](launch-checklist.md) | what to do tomorrow, in order |
+| [launch-checklist.md](launch-checklist.md) | the order of the first day's steps |
+| [launch-log.md](launch-log.md) | what the first 1700 ticks showed and what was changed for it |
 | [rules.md](rules.md) | the chronicle's rules, what the engine source adds, what is still unknown |
 | [api.md](api.md) | the new API (terminal nodes, `hasTerminalConnection`, market changes) and what `src/season12.ts` declares |
 | [world.md](world.md) | the world's shape, our sector's minerals, E6N7's terrain, where the hub fits |
