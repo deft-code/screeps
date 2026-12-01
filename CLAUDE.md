@@ -315,7 +315,7 @@ npx gulp console --cmd "Game.time"                  # send one expression, print
 echo 'JSON.stringify(Memory.missions)' | npx gulp console    # expression on stdin (no quoting fights)
 npx gulp consoleTail                                # stream to stdout + logs/console-<world>.log until Ctrl+C
 SCREEPS_CONSOLE_SECONDS=30 npx gulp consoleTail     # ...or stop after 30 s
-npx gulp room --room W25S5                          # every object in a room, vision or not (--json for the raw response)
+npx gulp room --room W25S5                          # every object in a room, vision or not (--json for the raw response, --map for the room drawn as text)
 ```
 
 How to read the output:

@@ -8,7 +8,7 @@ first tick.
 
 | tool | before tick 1 | after |
 |---|---|---|
-| `npx gulp room --room E6N7` (objects of one room, no vision) | yes | yes |
+| `npx gulp room --room E6N7` (objects of one room, no vision; `--json` raw, `--map` the room drawn as 50 x 50 text, terrain under its objects) | yes | yes |
 | `npx gulp survey --room E5N5 --range 5` (a square of rooms) | yes | yes |
 | `npx gulp worldMap` (every room: owner, mineral) | yes | yes |
 | `npx gulp seasonInfo` (chronicle posts, feature flags, tick, market) | yes | yes |

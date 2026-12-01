@@ -267,15 +267,17 @@ gulp.task('console', function () {
 
 // Print every object in a room, vision or not (the web client's room-objects
 // endpoint): creeps by owner with bodies, then owned and notable structures.
-// Usage: npx gulp room --room W25S5        --json dumps the raw response.
+// Usage: npx gulp room --room W25S5        --json dumps the raw response, --map draws the room as text.
 // Same SCREEPS_WORLD / SCREEPS_SHARD selection as console.
 gulp.task('room', function () {
   const room = consoleTools.roomFromArgs()
   if (!room) {
-    console.error('Usage: npx gulp room --room <name> [--json]')
+    console.error('Usage: npx gulp room --room <name> [--json] [--map]')
     process.exitCode = 1
     return Promise.resolve()
   }
+  // --map: the room drawn as text, terrain under its objects (season-tools.js).
+  if (process.argv.includes('--map')) return seasonTools.roomMap(credentials, room)
   return consoleTools.roomObjects(credentials, room, { json: process.argv.includes('--json') })
 })
 

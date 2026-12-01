@@ -232,7 +232,7 @@ Status legend:
 |---|---|---|
 | `gulpfile.js`, `tsconfig.json`, `package.json`, `package-lock.json` | TOOLING | Build and deploy ([build-and-deploy.md](build-and-deploy.md)). |
 | `console-tools.js` | TOOLING | Shell access to the game console for the `console`/`consoleTail` gulp tasks: websocket client, sourcemap translation of log locations, rotating `logs/`. |
-| `season-tools.js` | TOOLING | Map reconnaissance over the HTTP API for the `survey`, `worldMap` and `seasonInfo` gulp tasks (30 Nov 2026): room objects of a square of rooms (one request a room, new object types printed in full), and map-stats of the world (which rooms exist, owner, mineral); no vision and no spawn needed. `seasonInfo`: the chronicle's posts, feature flags, the tick, order counts. Output in `season12/survey/`. See season12/tooling.md. |
+| `season-tools.js` | TOOLING | Map reconnaissance over the HTTP API for the `survey`, `worldMap`, `seasonInfo` and `room --map` gulp tasks (30 Nov 2026): room objects of a square of rooms (one request a room, new object types printed in full), and map-stats of the world (which rooms exist, owner, mineral); no vision and no spawn needed. `seasonInfo`: the chronicle's posts, feature flags, the tick, order counts. Output in `season12/survey/`. See season12/tooling.md. |
 | `blank_credentials.js` | TOOLING | Template for gitignored `credentials.js`. |
 | `hacking.js`, `markethack.js` | ORPHAN | Runtime-snooping experiments; not in `src/`, never deployed. |
 | `watch.sh`, `.tern-project` | TOOLING (stale) | Linux inotify watcher; Tern autocomplete config. |

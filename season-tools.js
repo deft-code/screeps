@@ -246,6 +246,58 @@ async function worldMap(credentials, { center = 'E0S0', range = 51, chunk = 900 
   return out
 }
 
+// A room drawn as 50 x 50 characters: terrain (# wall, ~ swamp, . plain)
+// under one letter an object, the legend printed below it. No vision
+// needed (room-terrain and room-objects).
+const MAP_GLYPHS = {
+  controller: 'C', source: 'S', mineral: 'M', terminalNode: 'N', keeperLair: 'K', invaderCore: 'I',
+  powerBank: 'P', deposit: 'D', portal: 'O', spawn: 's', extension: 'e', tower: 't', storage: 'G',
+  terminal: 'T', lab: 'l', link: 'k', factory: 'f', powerSpawn: 'p', nuker: 'n', observer: 'o',
+  extractor: 'x', container: 'c', rampart: 'r', constructedWall: 'w', road: '=', constructionSite: '+',
+  creep: '@', powerCreep: '@', tombstone: 'x', ruin: 'x', energy: '$', nuke: '!',
+}
+// Drawn over whatever shares the tile, most telling last.
+const MAP_ORDER = ['road', 'rampart', 'constructedWall', 'energy', 'tombstone', 'ruin', 'container', 'constructionSite',
+  'extension', 'link', 'lab', 'extractor', 'tower', 'observer', 'nuker', 'powerSpawn', 'factory', 'spawn', 'storage',
+  'terminal', 'keeperLair', 'portal', 'deposit', 'powerBank', 'invaderCore', 'mineral', 'source', 'controller',
+  'terminalNode', 'creep', 'powerCreep', 'nuke']
+
+async function roomMap(credentials, room) {
+  const world = consoleTools.worldFromEnv()
+  const shard = consoleTools.shardFor(world)
+  const api = consoleTools.makeClient(credentials, world)
+  const terrainRes = await api.gameRoomTerrain(room, shard)
+  const terrain = terrainRes && terrainRes.terrain && terrainRes.terrain[0] && terrainRes.terrain[0].terrain
+  if (!terrain) {
+    console.error(`# no terrain for ${room} on ${shard}: ${JSON.stringify(terrainRes).slice(0, 200)}`)
+    process.exitCode = 1
+    return
+  }
+  const res = await api.gameRoomObjects(room, shard)
+  const grid = []
+  for (let y = 0; y < 50; y++) {
+    const row = []
+    for (let x = 0; x < 50; x++) {
+      const t = +terrain[y * 50 + x]
+      row.push(t & 1 ? '#' : t & 2 ? '~' : '.')
+    }
+    grid.push(row)
+  }
+  const objects = ((res && res.objects) || []).slice()
+  const rank = (o) => { const i = MAP_ORDER.indexOf(o.type); return i < 0 ? MAP_ORDER.length : i }
+  objects.sort((a, b) => rank(a) - rank(b))
+  const used = new Map()
+  for (const o of objects) {
+    if (o.x === undefined || o.y === undefined) continue
+    const glyph = MAP_GLYPHS[o.type] || '?'
+    grid[o.y][o.x] = glyph
+    used.set(o.type, glyph)
+  }
+  console.log('   ' + Array.from({ length: 50 }, (_, x) => x % 10).join(''))
+  grid.forEach((row, y) => console.log(String(y).padStart(2) + ' ' + row.join('')))
+  console.log(`${room} ${shard}: # wall ~ swamp . plain  ` + [...used].map(([type, g]) => `${g} ${type}`).join('  '))
+}
+
 // What the season server says about itself: the season and its chronicle
 // posts (the page needs a browser login, the API only the token), the
 // server's feature flags and custom object types, the tick, and how many
@@ -303,4 +355,4 @@ function argValue(flag, argv = process.argv) {
   return i !== -1 ? argv[i + 1] : undefined
 }
 
-module.exports = { parseRoom, roomName, roomKind, roomsAround, summarise, survey, worldMap, seasonInfo, argValue }
+module.exports = { parseRoom, roomName, roomKind, roomsAround, summarise, survey, worldMap, seasonInfo, roomMap, argValue }
