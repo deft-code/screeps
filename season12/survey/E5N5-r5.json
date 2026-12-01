@@ -1,0 +1,3581 @@
+{
+ "world": "season",
+ "shard": "shardSeason",
+ "center": "E5N5",
+ "range": 5,
+ "at": "2026-12-01T06:48:47.600Z",
+ "rooms": {
+  "E0N10": {
+   "room": "E0N10",
+   "kind": "crossing",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 7,
+    "y": 18,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N10": {
+   "room": "E1N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 26,
+    "y": 46,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N10": {
+   "room": "E2N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 11,
+    "y": 21,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N10": {
+   "room": "E3N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 44,
+    "y": 39,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N10": {
+   "room": "E4N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 23,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N10": {
+   "room": "E5N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 28,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N10": {
+   "room": "E6N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 48,
+    "y": 15,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N10": {
+   "room": "E7N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 23,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N10": {
+   "room": "E8N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 25,
+    "y": 25,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N10": {
+   "room": "E9N10",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 34,
+    "y": 14,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N10": {
+   "room": "E10N10",
+   "kind": "crossing",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 41,
+    "y": 35,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N9": {
+   "room": "E0N9",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 5,
+    "y": 7,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N9": {
+   "room": "E1N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     42,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 33,
+    "y": 45
+   },
+   "controller": {
+    "x": 19,
+    "y": 21,
+    "level": 0
+   },
+   "node": {
+    "x": 46,
+    "y": 27,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N9": {
+   "room": "E2N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     12,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "X",
+    "density": 3,
+    "amount": 70000,
+    "x": 25,
+    "y": 14
+   },
+   "controller": {
+    "x": 9,
+    "y": 27,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 19,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N9": {
+   "room": "E3N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     45,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 42,
+    "y": 30
+   },
+   "controller": {
+    "x": 37,
+    "y": 44,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 32,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N9": {
+   "room": "E4N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     28,
+     39
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 7,
+    "y": 30
+   },
+   "controller": {
+    "x": 27,
+    "y": 41,
+    "level": 0
+   },
+   "node": {
+    "x": 39,
+    "y": 48,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N9": {
+   "room": "E5N9",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     28,
+     4
+    ],
+    [
+     40,
+     7
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 23,
+    "y": 5
+   },
+   "controller": {
+    "x": 12,
+    "y": 43,
+    "level": 0
+   },
+   "node": {
+    "x": 30,
+    "y": 38,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N9": {
+   "room": "E6N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     22,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 12,
+    "y": 33
+   },
+   "controller": {
+    "x": 23,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 1,
+    "y": 16,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N9": {
+   "room": "E7N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     35,
+     28
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 37,
+    "y": 23
+   },
+   "controller": {
+    "x": 41,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 25,
+    "y": 24,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N9": {
+   "room": "E8N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     36,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 35
+   },
+   "controller": {
+    "x": 36,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N9": {
+   "room": "E9N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     10,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 18,
+    "y": 43
+   },
+   "controller": {
+    "x": 40,
+    "y": 17,
+    "level": 0
+   },
+   "node": {
+    "x": 4,
+    "y": 27,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N9": {
+   "room": "E10N9",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 34,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N8": {
+   "room": "E0N8",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 28,
+    "y": 41,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N8": {
+   "room": "E1N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     12,
+     39
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 12,
+    "y": 25
+   },
+   "controller": {
+    "x": 18,
+    "y": 27,
+    "level": 0
+   },
+   "node": {
+    "x": 20,
+    "y": 3,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N8": {
+   "room": "E2N8",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     8,
+     43
+    ],
+    [
+     37,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 14,
+    "y": 44
+   },
+   "controller": {
+    "x": 9,
+    "y": 9,
+    "level": 0
+   },
+   "node": {
+    "x": 21,
+    "y": 36,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N8": {
+   "room": "E3N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     12,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 35,
+    "y": 13
+   },
+   "controller": {
+    "x": 37,
+    "y": 22,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 20,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N8": {
+   "room": "E4N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     42,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 4,
+    "y": 31
+   },
+   "controller": {
+    "x": 36,
+    "y": 7,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 32,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N8": {
+   "room": "E5N8",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     14,
+     23
+    ],
+    [
+     25,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 35,
+    "y": 33
+   },
+   "controller": {
+    "x": 7,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 23,
+    "y": 6,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N8": {
+   "room": "E6N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     24,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 36,
+    "y": 38
+   },
+   "controller": {
+    "x": 41,
+    "y": 15,
+    "level": 0
+   },
+   "node": {
+    "x": 32,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N8": {
+   "room": "E7N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     27,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 4,
+    "amount": 100000,
+    "x": 47,
+    "y": 11
+   },
+   "controller": {
+    "x": 7,
+    "y": 11,
+    "level": 0
+   },
+   "node": {
+    "x": 3,
+    "y": 23,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N8": {
+   "room": "E8N8",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     24,
+     19
+    ],
+    [
+     45,
+     23
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 22,
+    "y": 37
+   },
+   "controller": {
+    "x": 43,
+    "y": 16,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 43,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N8": {
+   "room": "E9N8",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     29,
+     22
+    ],
+    [
+     15,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 45,
+    "y": 3
+   },
+   "controller": {
+    "x": 19,
+    "y": 43,
+    "level": 0
+   },
+   "node": {
+    "x": 26,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N8": {
+   "room": "E10N8",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 4,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N7": {
+   "room": "E0N7",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 36,
+    "y": 33,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N7": {
+   "room": "E1N7",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     26,
+     8
+    ],
+    [
+     7,
+     11
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 2,
+    "amount": 35000,
+    "x": 31,
+    "y": 10
+   },
+   "controller": {
+    "x": 23,
+    "y": 30,
+    "level": 0
+   },
+   "node": {
+    "x": 21,
+    "y": 25,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N7": {
+   "room": "E2N7",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     32,
+     5
+    ],
+    [
+     28,
+     41
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 2,
+    "amount": 35000,
+    "x": 5,
+    "y": 24
+   },
+   "controller": {
+    "x": 17,
+    "y": 14,
+    "level": 0
+   },
+   "node": {
+    "x": 27,
+    "y": 26,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N7": {
+   "room": "E3N7",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     34,
+     10
+    ],
+    [
+     41,
+     17
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 1,
+    "amount": 15000,
+    "x": 8,
+    "y": 36
+   },
+   "controller": {
+    "x": 10,
+    "y": 12,
+    "level": 0
+   },
+   "node": {
+    "x": 43,
+    "y": 11,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N7": {
+   "room": "E4N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     4,
+     41
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 10,
+    "y": 25
+   },
+   "controller": {
+    "x": 25,
+    "y": 12,
+    "level": 0
+   },
+   "node": {
+    "x": 24,
+    "y": 35,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N7": {
+   "room": "E5N7",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     18,
+     11
+    ],
+    [
+     42,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 4,
+    "amount": 100000,
+    "x": 30,
+    "y": 24
+   },
+   "controller": {
+    "x": 20,
+    "y": 20,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 19,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N7": {
+   "room": "E6N7",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     31,
+     35
+    ],
+    [
+     17,
+     38
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 26,
+    "y": 27
+   },
+   "controller": {
+    "x": 38,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 19,
+    "y": 15,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N7": {
+   "room": "E7N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     23,
+     5
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 41,
+    "y": 15
+   },
+   "controller": {
+    "x": 13,
+    "y": 20,
+    "level": 0
+   },
+   "node": {
+    "x": 48,
+    "y": 31,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N7": {
+   "room": "E8N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     10,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 4,
+    "amount": 100000,
+    "x": 21,
+    "y": 9
+   },
+   "controller": {
+    "x": 8,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 15,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N7": {
+   "room": "E9N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     5,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 12
+   },
+   "controller": {
+    "x": 41,
+    "y": 38,
+    "level": 0
+   },
+   "node": {
+    "x": 14,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N7": {
+   "room": "E10N7",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 7,
+    "y": 5,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N6": {
+   "room": "E0N6",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 5,
+    "y": 46,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N6": {
+   "room": "E1N6",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     17,
+     39
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 22,
+    "y": 6
+   },
+   "controller": {
+    "x": 19,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 2,
+    "y": 3,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N6": {
+   "room": "E2N6",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     46,
+     36
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 44,
+    "y": 2
+   },
+   "controller": {
+    "x": 27,
+    "y": 27,
+    "level": 0
+   },
+   "node": {
+    "x": 6,
+    "y": 40,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N6": {
+   "room": "E3N6",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     5,
+     35
+    ],
+    [
+     6,
+     35
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 7,
+    "y": 45
+   },
+   "controller": {
+    "x": 21,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 6,
+    "y": 41,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N6": {
+   "room": "E4N6",
+   "kind": "sk",
+   "n": 10,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     33,
+     5
+    ],
+    [
+     8,
+     42
+    ],
+    [
+     38,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 4,
+    "amount": 100000,
+    "x": 14,
+    "y": 12
+   },
+   "node": {
+    "x": 39,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E5N6": {
+   "room": "E5N6",
+   "kind": "sk",
+   "n": 10,
+   "counts": {
+    "keeperLair": 4,
+    "source": 3,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     3,
+     12
+    ],
+    [
+     43,
+     36
+    ],
+    [
+     13,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 33,
+    "y": 5
+   },
+   "node": {
+    "x": 13,
+    "y": 42,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E6N6": {
+   "room": "E6N6",
+   "kind": "sk",
+   "n": 10,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     33,
+     4
+    ],
+    [
+     15,
+     7
+    ],
+    [
+     39,
+     33
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 13,
+    "y": 42
+   },
+   "node": {
+    "x": 3,
+    "y": 17,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E7N6": {
+   "room": "E7N6",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     21,
+     16
+    ],
+    [
+     3,
+     29
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 16,
+    "y": 47
+   },
+   "controller": {
+    "x": 33,
+    "y": 14,
+    "level": 0
+   },
+   "node": {
+    "x": 33,
+    "y": 7,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N6": {
+   "room": "E8N6",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     5,
+     37
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 39,
+    "y": 13
+   },
+   "controller": {
+    "x": 9,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 39,
+    "y": 38,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N6": {
+   "room": "E9N6",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     12,
+     5
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 17,
+    "y": 11
+   },
+   "controller": {
+    "x": 41,
+    "y": 20,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 18,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N6": {
+   "room": "E10N6",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 5,
+    "y": 23,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N5": {
+   "room": "E0N5",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 43,
+    "y": 45,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N5": {
+   "room": "E1N5",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     9,
+     17
+    ],
+    [
+     24,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 40,
+    "y": 5
+   },
+   "controller": {
+    "x": 23,
+    "y": 16,
+    "level": 0
+   },
+   "node": {
+    "x": 36,
+    "y": 37,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N5": {
+   "room": "E2N5",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     35,
+     14
+    ],
+    [
+     44,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 3,
+    "y": 18
+   },
+   "controller": {
+    "x": 42,
+    "y": 33,
+    "level": 0
+   },
+   "node": {
+    "x": 21,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N5": {
+   "room": "E3N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     45,
+     5
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 3,
+    "amount": 70000,
+    "x": 42,
+    "y": 37
+   },
+   "controller": {
+    "x": 17,
+    "y": 30,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 48,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N5": {
+   "room": "E4N5",
+   "kind": "sk",
+   "n": 15,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1,
+    "invaderCore": 1,
+    "rampart": 4
+   },
+   "sources": [
+    [
+     14,
+     7
+    ],
+    [
+     38,
+     14
+    ],
+    [
+     6,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 4,
+    "amount": 100000,
+    "x": 35,
+    "y": 40
+   },
+   "node": {
+    "x": 27,
+    "y": 35,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4,
+   "invaderCore": {
+    "x": 10,
+    "y": 28,
+    "level": 1,
+    "deployTime": 5001,
+    "decayTime": [
+     5001
+    ]
+   }
+  },
+  "E5N5": {
+   "room": "E5N5",
+   "kind": "core",
+   "n": 6,
+   "counts": {
+    "source": 3,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     41,
+     13
+    ],
+    [
+     11,
+     32
+    ],
+    [
+     45,
+     34
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 2,
+    "amount": 35000,
+    "x": 8,
+    "y": 10
+   },
+   "node": {
+    "x": 27,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N5": {
+   "room": "E6N5",
+   "kind": "sk",
+   "n": 10,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     10,
+     14
+    ],
+    [
+     43,
+     16
+    ],
+    [
+     42,
+     43
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 3,
+    "amount": 70000,
+    "x": 7,
+    "y": 46
+   },
+   "node": {
+    "x": 26,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E7N5": {
+   "room": "E7N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     20,
+     26
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 1,
+    "amount": 15000,
+    "x": 30,
+    "y": 19
+   },
+   "controller": {
+    "x": 37,
+    "y": 38,
+    "level": 0
+   },
+   "node": {
+    "x": 31,
+    "y": 27,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N5": {
+   "room": "E8N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     46,
+     36
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 14,
+    "y": 19
+   },
+   "controller": {
+    "x": 37,
+    "y": 18,
+    "level": 0
+   },
+   "node": {
+    "x": 38,
+    "y": 31,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N5": {
+   "room": "E9N5",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     39,
+     6
+    ],
+    [
+     34,
+     24
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 10,
+    "y": 28
+   },
+   "controller": {
+    "x": 13,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 3,
+    "y": 6,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N5": {
+   "room": "E10N5",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 34,
+    "y": 39,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N4": {
+   "room": "E0N4",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 29,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N4": {
+   "room": "E1N4",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     38,
+     10
+    ],
+    [
+     15,
+     18
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 19,
+    "y": 23
+   },
+   "controller": {
+    "x": 42,
+    "y": 30,
+    "level": 0
+   },
+   "node": {
+    "x": 9,
+    "y": 9,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N4": {
+   "room": "E2N4",
+   "kind": "room",
+   "n": 6,
+   "counts": {
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "controller": 1,
+    "spawn": 1
+   },
+   "sources": [
+    [
+     11,
+     6
+    ],
+    [
+     10,
+     23
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 22,
+    "y": 29
+   },
+   "controller": {
+    "x": 9,
+    "y": 10,
+    "level": 1,
+    "owner": "Davaned",
+    "safeMode": 20001
+   },
+   "node": {
+    "x": 19,
+    "y": 48,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N4": {
+   "room": "E3N4",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     29,
+     20
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 40,
+    "y": 43
+   },
+   "controller": {
+    "x": 23,
+    "y": 8,
+    "level": 0
+   },
+   "node": {
+    "x": 47,
+    "y": 8,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N4": {
+   "room": "E4N4",
+   "kind": "sk",
+   "n": 10,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     14,
+     6
+    ],
+    [
+     16,
+     32
+    ],
+    [
+     41,
+     37
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 43,
+    "y": 8
+   },
+   "node": {
+    "x": 40,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E5N4": {
+   "room": "E5N4",
+   "kind": "sk",
+   "n": 10,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     7,
+     4
+    ],
+    [
+     46,
+     8
+    ],
+    [
+     3,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 44,
+    "y": 40
+   },
+   "node": {
+    "x": 4,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E6N4": {
+   "room": "E6N4",
+   "kind": "sk",
+   "n": 10,
+   "counts": {
+    "keeperLair": 4,
+    "source": 3,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     39,
+     3
+    ],
+    [
+     36,
+     41
+    ],
+    [
+     17,
+     43
+    ]
+   ],
+   "mineral": {
+    "type": "X",
+    "density": 2,
+    "amount": 35000,
+    "x": 14,
+    "y": 17
+   },
+   "node": {
+    "x": 41,
+    "y": 10,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E7N4": {
+   "room": "E7N4",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     39,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 17,
+    "y": 4
+   },
+   "controller": {
+    "x": 38,
+    "y": 14,
+    "level": 0
+   },
+   "node": {
+    "x": 3,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N4": {
+   "room": "E8N4",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     6,
+     5
+    ],
+    [
+     27,
+     27
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 1,
+    "amount": 15000,
+    "x": 3,
+    "y": 13
+   },
+   "controller": {
+    "x": 39,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N4": {
+   "room": "E9N4",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     40,
+     33
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 2,
+    "amount": 35000,
+    "x": 22,
+    "y": 38
+   },
+   "controller": {
+    "x": 44,
+    "y": 44,
+    "level": 0
+   },
+   "node": {
+    "x": 15,
+    "y": 14,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N4": {
+   "room": "E10N4",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 29,
+    "y": 23,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N3": {
+   "room": "E0N3",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 35,
+    "y": 41,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N3": {
+   "room": "E1N3",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     20,
+     24
+    ],
+    [
+     4,
+     27
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 45,
+    "y": 4
+   },
+   "controller": {
+    "x": 35,
+    "y": 8,
+    "level": 0
+   },
+   "node": {
+    "x": 3,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N3": {
+   "room": "E2N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     7,
+     36
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 1,
+    "amount": 15000,
+    "x": 45,
+    "y": 33
+   },
+   "controller": {
+    "x": 27,
+    "y": 8,
+    "level": 0
+   },
+   "node": {
+    "x": 20,
+    "y": 13,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N3": {
+   "room": "E3N3",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     6,
+     8
+    ],
+    [
+     23,
+     20
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 12,
+    "y": 41
+   },
+   "controller": {
+    "x": 8,
+    "y": 22,
+    "level": 0
+   },
+   "node": {
+    "x": 40,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N3": {
+   "room": "E4N3",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     24,
+     21
+    ],
+    [
+     17,
+     32
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 11,
+    "y": 35
+   },
+   "controller": {
+    "x": 26,
+    "y": 37,
+    "level": 0
+   },
+   "node": {
+    "x": 19,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N3": {
+   "room": "E5N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     30,
+     31
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 20,
+    "y": 18
+   },
+   "controller": {
+    "x": 9,
+    "y": 34,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 28,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N3": {
+   "room": "E6N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     38,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 3,
+    "amount": 70000,
+    "x": 9,
+    "y": 11
+   },
+   "controller": {
+    "x": 23,
+    "y": 9,
+    "level": 0
+   },
+   "node": {
+    "x": 16,
+    "y": 37,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N3": {
+   "room": "E7N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     29,
+     9
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 1,
+    "amount": 15000,
+    "x": 13,
+    "y": 32
+   },
+   "controller": {
+    "x": 6,
+    "y": 20,
+    "level": 0
+   },
+   "node": {
+    "x": 5,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N3": {
+   "room": "E8N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     36,
+     33
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 18,
+    "y": 43
+   },
+   "controller": {
+    "x": 36,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 2,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N3": {
+   "room": "E9N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     41,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 10,
+    "y": 19
+   },
+   "controller": {
+    "x": 28,
+    "y": 21,
+    "level": 0
+   },
+   "node": {
+    "x": 17,
+    "y": 26,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N3": {
+   "room": "E10N3",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 12,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N2": {
+   "room": "E0N2",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 45,
+    "y": 8,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N2": {
+   "room": "E1N2",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     8,
+     10
+    ],
+    [
+     13,
+     13
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 9,
+    "y": 39
+   },
+   "controller": {
+    "x": 11,
+    "y": 13,
+    "level": 0
+   },
+   "node": {
+    "x": 17,
+    "y": 40,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N2": {
+   "room": "E2N2",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     19,
+     34
+    ],
+    [
+     12,
+     43
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 45,
+    "y": 10
+   },
+   "controller": {
+    "x": 35,
+    "y": 33,
+    "level": 0
+   },
+   "node": {
+    "x": 6,
+    "y": 10,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N2": {
+   "room": "E3N2",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     36,
+     5
+    ],
+    [
+     5,
+     27
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 15,
+    "y": 16
+   },
+   "controller": {
+    "x": 16,
+    "y": 8,
+    "level": 0
+   },
+   "node": {
+    "x": 2,
+    "y": 35,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N2": {
+   "room": "E4N2",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     18,
+     27
+    ],
+    [
+     17,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 3,
+    "amount": 70000,
+    "x": 10,
+    "y": 47
+   },
+   "controller": {
+    "x": 13,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 14,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N2": {
+   "room": "E5N2",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     24,
+     17
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 2,
+    "amount": 35000,
+    "x": 27,
+    "y": 23
+   },
+   "controller": {
+    "x": 39,
+    "y": 12,
+    "level": 0
+   },
+   "node": {
+    "x": 2,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N2": {
+   "room": "E6N2",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     33,
+     25
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 29,
+    "y": 46
+   },
+   "controller": {
+    "x": 10,
+    "y": 17,
+    "level": 0
+   },
+   "node": {
+    "x": 18,
+    "y": 3,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N2": {
+   "room": "E7N2",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     25,
+     14
+    ],
+    [
+     9,
+     37
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 2,
+    "amount": 35000,
+    "x": 17,
+    "y": 8
+   },
+   "controller": {
+    "x": 17,
+    "y": 22,
+    "level": 0
+   },
+   "node": {
+    "x": 20,
+    "y": 24,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N2": {
+   "room": "E8N2",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     33,
+     11
+    ],
+    [
+     22,
+     31
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 28,
+    "y": 18
+   },
+   "controller": {
+    "x": 15,
+    "y": 37,
+    "level": 0
+   },
+   "node": {
+    "x": 38,
+    "y": 16,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N2": {
+   "room": "E9N2",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     42,
+     18
+    ],
+    [
+     16,
+     37
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 8,
+    "y": 23
+   },
+   "controller": {
+    "x": 16,
+    "y": 39,
+    "level": 0
+   },
+   "node": {
+    "x": 19,
+    "y": 37,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N2": {
+   "room": "E10N2",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 6,
+    "y": 39,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N1": {
+   "room": "E0N1",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 9,
+    "y": 45,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N1": {
+   "room": "E1N1",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     29,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 4,
+    "amount": 100000,
+    "x": 21,
+    "y": 43
+   },
+   "controller": {
+    "x": 41,
+    "y": 12,
+    "level": 0
+   },
+   "node": {
+    "x": 25,
+    "y": 23,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N1": {
+   "room": "E2N1",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     22,
+     14
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 4,
+    "amount": 100000,
+    "x": 24,
+    "y": 38
+   },
+   "controller": {
+    "x": 40,
+    "y": 44,
+    "level": 0
+   },
+   "node": {
+    "x": 41,
+    "y": 3,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N1": {
+   "room": "E3N1",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     10,
+     39
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 4,
+    "amount": 100000,
+    "x": 14,
+    "y": 25
+   },
+   "controller": {
+    "x": 27,
+    "y": 27,
+    "level": 0
+   },
+   "node": {
+    "x": 1,
+    "y": 41,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N1": {
+   "room": "E4N1",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     24,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 4,
+    "y": 22
+   },
+   "controller": {
+    "x": 30,
+    "y": 12,
+    "level": 0
+   },
+   "node": {
+    "x": 10,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N1": {
+   "room": "E5N1",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     37,
+     22
+    ],
+    [
+     46,
+     33
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 31,
+    "y": 21
+   },
+   "controller": {
+    "x": 8,
+    "y": 37,
+    "level": 0
+   },
+   "node": {
+    "x": 21,
+    "y": 40,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N1": {
+   "room": "E6N1",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     15,
+     26
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 32,
+    "y": 41
+   },
+   "controller": {
+    "x": 32,
+    "y": 18,
+    "level": 0
+   },
+   "node": {
+    "x": 5,
+    "y": 17,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N1": {
+   "room": "E7N1",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     3,
+     36
+    ],
+    [
+     20,
+     36
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 15,
+    "y": 32
+   },
+   "controller": {
+    "x": 28,
+    "y": 12,
+    "level": 0
+   },
+   "node": {
+    "x": 22,
+    "y": 20,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N1": {
+   "room": "E8N1",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     4,
+     39
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 4,
+    "y": 20
+   },
+   "controller": {
+    "x": 12,
+    "y": 18,
+    "level": 0
+   },
+   "node": {
+    "x": 23,
+    "y": 28,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N1": {
+   "room": "E9N1",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     41,
+     11
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 2,
+    "amount": 35000,
+    "x": 40,
+    "y": 26
+   },
+   "controller": {
+    "x": 39,
+    "y": 31,
+    "level": 0
+   },
+   "node": {
+    "x": 33,
+    "y": 8,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N1": {
+   "room": "E10N1",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 8,
+    "y": 14,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E0N0": {
+   "room": "E0N0",
+   "kind": "crossing",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 33,
+    "y": 21,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E1N0": {
+   "room": "E1N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 41,
+    "y": 2,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E2N0": {
+   "room": "E2N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 47,
+    "y": 21,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N0": {
+   "room": "E3N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 33,
+    "y": 8,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N0": {
+   "room": "E4N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 6,
+    "y": 2,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N0": {
+   "room": "E5N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 5,
+    "y": 10,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N0": {
+   "room": "E6N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 34,
+    "y": 47,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N0": {
+   "room": "E7N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 20,
+    "y": 48,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N0": {
+   "room": "E8N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 14,
+    "y": 19,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N0": {
+   "room": "E9N0",
+   "kind": "highway",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 22,
+    "y": 5,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N0": {
+   "room": "E10N0",
+   "kind": "crossing",
+   "n": 1,
+   "counts": {
+    "terminalNode": 1
+   },
+   "node": {
+    "x": 12,
+    "y": 3,
+    "hits": 2000000,
+    "active": true
+   }
+  }
+ }
+}

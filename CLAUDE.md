@@ -10,47 +10,63 @@ Detailed docs live in `docs/`. Read the one that matches your task before
 grepping: most function names you find have two or three implementations from
 different eras, and only one is live.
 
-## Status: between seasons (read this first)
+## Status: two targets (read this first)
 
-Season 11 (`shardSeason`, Sept-Oct 2026) ended on 1 Nov 2026 and the code
-base was pushed to MMO `shard2` the same day (`npx gulp deploy`). What
-follows from that:
+The code runs on MMO `shard2` (since 1 Nov 2026, `npx gulp deploy`) and on
+the seasonal server for Season 12 (`shardSeason`, 1 Dec 2026 to 1 Feb 2027,
+`npx gulp season`). One code base, two pushes. What follows from that:
 
+- **Season 12 is terminal nodes.** Every room holds a neutral
+  `StructureTerminalNode`; a terminal send or market deal between rooms
+  that do not share a side needs a chain of active nodes
+  (`Game.map.hasTerminalConnection`, else `ERR_NO_PATH`); NPC raiders from
+  nests in the highways attack the nodes; score is factory commodities sold
+  to NPC traders; a flat 100 CPU. Rules, API, recon, strategy, the lab plan
+  and the launch checklist are in `season12/` (start at
+  [season12/README.md](season12/README.md)). `src/season12.ts` holds the
+  types and the helpers (`terminalConnected`, `terminalNode`, `isNode`,
+  `isNpcUser`); none of the node API exists on shard2, so everything
+  answers "connected, no node" there.
 - **Nothing in this file or in `docs/` describes a live game.** Room names,
   missions with rooms in their names (`Hub W25S7`, `Remote W27S9 W26S8`), RCLs,
-  GCL, dates and battle results that appear in the docs are Season 11 examples
-  and history kept because they explain why code is the way it is. The only
+  GCL, dates and battle results that appear in the docs are examples and
+  history kept because they explain why code is the way it is. The only
   truth about what is scheduled is `Memory.scheduler.services` on the server
-  the code runs on; the only truth about rooms is `Game.rooms`.
-- **Console tasks still default to the season world:** pass
-  `SCREEPS_WORLD=mmo` to `gulp console`/`consoleTail`/`room` for shard2.
+  the code runs on; the only truth about rooms is `Game.rooms`. What is
+  known about the season's world goes in `season12/`, dated.
+- **Console tasks default to the season world:** pass
+  `SCREEPS_WORLD=mmo` to `gulp console`/`consoleTail`/`room`/`survey`/
+  `worldMap` for shard2.
+- **A fresh world starts itself.** With a spawn of ours standing in a room
+  at RCL2 or under and nothing in `Memory.scheduler.services`, main.ts
+  `autoBootstrap` schedules `GlobalRespawn` (the only mission that
+  bootstraps a room from a lone spawn, in the room of the spawn named
+  `Home`, else the first spawn). `layoutHome('<genesis>')` then places the
+  hub's flags around that spawn (YELLOW, GREEN as usual), and
+  `evolve('Hub <room>')` the mission once the room stands.
 - **Before deploying to a new target:** pick the target and its gulp task
   (`npx gulp deploy` pushes to MMO `shard2`, `npx gulp season` to the seasonal
   server, `npx gulp ptr` to PTR), check `credentials.js`, widen the shard
-  guard if the target is a new shard, and set `SCREEPS_WORLD` for the console
-  tasks (they default to the season world). Expect an empty `Memory`: after a
-  respawn, `scheduleService('GlobalRespawn')` by hand (the only mission that
-  bootstraps a room from a lone spawn, in the room of the spawn named `Home`,
-  else the first spawn), and `evolve('Hub <room>')` it once the room stands.
-- **Season 11 code is still compiled and loads:** `reactor.ts`, the
-  `Reactor`, `ReactorDepot`, `Thormine`, `Thorhub` and `StealReactor` missions
-  and their jobs (`warboy`, `warrunner`, `immortan`, `thoreater`, `cleanup`,
-  `usurper`), `Meta_reactor`, `Balance`'s thorium override and the `LabPlan`
-  boost quotas. `reactor.ts` defines `RESOURCE_THORIUM`, `FIND_REACTORS` and
-  `LOOK_REACTORS` as `undefined` at load where the server lacks them (a bare
-  undeclared global throws, `if (!X)` guards included; `updateIntel` threw
-  every tick on shard2 until it did), so every guard reads as written and
-  the code is inert without the season's structures. Decide whether to keep,
-  generalise or delete it once the next target is known, and update
-  `docs/file-inventory.md` with the decision.
-- Market code (`market.ts`, `marketwatch.ts`, `markethack.ts`, `Selloff`,
-  `Trader`) is a no-op on `shardSeason` (no market there). On shard2 the
-  `MarketTracker` daemon keeps the `Memory.market` prices current and the
-  `Trader` service keeps paper ledgers for its two band variants and deals for real
-  only while `live(variant, floor)` is set (persisted in `Memory.trader.live`;
-  `live(null)` returns to paper), the refactor of Nov 2026
-  (`docs/market-design.md`). `Selloff` was last measured
-  there in Sept 2026 (`docs/legacy-systems.md`); the trader is to replace it.
+  guard in `src/main.ts` if the target is a new shard, and set
+  `SCREEPS_WORLD` for the console tasks. Expect an empty `Memory`.
+- **Season 11 code is still compiled and loads** (`reactor.ts`, the
+  `Reactor`, `ReactorDepot`, `Thormine`, `Thorhub`, `StealReactor` and
+  `ThorSurvey` missions and their jobs, `Meta_reactor`, `Balance`'s
+  thorium rule). `reactor.ts` defines `RESOURCE_THORIUM`, `FIND_REACTORS`
+  and `LOOK_REACTORS` as `undefined` at load where the server lacks them
+  (a bare undeclared global throws, `if (!X)` guards included), so the code
+  is inert without that season's structures. Its mechanics and the open
+  decision to delete it are in [season11/README.md](season11/README.md).
+- **The market, per shard.** On shard2 the `MarketTracker` daemon keeps the
+  `Memory.market` prices current and the `Trader` service keeps paper
+  ledgers for its two band variants and deals for real only while
+  `live(variant, floor)` is set (`docs/market-design.md`); `Selloff` is
+  what it replaced (`docs/legacy-systems.md`). On `shardSeason` all of
+  that stays off (`markethack.ts` `kNoMarketShards`: `Trader` and
+  `Selloff` kill themselves, the daemons return at once, `Startup` buys
+  nothing): Season 12's market holds only NPC orders, and `NpcSell` is
+  the service for it. Factories are built on both shards (until 30 Nov
+  2026 none was on the seasonal one).
 
 ## What is actually running
 
@@ -109,6 +125,7 @@ per-room strats start themselves. What each process does:
 | `FlagService` daemon | orange genesis flags -> metastruct planning; purple flags -> transient services named by the flag (`Swipe_W4N3_W3N4`) |
 | `SpawnDaemon` | turns eggs into `spawnCreep` |
 | `SpawnTelemetry` | per-spawn busy ticks and creeps started, 500-tick windows in `Memory.spawns`; `spawnLoads()` prints it |
+| `NpcSell` | Season 12's sale (`ms.npcsell.ts`, a service scheduled by hand; idle off `shardSeason`): each tick every terminal of ours that is off cooldown sells one lot, the highest-level factory product it holds (the four regional chains and composite, crystal, liquid; never an input of the room's `FactoryPlan`, never bars or batteries unless `allow(res)`) into the best-priced NPC buy order the terminal network connects it to (`terminalConnected`), then the nearer; the lot is what the order takes and the terminal's energy pays the transfer of; ten deals a tick at most (the engine's cap). A sale is booked the tick after from what left the terminal (`Memory.npcsell`: `sold`, `earned`, `missed`). With nothing to sell, a room buys from NPC sell orders what `buy(res, stock, maxPrice)` tells it to keep. `dry = true` only reports; `hold(res)`, `keep(res, n)`, `floor = price`. `status()` shows per room what is sellable and why nothing went (`NO PATH to the buyers`, no bid, no energy). Not yet run against a real NPC book |
 | `Trader` | the market trader (`ms.trader.ts`, `docs/market-design.md`). Paper ledgers for two variants, and `getService('Trader').live('vg15', 1.2e9)` deals one variant for real: its candidates on the room's real stock, one `Game.market.deal` per room per tick when the terminal is off cooldown and holds the goods or the room and the transfer energy, booked the next tick from the transaction log (`Memory.trader.live`; a missing transaction counts as failed), every deal with Taki or qnz recorded (`traderWatch()`), and the whole live side halted the tick credits fall under the floor until `resume()`; `live(null)` returns to paper. Each tick it examines five ruled resources (`stockrules.ts`: seven boundaries `need, stock, hold, goodbuy, arb, clear, glut` cut each resource's stock into eight bands, each with a buy cap and a sell floor as multipliers of the fair prices, `bandOf`; class defaults, `kRules` exceptions, `stockRule()` overrides) and, per variant and room with a terminal, books the trade the band allows into a paper ledger in `Memory.trader.sim` (virtual stock, cash, energy, per-order quantities so an order is not filled twice, last 150 fills), one fill per paper terminal per 10 ticks. Fair buy = the lower of the ask side's mid and slow, fair sell = the higher of the bid side's; variants `vg15` and `vg10` differ only in the "very good" margin (0.85/1.15, 0.90/1.10). Only rooms on the standard market plan: a room on another plan (`marketPlan()`, `stockrules.ts` `kPlans`; `startup` = energy and XGH2O only) is left alone entirely. The surcharge test applies in the goodbuy/arb/clear bands; need buys and liquidate sells go first; a suspect resource is never bought; no ask over twice the best real bid. While live, a room whose storage is over 90% full with over 100k energy keeps one own 10k energy sell order 10% under the lowest other ask (`Memory.trader.eorders`). `status()` lists per room and resource the stock, band, multipliers, cap/floor and candidate or why none (`docs/market-design.md` section 8). `traderReport([variant[, fills]])`, `getService('Trader').reset()` |
 | `MarketTracker` | prices (`market.ts`): each resource is refreshed 100 +- 20 ticks after its last refresh, on demand when a price is asked or by this daemon when nobody asked (two overdue a tick); a refresh folds `now` into `mid` (ratio from the pacer, ~1:5) and, hourly, pushes `mid` into a round-robin history of 1/2/4/8-hour buckets whose weighted mean is `slow`. Depth per resource from the stock rules; blacklisted rooms' orders ignored; a suspect's averages frozen. `market()` / `market('H')` |
 | `MarketWatch` | manipulation detector (`marketwatch.ts`), passive half: reads one resource's daily history a tick and flags a suspect when a recent day's average is over 1.5x the clean (lower-quartile) price with over 5x the clean transaction count (the wash signature); follows a suspect's outlier orders by id; resolves the blacklist (`Memory.marketcfg.blacklist[player][res]`, 8 days, by hand for now: `blacklist('Taki', 'XKH2O')`) to rooms through intel, asking the radar about unseen rooms. `suspects()`, `blacklist()` |
@@ -161,6 +178,8 @@ main.ts
  ├─ staging.ts / heal.ts / suppress.ts / labplan.ts / routewatch.ts   shared mission helpers (routewatch: guarded route rooms, hold, decoys (toxics, or a power creep on the bait quest), the gate for creeps on the road; Swipe and Startup)
  ├─ cache.ts / debug.ts / roomobj.ts / lib.ts / shed.ts   infrastructure
  ├─ reactor.ts      Season 11 helpers: sectorCore, findReactors, thoriumMineral; defines the season globals as undefined off-season (main.ts imports it first)
+ ├─ season12.ts     Season 12: the terminal node types and globals (undefined where the server has none), terminalNode / nodeRuin / nodeDownFor, terminalConnected, sideRooms, reachableOrders, isNpcUser; console season12(), npcUser() (season12/api.md)
+ ├─ ms.npcsell.ts   NpcSell service: commodities to the NPC traders' buy orders over the terminal network
  ├─ factoryplan.ts  FactoryPlan service: the factory's product chooser (plan, makeable step, produce) and the shovel's orders (load / out); factoryOperator / factoryWantsOperate for the operate quest
  ├─ energybuy.ts    buyEnergy(room, floor): a room's energy kept over a floor by a standing bid and deals (Startup's home room); buyPlanStock: a startup-plan room's energy and boost up to their `stock`
  ├─ optboost.ts     the boost pad: room config (Memory.rooms[x].optboost), runPad (lab claim), optBoostTake/optBoost for Upgrader, Ctrl, Pioneer
@@ -276,7 +295,10 @@ else with a `roleXxx` method is loaded but no job spawns it.
 sim`/`swc`/`plus` push `src/*.js`, which no longer exists: dead. There is no test
 suite: `npx gulp compile` (TypeScript plus the module-cycle check) and
 watching the live game are the checks. `gulp consoleLog` is `consoleTail`
-for 60 s; `gulp market`/`money` are 2017 MMO API probes. Details:
+for 60 s; `gulp market`/`money` are 2017 MMO API probes. `npx gulp survey
+--room E5N5 --range 5` and `npx gulp worldMap` read rooms over the HTTP
+API without vision, before a spawn is placed too (`season-tools.js`,
+[season12/tooling.md](season12/tooling.md)). Details:
 [docs/build-and-deploy.md](docs/build-and-deploy.md).
 
 ## Console from the shell (for Claude)
@@ -409,6 +431,9 @@ scheduleService('Declaim W4N3 W3N4')    // declaimers attack the controller toge
 scheduleService('ClaimedRemote W4N1 W5N1')    // Remote with the room claimed: claimer, then an upkeep below RCL2 or 3000 ticks from a downgrade; status() shows rcl and downgrade
 createFlagAt('W4N1', 14, 4, 'Kraken', COLOR_RED, COLOR_RED); scheduleService('Kraken W4N1 W5N1')   // wall graffiti, top left corner on the flag; move the flag to move it; getService('Kraken W4N1 W5N1').show = true draws the plan
 getService('Capture W5N6').setParent('InvaderCoreThree W5N6 W3N4')   // any mission: wind down when that mission winds down or is gone (status() shows parent:[...]); setParent(null) clears
+season12(); season12('E10N10'); npcUser('Raider')   // Season 12: nodes in sight, terminals cut off, the order book by room and our reach (one room's orders); add an NPC owner name
+scheduleService('NpcSell'); getService('NpcSell').dry = true; getService('NpcSell').status()   // the sale to NPC traders: look first, then dry = null; hold(res), allow(res), keep(res, n), buy(res, stock, maxPrice), floor = price
+layoutHome('Port'); layoutHome('Port', 'Home', true)   // hub layout around the spawn that stands: genesis + hub_ (turned onto the spawn) + asrc_/bsrc_/ctrl_ + a WHITE cap_; third argument true = dry; then YELLOW, GREEN
 layoutBoot('W5N1', 'Dawn', 24, 39); placeExtns('Dawn', 7)   // boot layout: genesis + dumper_/spawnsrc_/bsrc_ flags (YELLOW, GREEN), then extna fields by flee from the spawnminer (YELLOW, GREEN again)
 getService('Startup W5N1 W3N4').recruit = 'Furiosa'   // a power creep as fedex for the room (null releases); status() shows recruit:Furiosa[<doing>; trips hauled]
 require('renewbank').bankReport('W5N1', 'W3N4')   // the power banks a power creep in W5N1 would renew at rather than walk to W3N4's power spawn (rooms, the ticks to live it sets out under, decay), and how stale the highway rooms are
@@ -437,27 +462,19 @@ Remove a stuck egg: `delete Memory.creeps.warboy0` and `_.pull` it from
 More in [docs/console-operations.md](docs/console-operations.md), including the
 destructive `wipe`/`worldWipe`/`scalp`/`purgeWalls` helpers.
 
-## Season 11 mechanics the code encodes
+## Seasons
 
-Kept so the reactor and thorium code can be read; none of it applies off a
-Season 11 server.
-
-- Rooms held two minerals, an ordinary one and thorium (`RESOURCE_THORIUM` =
-  `"T"`, declared `ResourceConstant | undefined` in `reactor.ts`), but
-  `CONTROLLER_STRUCTURES.extractor` was 1 at every RCL. Extractors are planned
-  structs: `Meta_reactor` (thorium, priority 10) outranks `Meta_min`; there is
-  no mineral scan outside the metas.
-- Thorium aging: a creep lost `1 + floor(log10(thorium on its tile))` TTL per
-  tick, cargo, piles, tombstones and ruins on the tile all counting; under 10
-  was free. A loaded warboy's 1500 TTL was ~500 real ticks.
-- The sector core (an x5y5 room, `Kind.Portal` in `intel.ts`) held a reactor
-  (`findReactors(room)[0]`): 1000 capacity, burning 1/tick, `continuousWork`
-  reset the tick it ran dry. Anyone with a CLAIM part could `claimReactor` it,
-  hence the standing immortan and the `StealReactor` mission.
-- General API facts learned there: `transfer` with no amount is `ERR_FULL`
-  unless the whole load fits, so pass `min(carried, getFreeCapacity)`;
-  `pickup` has no amount; only `withdraw` can be limited. A safe mode blocks
-  every action of ours in the room, healing included.
+- Season 12 (terminal nodes, live from 1 Dec 2026): [season12/](season12/README.md).
+  The mechanics the code encodes are in [season12/rules.md](season12/rules.md)
+  ("What the engine does") and [season12/api.md](season12/api.md).
+- Season 11 (thorium and reactors, ended 1 Nov 2026):
+  [season11/README.md](season11/README.md), with the mechanics that used to
+  be listed here.
+- General API facts learned in a season stay true: `transfer` with no
+  amount is `ERR_FULL` unless the whole load fits, so pass
+  `min(carried, getFreeCapacity)`; `pickup` has no amount; only `withdraw`
+  can be limited. A safe mode blocks every action of ours in the room,
+  healing included.
 
 ## Memory keys you will touch
 
@@ -470,13 +487,27 @@ keeper tiles and route costs, written by `Rewalker.gatherIntel` from `strat.init
 `Memory.labplan[room]`, `Memory.factoryplan[room]` (the factory plan: console plan, mineral floor, operator note, totals), `Memory.balance` (`share`, `shared`: the share pass), `Memory.energybuy[room]`, `Memory.planbuy[room][res]` (a startup-plan room's buying), `Memory.rooms[x].optboost` (a boost pad's config), `Memory.rooms[x].upgraderAsk` (a Startup's ask for an upgrader)
 (the buy order and totals of a room held over an energy floor), `Memory.market` (prices),
 `Memory.marketcfg` (rule overrides, room market plans and plan patches, suspects, blacklist), `Memory.trader`
-(paper ledgers), `Memory.debug`. Shapes in
+(paper ledgers), `Memory.npcsell` (the NPC sale: switches, pending deals, totals), `Memory.season12.npc` (NPC owner names added from the console), `Memory.debug`. Shapes in
 [docs/memory-layout.md](docs/memory-layout.md).
 
 ## Known traps (full list in docs/known-issues.md)
 
 - `GlobalRespawn` uses the spawn named `Home`, else the first spawn in
   `Game.spawns`; with no spawns at all it throws every tick.
+- A hub must be planned with its spawn tile on the spawn that stands (the
+  first spawn of a respawn is placed by hand): planned anywhere else it
+  wants a second spawn at RCL1, and `makeSite`'s `purge` would destroy the
+  unplanned one to make room. `layoutHome` turns the hub onto the spawn,
+  and `removeDestroy` refuses a room's last spawn (30 Nov 2026).
+- Season 12's terminal node is an unowned `Structure` with 2M hits on a
+  terrain wall: anything that picks targets among structures that are
+  "not ours" picks it unless told not to (`isNode`). It can be shot but
+  not dismantled, repaired or destroyed. The razer, the chaos, the wicks
+  and `blockHits` skip it; a new attack job must too.
+- `terminal.send` and `Game.market.deal` return `ERR_NO_PATH` on Season 12
+  between rooms the node network does not join; ask `terminalConnected`
+  first (`Balance.cutOff`, `NpcSell`). The two rooms' own nodes do not
+  count, and rooms that share a side always connect.
 - `afterWorker` exists in both `role.worker.ts` (wins) and `role.mason.ts`.
 - `Game.terminals`/`Game.storages`/`Game.ncreeps` are referenced but never
   defined (dead paths only).
@@ -576,6 +607,8 @@ legacy systems did: [docs/legacy-systems.md](docs/legacy-systems.md).
   by `tsconfig.spike.json`'s path order and `npx tsc -p tsconfig.spike.json`
   no longer passes; the shipped wrappers (Appendix D of the design doc)
   supersede it. `node spike/surface.js` still reports the member surface.
+- A season's designs, recon and status go in `season<N>/`, not in `docs/`
+  (which describes the code) and not here.
 - Commit messages: five-word subjects; commit only when asked or at the
   milestones of an unattended run.
 
@@ -601,4 +634,6 @@ legacy systems did: [docs/legacy-systems.md](docs/legacy-systems.md).
 | [docs/console-operations.md](docs/console-operations.md) | in-game console commands |
 | [docs/build-and-deploy.md](docs/build-and-deploy.md) | gulp tasks, sourcemaps, credentials |
 | [docs/boost-mechanics.md](docs/boost-mechanics.md) | how a boost ends (renew, death, recycle, unboost), the lab cooldown cap, and why the pad does not unboost |
+| [season12/](season12/README.md) | Season 12: rules, API, world recon, strategy, lab plan, launch checklist, tooling, the Discord plan |
+| [season11/README.md](season11/README.md) | Season 11's mechanics and where its code lives |
 | [docs/tcreep-design.md](docs/tcreep-design.md) | the wrapper-class migration: `TCreep`/`TStruct` design, retirement, coexistence path, per-file plan |

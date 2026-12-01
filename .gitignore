@@ -4,3 +4,6 @@ node_modules/
 distjs/
 sourcemaps/
 logs/
+
+# Chat logs read for the season (season12/discord-plan.md): other people's words, kept local.
+season12/discord/

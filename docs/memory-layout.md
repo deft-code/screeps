@@ -72,6 +72,20 @@ the energy buy order `buyEnergy()` keeps for a room held over an energy floor
 per resource of a startup-plan room (`buyPlanStock`, driven by Startup while
 `boost` is set) the standing buy order, the last action and the deal totals.
 
+### `Memory.npcsell` (`ms.npcsell.ts`, 30 Nov 2026)
+
+```
+{ dry?: true, floor?: credits, hold?: [res], allow?: [res], keep?: { [res]: units },
+  buy?: { [res]: { stock, max } },                 // keep `stock` of res by NPC sell orders at `max` or under
+  pending?: { [room]: { res, amount, price, to, order, buy?, room, before, at } },  // last tick's deal, booked from the store
+  sold?: { [res]: units }, bought?: { [res]: units }, earned?, spent?, missed?, last?: [line]  }
+```
+
+### `Memory.season12` (`season12.ts`)
+
+`{ npc?: [username] }`: NPC owner names added with `npcUser(name)` on top
+of the built-in list (Invader, Source Keeper, the guessed `Raider`).
+
 ### `Memory.scheduler` (`process.ts`)
 ```
 { services: ["GlobalRespawn", ...],   // command strings replayed by Service.boot()
@@ -197,8 +211,12 @@ code; effectively unused.
 
 ## Cleaning up after a season reset
 
-A fresh season needs: `Memory.scheduler.services = ["GlobalRespawn"]` (or a
-console `schedule` call), a spawn named `Home`, and genesis/child flags for the
-metastructures. Everything else is recreated lazily. Stale `Memory.creeps`
-entries with `nest === "egg"` but no mission will be spawned by `SpawnDaemon`
-forever if their role class resolves, so delete them when retiring a mission.
+A fresh season needs a spawn (named `Home` for preference) and the
+genesis/child flags for the metastructures; `Memory` starts empty and
+everything in it is recreated lazily. Since 30 Nov 2026 `GlobalRespawn`
+is scheduled by the code itself once a spawn stands in a room at RCL2 or
+under with nothing scheduled (main.ts `autoBootstrap`), and
+`layoutHome('<genesis>')` makes the hub's flags around that spawn
+(season12/launch-checklist.md). Stale `Memory.creeps` entries with
+`nest === "egg"` but no mission will be spawned by `SpawnDaemon` forever
+if their role class resolves, so delete them when retiring a mission.

@@ -70,6 +70,19 @@ current build; anything fixed has moved to [Fixed](#fixed) at the bottom.
    creeps are neither run nor replaced, which is how shard2's W3N4 lost four of
    seven creeps while the spawns were named `Spawn1-3`).
 
+13. **Season 12 code written before the season's first tick** (30 Nov 2026):
+    `NpcSell` has never met a real NPC order book, `autoBootstrap` and the
+    flag creation of `layoutHome` have never run on a fresh world, and the
+    raiders' owner name in `season12.ts` `kNpcUsers` is a guess. Each is
+    marked untested in season12/launch-checklist.md; strike them there as
+    they prove out.
+14. **Player-market code is off on `shardSeason`** (`markethack.ts`
+    `kNoMarketShards`) although Season 12 has a market of NPC orders:
+    `unitValue` falls back to static loot weights there
+    (`swipeworth.ts` `staticValue`), `worthSwiping` says yes to everything,
+    and `Startup` buys neither energy nor boosts. Deliberate: those
+    services price against a deep player book.
+
 ## Latent bugs in code that is loaded but currently unreachable
 
 9. *(Fixed Sept 2026.)* The tower "overheal" branch in `src/struct.tower.ts`

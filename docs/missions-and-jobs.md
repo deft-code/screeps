@@ -20,6 +20,12 @@ Process                      run(): Priority; kill()           (process.ts)
      │                                            its fee from the same store). Presets from the market plans: `startup` wants the plan's resources at their `stock`
      │                                            and gives everything else, `standard` wants every ruled resource's `stock` and gives what is above it. share(room,
      │                                            preset | decl), unshare(room), shares(); Startup opts its room (startup) and its home (standard) in.
+     ├─ NpcSell      @register  (ms.npcsell.ts)   "NpcSell"; no creeps; Season 12 only (idle off shardSeason): every terminal of ours off cooldown sells one lot a tick, the highest-level finished
+     │                factory product it holds (the regional chains, composite, crystal, liquid; never a FactoryPlan input; bars and batteries only by allow(res)), into the best-priced NPC buy order
+     │                the terminal network joins it to (season12.ts terminalConnected; the nearer on a tie), as much as the order takes and the terminal's energy ships; at most ten deals a tick (the
+     │                engine's cap). Booked the next tick from what left the terminal (a deal another player's nearer terminal took counts as missed). With nothing to sell a room buys what a
+     │                buy(res, stock, maxPrice) rule keeps, from NPC sell orders. dry = true reports only; hold(res), keep(res, n), floor = price; status() per room: sellable stock and why
+     │                nothing went ("NO PATH to the buyers", no bid, no energy). Memory.npcsell. Written before the season's first tick: not yet run against a real NPC order book.
      ├─ Trader       @register  (ms.trader.ts)    "Trader"; no creeps; the market trader (docs/market-design.md section 8, bands): evaluates the ruled
      │                                            resources (stockrules.ts) five a tick and books, per variant (vg15, vg10) and room with a terminal, the
      │                                            trade the stock's band allows into a paper ledger (Memory.trader.sim), one fill per paper terminal per 10 ticks,

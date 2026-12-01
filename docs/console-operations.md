@@ -91,6 +91,8 @@ with `delete Memory.creeps.X.task2`.
 Boot layout of a new room (`metaboot.ts`, works blind; details in metastruct.md):
 
 ```js
+layoutHome('Port')                        // hub layout around the spawn that stands (Home, else the first): genesis on the hub's storage tile, hub_ turned so its spawn tile is that spawn, asrc_/bsrc_/ctrl_, a WHITE cap_; then YELLOW, GREEN
+layoutHome('Port', 'Home', true)          // dry: what it would place, and which turns of the hub fit
 layoutBoot('W5N1', 'Dawn', 24, 39)        // genesis + dumper_/spawnsrc_/bsrc_ child flags; then YELLOW, GREEN
 placeExtns('Dawn', 7)                     // extna child flags by flee from the spawnminer; then YELLOW, GREEN
 replanMetas('W5N1', 'extn')               // replan the saved metas named extn* from their child flags and save (drops tiles on terrain walls; mission metas and flagless ones are kept)
@@ -177,3 +179,19 @@ Processes that throw are reported through `Game.notify` (30-minute grouping)
 and deferred, so a single bad mission spams notifications rather than crashing
 the tick. `Bucket Throttled` / `Max CPU Throttled` warnings come from
 `process.canRun` and `shed.canRun` and include the caller location.
+
+
+## Season 12 (`season12.ts`, `ms.npcsell.ts`)
+
+```js
+season12()                                // shard, CPU, credits; the node of every visible room (ok / hit n / DOWN nt); our terminals and which are cut off from which; the order book by room with reach from the first terminal room
+season12('E10N10')                        // the same, plus that room's orders
+npcUser(); npcUser('Raider'); npcUser('Raider', false)   // the NPC owner names (not a player's guard for the route watch, no murder mark); add; remove
+Game.map.hasTerminalConnection('E6N7', 'E10N10')         // the raw test: no vision, no CPU
+require('season12').nodeDownFor(Game.rooms.E6N7)         // ticks until the room's node relays again (0 = active)
+scheduleService('NpcSell')                // the sale to NPC traders, every terminal room; idle off shardSeason
+getService('NpcSell').dry = true          // report only (null = deal); status() shows what each room would sell and why nothing went
+getService('NpcSell').hold('wire'); getService('NpcSell').allow('utrium_bar'); getService('NpcSell').keep('switch', 500)   // never sell; sell something outside the default set; hold back n
+getService('NpcSell').buy('L', 6000, 2)   // keep 6000 L in every terminal room from NPC sell orders at 2 credits or under; buy('L') drops the rule
+getService('NpcSell').floor = 0.5         // no sale under this price (null = any)
+```
