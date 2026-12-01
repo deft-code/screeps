@@ -62,6 +62,9 @@ declare global {
 const kDealsPerTick = 10;
 // Fills remembered for status().
 const kLastKept = 20;
+// A terminal that found nothing to deal looks again after this many ticks
+// (the order scan is the cost; a deal's own cooldown is 10).
+const kRest = 10;
 const kLogPace = 100;
 
 // The compressed forms: not sold unless allowed.
@@ -81,6 +84,26 @@ function isProduct(res: string): boolean {
     return res.length > 1 && res !== RESOURCE_ENERGY;
 }
 
+// Units of an order our terminals took earlier this tick: two rooms that
+// pick one small order would otherwise both deal on it and one would miss.
+let takenTick = -1;
+let taken = new Map<string, number>();
+function take(orderId: string, amount: number) {
+    if (takenTick !== Game.time) {
+        takenTick = Game.time;
+        taken = new Map();
+    }
+    taken.set(orderId, (taken.get(orderId) || 0) + amount);
+}
+
+// What an order still takes: `amount` is what can trade now, and for a
+// player's order it can be under `remainingAmount` (NPC orders show both
+// the same); less what we dealt on it this tick.
+function left(o: Order): number {
+    const used = takenTick === Game.time ? taken.get(o.id) || 0 : 0;
+    return Math.min(o.amount, o.remainingAmount ?? o.amount) - used;
+}
+
 function seasonMarket(): boolean {
     return Game.shard.name === "shardSeason";
 }
@@ -89,6 +112,8 @@ function seasonMarket(): boolean {
 export class NpcSell extends Service {
     // What each room did or why not, for status(); heap.
     notes = new Map<string, string>();
+    // Rooms resting after a scan that found no deal: room -> tick to look again.
+    rest = new Map<string, number>();
     tickDeals = 0;
     dealTick = -1;
 
@@ -180,7 +205,7 @@ export class NpcSell extends Service {
         let cheap = 0;
         let broke = 0;
         for (const res of _.sortBy(stock, r => -commodityLevel(r))) {
-            const book = bids.filter(o => o.resourceType === res && o.remainingAmount > 0 && o.roomName);
+            const book = bids.filter(o => o.resourceType === res && left(o) > 0 && o.roomName);
             if (!book.length) continue;
             const reach = book.filter(o => terminalConnected(room, o.roomName!));
             if (!reach.length) { cut++; continue; }
@@ -188,7 +213,7 @@ export class NpcSell extends Service {
             if (!priced.length) { cheap++; continue; }
             const far = (o: Order) => Game.map.getRoomLinearDistance(room, o.roomName!);
             const best = priced.slice().sort((a, b) => b.price - a.price || far(a) - far(b))[0];
-            const amount = this.affordable(term, Math.min(this.spare(term, res), best.remainingAmount), best.roomName!, res);
+            const amount = this.affordable(term, Math.min(this.spare(term, res), left(best)), best.roomName!, res);
             if (amount <= 0) { broke++; continue; }
             return { res, amount, price: best.price, to: best.roomName!, order: best.id };
         }
@@ -205,7 +230,7 @@ export class NpcSell extends Service {
             const have = (term.store[res as ResourceConstant] || 0) + (room.storage?.store[res as ResourceConstant] || 0);
             const short = rule.stock - have;
             if (short <= 0) continue;
-            const reach = asks.filter(o => o.resourceType === res && o.remainingAmount > 0 && o.roomName &&
+            const reach = asks.filter(o => o.resourceType === res && left(o) > 0 && o.roomName &&
                 o.price <= rule.max && terminalConnected(room.name, o.roomName));
             if (!reach.length) continue;
             const far = (o: Order) => Game.map.getRoomLinearDistance(room.name, o.roomName!);
@@ -213,7 +238,7 @@ export class NpcSell extends Service {
             const money = Math.floor(Game.market.credits / best.price);
             const fits = term.store.getFreeCapacity(res as ResourceConstant) || 0;
             // The buyer pays the transfer too: the lot its energy covers.
-            const amount = this.affordable(term, Math.min(short, best.remainingAmount, money, fits), best.roomName!, res as ResourceConstant);
+            const amount = this.affordable(term, Math.min(short, left(best), money, fits), best.roomName!, res as ResourceConstant);
             if (amount <= 0) continue;
             return { res: res as ResourceConstant, amount, price: best.price, to: best.roomName!, order: best.id, buy: true };
         }
@@ -260,6 +285,7 @@ export class NpcSell extends Service {
             return false;
         }
         useTerminal(term);
+        take(lot.order, lot.amount);
         this.tickDeals++;
         const pending = this.memory.pending = this.memory.pending || {};
         pending[room] = { ...lot, room, before: term.store[lot.res] || 0, at: Game.time };
@@ -276,7 +302,7 @@ export class NpcSell extends Service {
         }
         const terms = this.terminals();
         for (const term of terms) this.settle(term);
-        const ready = terms.filter(t => !terminalBusy(t));
+        const ready = terms.filter(t => !terminalBusy(t) && (this.rest.get(t.room.name) || 0) <= Game.time);
         if (!ready.length) return "low";
         // A room with nothing to sell and nothing to buy costs no order scan.
         const buying = !_.isEmpty(this.memory.buy);
@@ -296,8 +322,12 @@ export class NpcSell extends Service {
                 continue;
             }
             const purchase = buying ? this.pickBuy(term, asks) : null;
-            if (purchase) this.deal(term, purchase);
-            else this.notes.set(term.room.name, sale);
+            if (purchase) {
+                this.deal(term, purchase);
+                continue;
+            }
+            this.notes.set(term.room.name, sale);
+            this.rest.set(term.room.name, Game.time + kRest);
         }
         return "low";
     }

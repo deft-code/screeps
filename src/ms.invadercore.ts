@@ -19,10 +19,18 @@ import * as debug from "debug";
 // taken (homeName).
 //
 // Siblings so far: InvaderCoreOne (ms.invadercoreone.ts) for level 1,
-// InvaderCoreThree (ms.invadercorethree.ts) for level 3.
+// InvaderCoreThree (ms.invadercorethree.ts) for level 3, and for level 2
+// too (30 Nov 2026, not yet tried on one): a level 2 stronghold is a
+// level 3 with less of everything (engine stronghold.js: two towers and
+// one weak melee defender against three and two full ones, towers on the
+// nearest hostile in both), so the level 3 drill and siege are more than
+// it needs. Levels 4 and 5 are another fight (boosted defenders that
+// coordinate, towers that repair and pick the target they hurt most) and
+// have no sibling.
 const kLogPace = 100;
 const kSiblings: { [level: number]: string } = {
     1: "InvaderCoreOne",
+    2: "InvaderCoreThree",
     3: "InvaderCoreThree",
 };
 

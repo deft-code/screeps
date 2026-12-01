@@ -95,12 +95,13 @@ there is a terminal, so loot and anything else sellable goes out.
   coredrillone on three boosts (XGHO2, XLHO2, XKHO2).
 - Level 3: `InvaderCoreThree`, the coredrillthree on four boosts (RCL7:
   four boost labs), the corecleaner and the coresweeper.
-- **Levels 2, 4 and 5 have no mission.** `InvaderCore` only evolves for 1
-  and 3. Level 2 (two towers) is the cheapest to add: the coredrillthree
-  body is sized for three towers and already more than it needs. Levels 4
-  and 5 are a different fight (more towers, ranged and melee defenders
-  behind 1M-2M ramparts) and the big prize; design them after watching a
-  level 3 fall.
+- Level 2: `InvaderCore` evolves into `InvaderCoreThree` for it too (30
+  Nov 2026, untried): two towers and one weak defender against the three
+  and two the mission is built for.
+- **Levels 4 and 5 have no mission.** They are a different fight (four
+  and six towers that repair their ramparts and pick the target they hurt
+  most, boosted melee and ranged defenders that coordinate) and the big
+  prize; design them after watching a level 3 fall.
 - The loot walks home (coresweeper), then sells from our terminal. The
   sale needs the trade route alive, not the stronghold's room.
 
@@ -153,16 +154,36 @@ below.
 - **Contested orders go to the nearest terminal.** If the traders' orders
   are small, a terminal room close to a trader room wins the tick. Know
   where the traders are before choosing the third room.
+- **What NPC orders look like on shard2 today** (30 Nov 2026), as a guess
+  at the season's: buy orders sit in the crossing rooms (E10N10, E10N0,
+  ...), several rooms bidding for each commodity at prices up to 2x apart,
+  and the lots shrink fast with level: wire 1,500 a lot, switch 68,
+  transistor 11, microchip 3, circuit 1, device 5. They buy the compressed
+  bars too (3,000 a lot). If the season's traders are like that, the sale
+  of high-level goods is throttled by lot size and by the terminal's
+  cooldown (one deal a terminal per 10 ticks), every trader in the world
+  is a customer as long as the network reaches it (the transfer energy of
+  a handful of units is nothing), and a second and third terminal are
+  worth having for the deal rate alone. Our nearest crossings are E10N10
+  (4 rooms east, 3 north) and E10N0.
 
 ## CPU: a flat 100
 
-No bucket farming and no unlocks. On shard2 the same code runs two rooms,
-their remotes, a keeper farm and three power creeps on roughly 50 CPU a
-tick. Budget for the season: three rooms, one keeper farm, the lab and
-factory planners, and one war mission at a time. Things that will need
-watching at 100: the Rewalker's searches during an assault, `FlagService`
-(it needs a bucket of 8,000 to run genesis flags, so plan the base while
-the bucket is full), the traffic replan (bucket 9,000).
+No bucket farming and no unlocks. Measured on shard2 on 30 Nov 2026 (three
+console samples of `Game.cpu.getUsed()`): 47 to 59 CPU a tick for 50
+creeps, an RCL8 room, an RCL7 room, three claimed remotes, a keeper farm,
+a core miner and three power creep services. About one CPU a creep, all
+in. So 100 CPU is some 90 creeps: three rooms, one or two keeper farms, the
+lab and factory planners, and one war mission at a time. Every remote and
+every hauler is paid for twice, in spawn time and in CPU; prefer big
+bodies and links over head count.
+
+What needs the bucket: the road planner starts only at 9,000
+(`kTrafficBucket` + headroom); the process rows (process.ts `canRun`)
+throttle a process by lottery while the bucket sits between half and all
+of its threshold (9,000 for a mission, 8,000 for `FlagService`). An
+assault's Rewalker searches are the expensive ticks: watch the bucket
+during the first one.
 
 ## What the code does today, and what is missing
 
@@ -195,8 +216,9 @@ market; an NPC-only book is `NpcSell`'s.
 Missing, in the order the season will ask for it:
 
 1. **The raiders' name and the nest's type** (minutes after the start).
-2. **InvaderCoreTwo** (a level 2 stronghold): small, mostly a body and an
-   `evolve` case.
+2. **A level 2 stronghold's own drill**: `InvaderCoreThree` takes one with
+   the level 3 body, which is more boost than it needs; a lighter body is
+   a small change once one has been watched.
 3. **A power bank mission.** Sketch: radar the sector's highways for banks
    (`intel.ts` already notes a bank's hits); take one only when its decay
    leaves time (power x 2 at least an hour of work away); a pair per bank

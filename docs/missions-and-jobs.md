@@ -261,7 +261,7 @@ Process                      run(): Priority; kill()           (process.ts)
          ├─ Always           @register  (ms.always.ts)         "Always <Job> <room> [perLife]"; Once that never winds down: paceNJobs(job, perLife
                                                               (args[3], default 1)), one egg per lifetime, never while one is unhatched; windDown() to stop
          ├─ InvaderCore      @register  (ms.invadercore.ts)    "InvaderCore <room> [home]" (5 Nov 2026); vision of the stronghold (theRadar.observeNow, else nJobs(Scout, 1)), then evolve()s into the
-         │                                                     sibling for the core's level (1: "InvaderCoreOne <room> <home>", 3: "InvaderCoreThree <room> <home>"; any other level, or no core, is logged every 100 ticks and the
+         │                                                     sibling for the core's level (1: "InvaderCoreOne <room> <home>", 2 and 3: "InvaderCoreThree <room> <home>", level 2 since 30 Nov 2026 and untried; any other level, or no core, is logged every 100 ticks and the
          │                                                     mission waits). Without a home the owned room with a spawn nearest by Rewalker.getRouteDist is taken.
          ├─ InvaderCoreOne   @register  (ms.invadercoreone.ts)  "InvaderCoreOne <room> <home>" (12 Nov 2026): InvaderCoreThree for a level 1 stronghold (core, one tower, one loot container, each
          │                                                     under a 100k rampart, no defenders) with drillClass = Coredrillone and drillCleans: no Corecleaner while the core stands; once

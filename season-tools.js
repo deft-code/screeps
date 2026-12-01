@@ -246,9 +246,61 @@ async function worldMap(credentials, { center = 'E0S0', range = 51, chunk = 900 
   return out
 }
 
+// What the season server says about itself: the season and its chronicle
+// posts (the page needs a browser login, the API only the token), the
+// server's feature flags and custom object types, the tick, and how many
+// orders the market holds per resource. With full, the posts' whole text.
+function htmlText(html) {
+  return String(html)
+    .replace(/<svg[\s\S]*?<\/svg>/g, '')
+    .replace(/<\/(p|li|h\d|div)>/g, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim()
+}
+
+async function seasonInfo(credentials, { full = false } = {}) {
+  const world = consoleTools.worldFromEnv()
+  const shard = consoleTools.shardFor(world)
+  const api = consoleTools.makeClient(credentials, world)
+  const get = (p, params) => api.req('GET', p, params).catch((err) => ({ error: String(err && err.message).slice(0, 200) }))
+
+  const season = await get('/api/seasons/current')
+  if (season && season.title) {
+    console.log(`# ${season.title}: ${season.startDate} .. ${season.endDate} (id ${season._id})`)
+    const posts = await get(`/api/seasons/${season._id}/posts`)
+    for (const p of (posts && posts.list) || []) {
+      const text = htmlText(p.content)
+      console.log(`# post "${p.title}" ${p.createdAt}${p.updatedAt !== p.createdAt ? ' updated ' + p.updatedAt : ''}${p.hot ? ' HOT' : ''} (${text.length} chars)`)
+      if (full) console.log(text + '\n')
+    }
+  } else {
+    console.log(`# no current season on ${world}: ${JSON.stringify(season).slice(0, 200)}`)
+  }
+
+  const version = await get('/api/version')
+  const data = (version && version.serverData) || {}
+  console.log(`# features: ${(data.features || []).map((x) => x.name + '@' + x.version).join(', ') || 'none'}`)
+  const custom = Object.keys(data.customObjectTypes || {})
+  console.log(`# custom object types: ${custom.join(', ') || 'none'}`)
+  if (full && custom.length) console.log(JSON.stringify(data.customObjectTypes, null, 1))
+  console.log(`# users ${version && version.users}, shards ${JSON.stringify(data.shards)}`)
+
+  const time = await get('/api/game/time', { shard })
+  console.log(`# tick ${time && time.time} on ${shard}`)
+  const status = await get('/api/user/world-status')
+  console.log(`# our world status: ${status && status.status}`)
+  const index = await get('/api/game/market/orders-index', { shard })
+  const list = (index && index.list) || []
+  console.log(`# market: ${list.length} resources with orders${index && index.error ? ' (' + index.error + ')' : ''}`)
+  if (list.length) {
+    console.log(list.map((r) => `${r._id}:${r.buying || 0}b/${r.selling || 0}s`).join(' '))
+  }
+}
+
 function argValue(flag, argv = process.argv) {
   const i = argv.indexOf(flag)
   return i !== -1 ? argv[i + 1] : undefined
 }
 
-module.exports = { parseRoom, roomName, roomKind, roomsAround, summarise, survey, worldMap, argValue }
+module.exports = { parseRoom, roomName, roomKind, roomsAround, summarise, survey, worldMap, seasonInfo, argValue }

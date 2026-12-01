@@ -306,6 +306,13 @@ gulp.task('worldMap', function () {
   })
 })
 
+// The season server about itself: the season's dates, the chronicle's posts
+// (--full prints their text), feature flags, custom object types, the tick,
+// our world status, the market's order counts.
+gulp.task('seasonInfo', function () {
+  return seasonTools.seasonInfo(credentials, { full: process.argv.includes('--full') })
+})
+
 // Decodes Screeps stack trace tokens (module:line:col) back to original TS source
 // locations using the sourcemaps produced by `compile`.
 // Usage: npx gulp decodeStack --stack "process:60:50 job.hub:12:3"

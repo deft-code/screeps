@@ -11,6 +11,7 @@ first tick.
 | `npx gulp room --room E6N7` (objects of one room, no vision) | yes | yes |
 | `npx gulp survey --room E5N5 --range 5` (a square of rooms) | yes | yes |
 | `npx gulp worldMap` (every room: owner, mineral) | yes | yes |
+| `npx gulp seasonInfo` (chronicle posts, feature flags, tick, market) | yes | yes |
 | `npx gulp season` (compile and push the code) | yes, nothing runs yet | yes |
 | `npx gulp console --cmd "..."`, `consoleTail` | no: the script is not running, the task times out | yes |
 
@@ -47,9 +48,19 @@ exist, who owns each, its mineral. Writes `season12/survey/world.json`.
 Rerun it to see who settled where and which keeper rooms hold a stronghold
 (owner `Invader`, with its level).
 
-## The chronicle
+## seasonInfo and the chronicle
 
-The chronicle page needs a browser login, but its data is one request:
+```
+npx gulp seasonInfo           # the season's dates, post titles and dates, feature flags, custom object types, the tick, our world status, order counts per resource
+npx gulp seasonInfo --full    # with the posts' text and the custom object types' definitions
+```
+
+Run it first after the start and whenever something seems to have
+changed: a new or updated post, a new feature flag or a custom object
+type is how a rule change shows up.
+
+The chronicle page itself needs a browser login, but its data is one
+request:
 
 ```
 GET https://screeps.com/season/api/seasons/current            -> { _id, title, startDate, endDate }
@@ -94,9 +105,10 @@ there.
 
 ## After the first tick
 
-1. `npx gulp console --cmd "season12()"`: credits, nodes, the order book.
+1. `npx gulp seasonInfo --full`: new posts, custom object types, the
+   market's order counts. Then `npx gulp console --cmd "season12()"`:
+   credits, nodes, the order book by room.
 2. `npx gulp survey --room E5N5 --range 5`: what stands in the highways.
 3. `npx gulp worldMap`: strongholds and neighbours.
-4. The chronicle endpoints, for new posts.
-5. Write what they show into rules.md ("Not known before the first tick")
+4. Write what they show into rules.md ("Not known before the first tick")
    and api.md ("Still to declare").

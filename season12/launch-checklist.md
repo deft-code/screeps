@@ -38,8 +38,11 @@ loads but has not met the situation it is for.
 6. `Game.flags.Port.setColor(COLOR_ORANGE, COLOR_YELLOW)`, look at the
    drawing in the client, move what is wrong (a moved child replans), then
    `Game.flags.Port.setColor(COLOR_ORANGE, COLOR_GREEN)` to commit.
-   `FlagService` runs only with a bucket of 8,000 or more: if the season
-   starts with an empty bucket, the plan waits a hundred ticks or so.
+   The metas plan at any bucket (the genesis pass can skip ticks while the
+   bucket is between about 4,000 and 8,000: the process gate's lottery,
+   process.ts `canRun`). **The roads wait for a bucket of 9,000**
+   (`kTrafficBucket` + headroom, a hard gate): if the season starts with
+   an empty bucket, no road is planned for the first hundred ticks or so.
    Two things particular to E6N7: source A and the controller have one
    free tile each, so check where `asrc` puts its container (30,36) and
    that `ctrl`'s spot is within 3 of the controller.

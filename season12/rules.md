@@ -125,13 +125,28 @@ One per sector at the start, levels 1 to 5, each in a keeper room, each
 `STRONGHOLD_DECAY_TICKS` (75,000) they collapse around tick 80,000. Loot,
 from `screeps/common` `lib/strongholds.js`:
 
-| level | core ruin (`coreAmounts`) | containers (`containerAmounts`) |
+| level | towers | containers | core ruin (`coreAmounts`) | containers' loot (`containerAmounts`) |
+|---|---|---|---|---|
+| 1 | 1 | 1 | 1,000 | 500 |
+| 2 | 2 | 2 | 16,000 | 4,000 |
+| 3 | 3 | 3 | 60,000 | 10,000 |
+| 4 | 4 | 4 | 400,000 | 50,000 |
+| 5 | 6 | 4 | 3,000,000 | 360,000 |
+
+Tower and container counts are from the `bunker1`..`bunker5` templates;
+every structure stands under a rampart. What defends each, from the
+engine's `invader-core/stronghold/stronghold.js`:
+
+| level | defenders | towers |
 |---|---|---|
-| 1 | 1,000 | 500 |
-| 2 | 16,000 | 4,000 |
-| 3 | 60,000 | 10,000 |
-| 4 | 400,000 | 50,000 |
-| 5 | 3,000,000 | 360,000 |
+| 1 | none | shoot the nearest hostile |
+| 2 | one weak melee defender | nearest hostile |
+| 3 | two full melee defenders | nearest hostile |
+| 4 | four drawn from a fortifier, boosted melee and boosted rangers, coordinated | repair the ramparts; shoot the hostile they hurt most |
+| 5 | a fortifier and eight boosted melee and rangers, coordinated; ramparts raised against nukes | same |
+
+Our missions: level 1 `InvaderCoreOne`, levels 2 and 3 `InvaderCoreThree`
+(2 not yet tried), 4 and 5 none.
 
 The numbers are budgets in "density" points. The core's ruin holds
 commodities of the sector's deposit chain up to the stronghold's level, a
