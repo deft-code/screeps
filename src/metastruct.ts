@@ -1389,7 +1389,7 @@ export class MetaManager {
         // tile the first spawn was placed on (a hub flag put anywhere but
         // one step from it) would otherwise purge the one spawn at RCL1 to
         // make room for its own site, and nothing could rebuild it.
-        if (s.structureType === STRUCTURE_SPAWN && s.room.find(FIND_MY_SPAWNS).length <= 1) {
+        if (s.structureType === STRUCTURE_SPAWN && (s as StructureSpawn).my && s.room.find(FIND_MY_SPAWNS).length <= 1) {
             if (Game.time % 100 === 0) s.room.log(`not destroying the room's only spawn ${s} for a planned site; move the plan onto it (layoutHome) or adopt it with an etc meta`);
             return false;
         }
@@ -2398,6 +2398,13 @@ class Meta_asrc extends MetaStructure {
         }
 
         let ret = man.path(cm, f.pos, [{ pos: storep, range: 1 }]);
+        // A source beside the storage tile has no step toward it, and the
+        // spot below is that step: no plan (it threw on path[0] until
+        // Nov 2026, every tick the genesis flag stayed YELLOW).
+        if (!ret.path.length) {
+            debug.log(f, "source is beside the storage tile", storep, "; no", f.self, "planned. Move the storage (the genesis flag) further off");
+            return null;
+        }
         const mem = MetaStructure.makeMem(f);
         // Before extensions
         mem.priority = 103;

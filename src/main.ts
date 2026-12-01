@@ -12,6 +12,21 @@ import * as debug from "debug";
 import { run } from "shed";
 import { tick as paceTick } from "pace";
 
+// A fresh world's Memory is {} (a new season, a respawn). The engine makes
+// Memory.rooms, creeps, flags and spawns only through its own getters
+// (room.memory and the like), and this code reads Memory.rooms[x] directly
+// in a dozen places (strat.ts claimedStratFor is the first: every
+// room.strat threw on an empty Memory, so no creep was ever spawned;
+// metastruct.ts, intel.ts, the jobs). Run at load, before any module that
+// might look, and at the top of every tick, in case Memory is wiped by hand.
+function ensureMemory() {
+  const m = Memory as { [key: string]: any };
+  for (const key of ["rooms", "creeps", "flags", "spawns", "powerCreeps"]) {
+    if (!m[key]) m[key] = {};
+  }
+}
+ensureMemory();
+
 import * as cache from "cache";
 const xx = Game.time;
 // Build stamp: bump by hand on a push to tell which code the shard runs.
@@ -90,7 +105,7 @@ global.traderWatch = () => require('ms.trader').watchReport();
 
 import 'reactor';  // defines the season-only globals as undefined off-season; must load first
 import 'season12';  // same for the terminal node globals (Season 12), and the season12() console report
-import 'strat';
+import { stratDefaults } from 'strat';
 
 import 'ms.globalrespawn';
 import 'ms.swipe';
@@ -287,6 +302,10 @@ function genPixels() {
 
 process.Service.boot();
 
+// What a global reset costs: on a fresh season the bucket may start empty,
+// and a load over the tick limit spans ticks.
+debug.log("global reset: modules loaded and services booted at", Math.round(Game.cpu.getUsed()), "CPU, bucket", Game.cpu.bucket, "limit", Game.cpu.limit);
+
 // A fresh world (a respawn, a new season) has nothing scheduled, so nothing
 // would run until someone typed scheduleService('GlobalRespawn') on the
 // console. With a spawn of ours standing in a room at RCL2 or under and no
@@ -308,6 +327,7 @@ function main() {
     return;
   }
   // Tick-rate sampler behind pace.humanize (mineral regen labels).
+  ensureMemory();
   paceTick();
   autoBootstrap();
 
@@ -319,6 +339,12 @@ function main() {
   // }
 
   const rooms = _.values<Room>(Game.rooms);
+  // strat.init fills each room's hostile lists, and shed.run skips it for
+  // every room while the bucket is under its floor (400 at a 100 CPU
+  // limit: the first ticks of a season, and any dip after). Towers, jobs
+  // and missions read the lists without asking, so they are empty rather
+  // than undefined on a skipped tick.
+  for (const r of rooms) stratDefaults(r);
   run(rooms, 500, r => r.strat.init());
 
   process.runAll();

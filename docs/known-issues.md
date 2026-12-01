@@ -70,6 +70,16 @@ current build; anything fixed has moved to [Fixed](#fixed) at the bottom.
    creeps are neither run nor replaced, which is how shard2's W3N4 lost four of
    seven creeps while the spawns were named `Spawn1-3`).
 
+12b. **A fresh world could not start** (fixed 30 Nov 2026, found by review,
+    not by running): `strat.ts` `claimedStratFor` (added 30 Sept 2026)
+    reads `Memory.rooms[x]` directly, and on an empty `Memory` nothing had
+    made `Memory.rooms` yet, so every `room.strat` threw, `SpawnDaemon`
+    with it, and no creep was ever spawned. main.ts `ensureMemory` now
+    makes `rooms`, `creeps`, `flags`, `spawns` and `powerCreeps` at load
+    and each tick. Related: `shed.run` skips `strat.init` for every room
+    while the bucket is under `500 - limit`, leaving `room.hostiles` and the
+    other lists undefined for readers that do not ask; main.ts now sets
+    them empty first (`stratDefaults`).
 13. **Season 12 code written before the season's first tick** (30 Nov 2026):
     `NpcSell` has never met a real NPC order book, `autoBootstrap` and the
     flag creation of `layoutHome` have never run on a fresh world, and the

@@ -1008,6 +1008,8 @@ export function layoutBoot(roomName: string, genesis: string, x: number, y: numb
 // storage two to the left of the spawn.
 const kHubSpawn: [number, number] = [0, -1];
 const kHubStorage: [number, number] = [-2, -1];
+// The template's one empty tile ("fcp."): terrain there is no obstacle.
+const kHubEmpty: [number, number] = [1, 1];
 const kHubRotations: ColorConstant[] = [COLOR_GREY, COLOR_RED, COLOR_ORANGE, COLOR_BLUE, COLOR_YELLOW, COLOR_PURPLE];
 
 // Console: the flags of a hub layout around a spawn that already stands
@@ -1018,8 +1020,15 @@ const kHubRotations: ColorConstant[] = [COLOR_GREY, COLOR_RED, COLOR_ORANGE, COL
 // fit, the one whose storage is nearest the sources and the controller.
 // Makes the genesis flag on the hub's storage tile, hub_ (its secondary
 // colour the turn), asrc_ on the source nearer the storage, bsrc_ on the
-// other, ctrl_ on the controller, and cap_ as a WHITE child (the next pass
-// moves it by flee, placeWhite). Then YELLOW, look, GREEN as usual.
+// other and ctrl_ on the controller. Then YELLOW, look, GREEN as usual.
+// The cap (the RCL2-4 extensions) comes after that GREEN, as a WHITE child
+// the next pass places by flee around what is then saved (the command is in
+// the result): made in the same pass it was placed blind, knowing only the
+// hub's footprint, and a YELLOW sent before its move left it out of the
+// plan without a word.
+// A turn that puts the storage within 2 of a source or 5 of the controller
+// is passed over while another fits (the source and ctrl metas path to the
+// storage and have no plan that close).
 //
 //   layoutHome('Port')                  the spawn named Home, else the first spawn
 //   layoutHome('Port', 'Spawn1')        (console global)
@@ -1034,7 +1043,7 @@ export function layoutHome(genesis: string, spawnName?: string, dry = false): st
     if (!ctrl) return `no controller in ${room.name}`;
     const terrain = room.getTerrain();
     const srcs = room.find(FIND_SOURCES);
-    type Fit = { color: ColorConstant, anchor: RoomPosition, storage: RoomPosition, walls: number, ring: number, cost: number };
+    type Fit = { color: ColorConstant, anchor: RoomPosition, storage: RoomPosition, walls: number, ring: number, cost: number, close: boolean };
     const fits: Fit[] = [];
     for (const color of kHubRotations) {
         const [sx, sy] = rotate(kHubSpawn[0], kHubSpawn[1], color);
@@ -1050,6 +1059,7 @@ export function layoutHome(genesis: string, spawnName?: string, dry = false): st
                 const y = ay + ty;
                 if (x < 2 || x > 47 || y < 2 || y > 47) { off = true; break; }
                 if (terrain.get(x, y) !== TERRAIN_MASK_WALL) continue;
+                if (ix === kHubEmpty[0] && iy === kHubEmpty[1]) continue;
                 if (ix >= -2 && ix <= 1 && iy >= -2 && iy <= 1) walls++; else ring++;
             }
         }
@@ -1057,9 +1067,10 @@ export function layoutHome(genesis: string, spawnName?: string, dry = false): st
         const [qx, qy] = rotate(kHubStorage[0], kHubStorage[1], color);
         const storage = new RoomPosition(ax + qx, ay + qy, room.name);
         const cost = _.sum(srcs, s => storage.getRangeTo(s)) + storage.getRangeTo(ctrl);
-        fits.push({ color, anchor: new RoomPosition(ax, ay, room.name), storage, walls, ring, cost });
+        const close = _.any(srcs, s => storage.getRangeTo(s) <= 2) || storage.getRangeTo(ctrl) <= 5;
+        fits.push({ color, anchor: new RoomPosition(ax, ay, room.name), storage, walls, ring, cost, close });
     }
-    const best = _.min(fits, f => f.walls * 10000 + f.ring * 100 + f.cost) as Fit;
+    const best = _.min(fits, f => f.walls * 100000 + (f.close ? 10000 : 0) + f.ring * 100 + f.cost) as Fit;
     if (!fits.length || best.walls) {
         return `${room.name}: no turn of the hub fits around ${spawn.name}@${spawn.pos.x},${spawn.pos.y} ` +
             `(${fits.map(f => `${f.color}:${f.walls} walls`).join(" ") || "all off the room"}); plan it by hand, the hub's spawn tile on the spawn`;
@@ -1075,6 +1086,8 @@ export function layoutHome(genesis: string, spawnName?: string, dry = false): st
     if (near[0]) make(`asrc_${genesis}`, near[0].pos, COLOR_GREY, COLOR_GREY);
     if (near[1]) make(`bsrc_${genesis}`, near[1].pos, COLOR_GREY, COLOR_GREY);
     make(`ctrl_${genesis}`, ctrl.pos, COLOR_GREY, COLOR_GREY);
-    make(`cap_${genesis}`, best.storage, COLOR_GREY, COLOR_WHITE);
-    return `${dry ? "DRY " : ""}${room.name} around ${spawn.name}@${spawn.pos.x},${spawn.pos.y} hub turn ${best.color} (ring walls ${best.ring}; turns that fit: ${fits.filter(f => !f.walls).map(f => f.color).join(",")}): ${out.join(" ")}; next: Game.flags.${genesis}.setColor(COLOR_ORANGE, COLOR_YELLOW), look, then COLOR_GREEN`;
+    const warn = best.close ? " WARNING: the storage is within 2 of a source or 5 of the controller on every turn that fits; asrc/bsrc/ctrl may not plan, place the spawn further off or plan those by hand." : "";
+    return `${dry ? "DRY " : ""}${room.name} around ${spawn.name}@${spawn.pos.x},${spawn.pos.y} hub turn ${best.color} (ring walls ${best.ring}; turns that fit: ${fits.filter(f => !f.walls).map(f => f.color).join(",")}): ${out.join(" ")}.${warn}` +
+        ` Next: Game.flags.${genesis}.setColor(COLOR_ORANGE, COLOR_YELLOW), look, then COLOR_GREEN. After that GREEN, the cap: ` +
+        `createFlagAt('${room.name}', ${best.storage.x}, ${best.storage.y}, 'cap_${genesis}', COLOR_GREY, COLOR_WHITE), wait until the flag has moved and turned GREY (a few ticks), then YELLOW and GREEN again.`;
 }

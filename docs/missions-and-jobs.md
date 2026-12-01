@@ -982,13 +982,13 @@ skip straight to `super.run()`, so they lay no eggs while winding down. A new
 
 ## GlobalRespawn (`src/ms.globalrespawn.ts`)
 
-Room = `Game.spawns.Home.room`, or the first spawn's room when no spawn is named `Home` (throws only with no spawns at all). Each tick:
+Room = `Game.spawns.Home.room`, or the first spawn's room when no spawn is named `Home`, or with no spawn at all the first room of ours (so the creeps that can rebuild a lost spawn are still run); throws only with neither. Scheduled by main.ts `autoBootstrap` on a fresh world. Each tick:
 
 ```
 if no creeps at all:              nJobs(Reboot, 1)        # emergency: body sized from energyAvailable
 nCreeps('startup', max(1, 6-rcl)) # 5 at RCL1 down to 1 at RCL5+
-  || (ecap >= 550 && (nCreeps('bsrc',1) || nCreeps('asrc',1)))
-  || nCreeps('hauler', 1)
+  || (ecap >= 550 && ((bsrc meta && nCreeps('bsrc',1)) || (asrc meta && nCreeps('asrc',1))))
+  || (haulable(room) && nCreeps('hauler', 2))   # a srcer of the mission, a container with energy or a pile of 100+ (30 Nov 2026)
 workers by Hub.workerPlan (1 to the RCL cap of 2/3/4 by build and repair load, the storage gate, XLH2O-boosted from 3 at RCL7+); nJobs(Ctrl, 1); if storage: nJobs(Hub, 1)
 nJobs(Upgrader, Upgrader.want(room))   # 0 at RCL8 / no storage / < 100k, else storage energy / 100k (150k = 1.5); laid last (priority -1)
 super.run(); return "critical"

@@ -27,14 +27,17 @@ loads but has not met the situation it is for.
 4. `lsProcess()`. With a spawn standing and nothing scheduled the code
    schedules `GlobalRespawn` by itself within ten ticks and logs
    `fresh world: ...` [untested: there is no fresh world to try it on].
-   If it has not: `scheduleService('GlobalRespawn')`.
+   If it has not: `scheduleService('GlobalRespawn')`. The first creeps
+   are startups (they harvest and carry for themselves); haulers come
+   once there is something to haul, srcers once their metas are planned.
 5. `layoutHome('Port')` (any genesis name; `layoutHome('Port', 'Home',
    true)` first to see what it would place) [dry run tested on shard2;
    the flag creation itself untested]. It puts the genesis flag on the
    hub's storage tile, `hub_Port` turned so the hub's spawn tile is the
-   spawn, `asrc_Port` and `bsrc_Port` on the sources, `ctrl_Port` on the
-   controller and `cap_Port` as a WHITE child that the next pass moves by
-   flee.
+   spawn, `asrc_Port` and `bsrc_Port` on the sources and `ctrl_Port` on
+   the controller. It warns when every turn that fits has the storage
+   within 2 of a source or 5 of the controller (the source and controller
+   metas cannot plan that close).
 6. `Game.flags.Port.setColor(COLOR_ORANGE, COLOR_YELLOW)`, look at the
    drawing in the client, move what is wrong (a moved child replans), then
    `Game.flags.Port.setColor(COLOR_ORANGE, COLOR_GREEN)` to commit.
@@ -46,6 +49,13 @@ loads but has not met the situation it is for.
    Two things particular to E6N7: source A and the controller have one
    free tile each, so check where `asrc` puts its container (30,36) and
    that `ctrl`'s spot is within 3 of the controller.
+
+   **Then the cap** (the RCL2-4 extensions), after that GREEN:
+   `layoutHome` prints the command, `createFlagAt('E6N7', x, y,
+   'cap_Port', COLOR_GREY, COLOR_WHITE)`. A WHITE child is moved by flee
+   on the next pass and turns GREY a tick later; only then YELLOW and
+   GREEN again. A YELLOW sent before the flag has moved leaves the cap out
+   of the plan without a word.
 
    **Do not plan a hub by hand with its spawn tile anywhere but on the
    spawn.** The planner would want a second spawn the room cannot have.
@@ -86,6 +96,14 @@ loads but has not met the situation it is for.
 | RCL8: power spawn | power banks (no mission yet: strategy.md) |
 
 ## If something is wrong at the start
+
+- A global reset (every push) costs about 94 CPU on shard2 with 17
+  services booting (measured 30 Nov 2026; the log line `global reset:
+  modules loaded ...` prints it). The season's limit is 100: with an
+  empty bucket the tick of a reset has nothing left and may time out
+  once. Do not push in a loop while the bucket is near zero.
+- For the first ticks of an empty bucket (under 400) the per-room init is
+  skipped (`shed.ts`): no intel, empty hostile lists. It clears by itself.
 
 - Nothing happens at all: `Game.shard.name` must be `shardSeason` (the
   guard in main.ts accepts it); `npx gulp consoleTail` shows a throw at

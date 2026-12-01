@@ -276,10 +276,12 @@ export class NpcSell extends Service {
         const what = `${lot.buy ? "buy" : "sell"} ${lot.amount} ${lot.res} @${lot.price} ${lot.buy ? "from" : "to"} ${lot.to}`;
         if (this.memory.dry) {
             this.notes.set(room, "dry: would " + what);
+            this.rest.set(room, Game.time + kRest);
             return false;
         }
         const err = Game.market.deal(lot.order, lot.amount, room);
         if (err !== OK) {
+            this.rest.set(room, Game.time + kRest);
             this.notes.set(room, `deal failed ${err}: ${what}`);
             if (Game.time % kLogPace === 0) debug.log(this.name, room, "deal failed", err, what);
             return false;

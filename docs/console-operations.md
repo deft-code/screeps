@@ -91,7 +91,7 @@ with `delete Memory.creeps.X.task2`.
 Boot layout of a new room (`metaboot.ts`, works blind; details in metastruct.md):
 
 ```js
-layoutHome('Port')                        // hub layout around the spawn that stands (Home, else the first): genesis on the hub's storage tile, hub_ turned so its spawn tile is that spawn, asrc_/bsrc_/ctrl_, a WHITE cap_; then YELLOW, GREEN
+layoutHome('Port')                        // hub layout around the spawn that stands (Home, else the first): genesis on the hub's storage tile, hub_ turned so its spawn tile is that spawn, asrc_/bsrc_/ctrl_; then YELLOW, GREEN; the cap as a WHITE child after that GREEN (the command is in the output), YELLOW and GREEN again once it has moved
 layoutHome('Port', 'Home', true)          // dry: what it would place, and which turns of the hub fit
 layoutBoot('W5N1', 'Dawn', 24, 39)        // genesis + dumper_/spawnsrc_/bsrc_ child flags; then YELLOW, GREEN
 placeExtns('Dawn', 7)                     // extna child flags by flee from the spawnminer; then YELLOW, GREEN

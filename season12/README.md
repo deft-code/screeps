@@ -51,10 +51,15 @@ Season 11's notes are in [../season11/](../season11/README.md).
    boosts (strategy.md).
 4. **L is the long pole of the lab plan.** No keeper room in the sector
    has it; E5N7 next door does (density 4, two sources). Second room.
-5. **The code would not have scored**: no factory was ever built on the
-   seasonal shard and every market service kills itself there. Fixed:
-   factories are on, and `NpcSell` is the sale (untested against real NPC
-   orders).
+5. **The code would not have scored, or started**: no factory was ever
+   built on the seasonal shard and every market service kills itself
+   there; and on an empty `Memory` every `room.strat` threw
+   (`Memory.rooms` was read before anything made it), so a fresh world
+   would have spawned nothing. Fixed: factories are on, `NpcSell` is the
+   sale (untested against real NPC orders), and main.ts makes the
+   top-level `Memory` keys at load. The second was found by a code review
+   of the fresh-world path, not by running it: nothing can run there
+   before the first tick.
 
 ## Keeping this folder honest
 

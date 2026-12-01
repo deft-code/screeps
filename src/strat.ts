@@ -64,6 +64,16 @@ function ratchet(room: Room, what: string, up: boolean) {
     }
 }
 
+// The lists legacyInit fills, empty: for a tick on which init is skipped
+// (main.ts).
+export function stratDefaults(room: Room) {
+    room.allies = room.allies || []
+    room.enemies = room.enemies || []
+    room.hostiles = room.hostiles || []
+    room.assaulters = room.assaulters || []
+    room.melees = room.melees || []
+}
+
 function legacyInit(room: Room) {
     const nstructs = room.find(FIND_STRUCTURES).length
     room.memory.nstructs = nstructs

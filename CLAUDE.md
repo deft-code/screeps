@@ -42,7 +42,8 @@ the seasonal server for Season 12 (`shardSeason`, 1 Dec 2026 to 1 Feb 2027,
   `autoBootstrap` schedules `GlobalRespawn` (the only mission that
   bootstraps a room from a lone spawn, in the room of the spawn named
   `Home`, else the first spawn). `layoutHome('<genesis>')` then places the
-  hub's flags around that spawn (YELLOW, GREEN as usual), and
+  hub's flags around that spawn (YELLOW, GREEN as usual; the cap as a
+  WHITE child after that GREEN, the command is in its output), and
   `evolve('Hub <room>')` the mission once the room stands.
 - **Before deploying to a new target:** pick the target and its gulp task
   (`npx gulp deploy` pushes to MMO `shard2`, `npx gulp season` to the seasonal
@@ -90,7 +91,7 @@ per-room strats start themselves. What each process does:
 
 | process | does |
 |---|---|
-| `GlobalRespawn` | the room bootstrap: in `Game.spawns.Home`'s room (else the first spawn's) lays `max(1, 6-rcl)` startups and a fixed 2 haulers on top of the Hub loop below. Schedule by hand after a respawn; `evolve('Hub <room>')` once the room stands. Throws every tick with no spawns at all |
+| `GlobalRespawn` | the room bootstrap: in `Game.spawns.Home`'s room (else the first spawn's) lays `max(1, 6-rcl)` startups, asrc/bsrc only where their metas are planned, and 2 haulers once there is something to haul (a srcer, a container with energy, a pile of 100+), on top of the Hub loop below. Schedule by hand after a respawn; `evolve('Hub <room>')` once the room stands. Throws every tick with no spawns at all |
 | `Hub <room>` | an owned room's economy from its own spawns: asrc/bsrc (each only where its meta is planned), the spawnminer of a `spawnsrc` meta (`Spawnminer.keep`), hauler (1-3 by dropped energy), worker (one, and up to 2 through RCL6, 3 at RCL7, 4 at RCL8 while there is much to build or repair, `workerPlan`: load = construction progress left / the worker budget + hits to repair (`repairNeed`: owned structures to hitsMax, ramparts and walls to the room's maxHits, roads and containers worn to half; rescanned every 15 +- 5 ticks) / (budget x 100), the budget being the largest worker's WORK parts x 1500 (24k at 16 WORK); count = ceil(load), capped by the RCL and by one worker per budget of energy in the storage; at RCL7 and 8 with 3 or more wanted and XLH2O and a lab in the room the count is ceil(load / 2) under the same caps and the new workers are marked to take the boost in their first 200 ticks (`memory.wboost`), surplus and unboosted-where-boosted-are-wanted workers stop renewing, `memory.norenew`; `status()` shows `workers:n/cap gate build repair load`), ctrl (one; in a room whose `dumper` meta gives several ctrl spots one more per 15k energy in the stores beside the first spot, 1.5k before the storage, up to the spots; `ctrls = n` fixes it), hub, upgrader (`reserve = n`: full-size ctrls once the storage holds n and one upgrader per n in it, instead of the 150k / 100k a mature room banks; at least one below RCL8 while a `Startup` of the room asks, `upgraderAsker`), ctrlhauler, chemist, plus one hubminer while the `min` meta's extractor stands on a non-thorium mineral with minerals left and storage + terminal hold under 100k of it, and one hubminecart while that mineral container holds anything (two past half full), plus one shovel on the hub meta's `shovel` spot while the room's `FactoryPlan` has work (`Shovel.want`) | (an old `min` meta without an extractor entry: the mineral beside its spot)
 | `Thorhub <room>` | `Hub` for a temporary thorium room (Season 11): full-size ctrl to RCL5, then an RCL2-sized ctrl and no upgraders or ctrlhaulers; puts the room on the `thorclaimed` strat (`strat.thor.ts`, ramparts capped at 100k). `getService('Thorhub X').evolve('Hub X')` then `require('strat').setRoomStrat('X', null)` makes it a full room (`evolve` kills without `windDown`, so the strat is not reset by itself) |
 | `Remote <farm> <home> [spawn]` | remote sources: harvester, trucker (once a container there holds over 500 energy), reserver (once a harvester of the mission stands in the room), scout, plus guard/mini/wolf against hostiles and invader cores, and Farm's vulture for a fight's leftovers (`scavenge`, see the `Farm` row); asks `PaveAll` for pavers in the road rooms |
@@ -434,7 +435,7 @@ createFlagAt('W4N1', 14, 4, 'Kraken', COLOR_RED, COLOR_RED); scheduleService('Kr
 getService('Capture W5N6').setParent('InvaderCoreThree W5N6 W3N4')   // any mission: wind down when that mission winds down or is gone (status() shows parent:[...]); setParent(null) clears
 season12(); season12('E10N10'); npcUser('Raider')   // Season 12: nodes in sight, terminals cut off, the order book by room and our reach (one room's orders); add an NPC owner name
 scheduleService('NpcSell'); getService('NpcSell').dry = true; getService('NpcSell').status()   // the sale to NPC traders: look first, then dry = null; hold(res), allow(res), keep(res, n), buy(res, stock, maxPrice), floor = price
-layoutHome('Port'); layoutHome('Port', 'Home', true)   // hub layout around the spawn that stands: genesis + hub_ (turned onto the spawn) + asrc_/bsrc_/ctrl_ + a WHITE cap_; third argument true = dry; then YELLOW, GREEN
+layoutHome('Port'); layoutHome('Port', 'Home', true)   // hub layout around the spawn that stands: genesis + hub_ (turned onto the spawn) + asrc_/bsrc_/ctrl_; third argument true = dry; then YELLOW, GREEN; then the WHITE cap_ flag its output names, and YELLOW, GREEN again once that flag has moved
 layoutBoot('W5N1', 'Dawn', 24, 39); placeExtns('Dawn', 7)   // boot layout: genesis + dumper_/spawnsrc_/bsrc_ flags (YELLOW, GREEN), then extna fields by flee from the spawnminer (YELLOW, GREEN again)
 getService('Startup W5N1 W3N4').recruit = 'Furiosa'   // a power creep as fedex for the room (null releases); status() shows recruit:Furiosa[<doing>; trips hauled]
 require('renewbank').bankReport('W5N1', 'W3N4')   // the power banks a power creep in W5N1 would renew at rather than walk to W3N4's power spawn (rooms, the ticks to live it sets out under, decay), and how stale the highway rooms are
@@ -494,7 +495,16 @@ keeper tiles and route costs, written by `Rewalker.gatherIntel` from `strat.init
 ## Known traps (full list in docs/known-issues.md)
 
 - `GlobalRespawn` uses the spawn named `Home`, else the first spawn in
-  `Game.spawns`; with no spawns at all it throws every tick.
+  `Game.spawns`, else (the spawn destroyed) the first room of ours; with
+  neither it throws every tick.
+- A fresh world's `Memory` is `{}`: the engine makes `Memory.rooms` only
+  through `room.memory`, and code that reads `Memory.rooms[x]` directly
+  throws before that. main.ts `ensureMemory` makes the top-level keys at
+  load; a new top-level key needs its own guard.
+- `shed.run` skips `strat.init` for every room while the bucket is under
+  `500 - Game.cpu.limit` (400 on a season): the hostile lists are then
+  empty (main.ts `stratDefaults`), not current. A global reset costs about
+  94 CPU, the whole of a season tick.
 - A hub must be planned with its spawn tile on the spawn that stands (the
   first spawn of a respawn is placed by hand): planned anywhere else it
   wants a second spawn at RCL1, and `makeSite`'s `purge` would destroy the
