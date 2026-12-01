@@ -1393,6 +1393,16 @@ export class MetaManager {
             if (Game.time % 100 === 0) s.room.log(`not destroying the room's only spawn ${s} for a planned site; move the plan onto it (layoutHome) or adopt it with an etc meta`);
             return false;
         }
+        // One extension at a time (1 Dec 2026): none is destroyed while an
+        // extension site of ours stands, so a moved field costs the room 50
+        // capacity at once. run() is called every tick and its site gate
+        // lets three sites stand, so a purge (the RCL's count is full) took
+        // three extensions in six ticks; a planned road under an old
+        // extension took another.
+        if (s.structureType === STRUCTURE_EXTENSION &&
+            _.any(s.room.find(FIND_MY_CONSTRUCTION_SITES), c => c.structureType === STRUCTURE_EXTENSION)) {
+            return false;
+        }
         // destroy() needs our room or our structure: in a room we do not
         // own, a leftover road, container or foreign building stays.
         if (!s.room.controller?.my && !(isOwnedStruct(s) && s.my)) {
