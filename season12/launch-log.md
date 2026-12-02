@@ -38,6 +38,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 31701 | `Remote E6N9 E6N7` scheduled (one source, two rooms out through E6N8) with the spawn 76% busy, 33 creeps per 1,500 ticks; to be wound down if the spawn cannot carry it |
 | ~33020 | fourth Invader (E5N7 again), the first under `evacuate`: both harvesters and three truckers walked out and waited in E6N7 at full hits; the reserver was pinned in the south-east corner and lost. The guard egg, laid at 30 hostile ticks, was still an egg at 103 behind a hub and a trucker (priority 0 like them): guards are priority 7 since 33120, as the mini |
 | 33233 | `Remote E6N9` wound down after 1,530 ticks: spawn 88% busy (42 creeps per 1,500 ticks, 76% and 33 before), nothing carried home from E6N9 yet, the controller at 13 a tick (18-21 before), the upgrader egg waiting since 32310 behind priority-0 eggs, and 123k energy banked in the storage: spawn time was the limit, not income. Its road stays |
+| 33350 | an upgrader egg over 500 ticks old queues at priority 0 (`kStarved`): the egg of 32310 was still waiting, the controller at 11.3 a tick over ticks 32227-33339 |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM

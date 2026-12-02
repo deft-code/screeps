@@ -55,11 +55,15 @@ export function upgraderAsker(roomName: string): string | null {
 // storage is low, never from spawns or extensions (taskRecharge).
 //
 // Spawns "local" with body 'upgrader' (spawnold.buildBody): WORK-heavy,
-// sized from the room's energy. Priority -1: every other egg goes first.
+// sized from the room's energy. Priority -1: every other egg goes first,
+// until the egg is 500 ticks old (kStarved), then priority 0.
 //
 // In a room whose optboost config lists `upgrader` (Startup's `boost`,
 // Nov 2026) it takes the room's boost at the pad when young and the lab is
 // loaded (optboost.ts optBoost); otherwise as above.
+// An upgrader egg older than this stops yielding to the priority 0 eggs.
+const kStarved = 500;
+
 @register
 export class Upgrader extends JobRole {
     priority = -1;
@@ -75,6 +79,13 @@ export class Upgrader extends JobRole {
     }
 
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
+        // Last in line, but not for ever: after kStarved ticks as an egg it
+        // queues with the priority 0 eggs, where the oldest goes first
+        // (spawn.ts eggOrder). On a one-spawn room 88% busy with remote
+        // eggs an upgrader egg waited 1,000+ ticks beside 120k banked
+        // energy (E6N7, 2 Dec 2026). runSpawns sorts before it calls this,
+        // so the change counts from the next tick.
+        this.priority = Game.time - (this.memory.laid || Game.time) > kStarved ? 0 : -1;
         const room = this.mission.room;
         if (!room) return [null, []];
         // The body is sized from the energy in the pool at that moment
