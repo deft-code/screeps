@@ -40,6 +40,8 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 33233 | `Remote E6N9` wound down after 1,530 ticks: spawn 88% busy (42 creeps per 1,500 ticks, 76% and 33 before), nothing carried home from E6N9 yet, the controller at 13 a tick (18-21 before), the upgrader egg waiting since 32310 behind priority-0 eggs, and 123k energy banked in the storage: spawn time was the limit, not income. Its road stays |
 | 33350 | an upgrader egg over 500 ticks old queues at priority 0 (`kStarved`): the egg of 32310 was still waiting, the controller at 11.3 a tick over ticks 32227-33339 |
 | 34818 | after the wind-down and the upgrader fix: spawn 81% busy, 35 creeps per 1,500 ticks; the upgrader egg hatched at 33463 (1,153 ticks old), two upgraders alive; 16.2 energy a tick into the controller since 33339 |
+| 35570 | a second upgrader egg waited 381 ticks: farmer eggs at 350 each kept the pool at 1,100-1,150 of 1,250 and it wants a full one. A starved upgrader egg (300 ticks now) holds the pool from lower-priority eggs (`Upgrader.spawnHold`) |
+| 37202 | fifth Invader, in E6N8. The harvester and both reservers were out by 37240, and with them the sight of the room: blind, `holdOutside` held nobody, so all three walked back in, saw it, walked out, every other tick for 12 ticks until the Invader reached the border; the harvester fled north along the room and died at 37291 (room history). Fixed at 37340: the hold lasts 200 ticks after the last sight (`Memory.rooms[x].armedSeen`) |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM

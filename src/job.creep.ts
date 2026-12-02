@@ -10,6 +10,17 @@ import type { AverseSpec } from "Rewalker";
 
 // evacuate(): the armed creeps a civilian leaves a room for (not keepers).
 const kEvacAverse: AverseSpec = Object.freeze({ keepers: false });
+// A civilian holds outside a mission room it cannot see for this long after
+// an armed creep was last seen there (Memory.rooms[x].armedSeen).
+const kBlindHold = 200;
+
+declare global {
+    interface RoomMemory {
+        // Tick an armed non-keeper creep was last seen in the room by a
+        // civilian of a mission there (JobCreep.evacuate / holdOutside).
+        armedSeen?: number
+    }
+}
 
 interface HasPos {
     pos: RoomPosition
@@ -77,12 +88,26 @@ export class JobCreep extends MyCreep {
     // an armed creep that is no keeper is in sight there (2 Dec 2026: an
     // NPC Invader in E6N8 killed a harvester on its way in and shot up two
     // truckers that walked back in before the guard came). True while it
-    // holds. Blind, it walks on: the mission's scout or guard brings sight.
+    // holds.
     holdOutside(): boolean {
         const dest = this.mission?.roomName;
         if (!dest || this.pos.roomName === dest) return false;
         const room = Game.rooms[dest];
-        if (!room || !_.any(room.hostiles, h => !h.keeper)) return false;
+        // Blind, it holds too for kBlindHold ticks after the last sight of
+        // one: the room went out of sight the tick the last civilian left
+        // it, and a harvester and two reservers walked back in, out and in
+        // again on the border until the Invader reached them (E6N8, tick
+        // 37241, 2 Dec 2026). The guard or the scout brings sight back.
+        const mem = Memory.rooms[dest];
+        if (room) {
+            if (!_.any(room.hostiles, h => !h.keeper)) {
+                if (mem?.armedSeen) delete mem.armedSeen;
+                return false;
+            }
+            room.memory.armedSeen = Game.time;
+        } else if (!mem?.armedSeen || Game.time - mem.armedSeen > kBlindHold) {
+            return false;
+        }
         this.dlog("holding outside", dest, ": armed creep there");
         this.stepOffEdge();
         return true;
@@ -99,6 +124,7 @@ export class JobCreep extends MyCreep {
         if (!dest || this.pos.roomName !== dest) return false;
         const home = this.homeName;
         if (home === dest || !_.any(this.c.room.hostiles, h => !h.keeper)) return false;
+        this.c.room.memory.armedSeen = Game.time;
         this.dlog("evacuating", dest);
         if (averseStep(this, kEvacAverse) === "flee") return true;
         const ret = walkRoom(this, home, 20, { ...this.walkOpts(), averse: kEvacAverse });
