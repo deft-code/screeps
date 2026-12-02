@@ -154,7 +154,7 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               (`getRoomName("spawn")`, read by `JobRole.stratSpawn` and `Scout.spawn`; idles `spawn-not-ready` while it has no spawn; Remote nulls it); paceNJobs(Farmer, n), n = source capacity / (2*avg farmer store), max 2 per spot;
                                                               Scout while the farm room is invisible;
                                                               paceJobs(Mini, 1500) while memory.tenemies (any enemy creep seen; team.ts suppressMini);
-                                                              paceJobs(Guard, max(1500 - thostiles, 350)) once memory.thostiles >= 100 (team.ts suppressGuard used 3);
+                                                              paceJobs(Guard, max(1500 - thostiles, 350)) once memory.thostiles >= 30 (100 until 2 Dec 2026; team.ts suppressGuard used 3); no mini, guard or wolf while the enemies in sight are an NPC Invader group healing 30+ a tick (outhealed, 2 Dec 2026);
                                                               paceJobs(Wolf, max(1500 - thostiles, 350)) once memory.thostiles >= 300
                                                               (armed hostiles seen 300 consecutive ticks; team.ts suppressWolf);
                                                               paceJobs(Wolf, 1500) while an invader core stands;

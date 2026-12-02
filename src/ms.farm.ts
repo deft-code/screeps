@@ -28,6 +28,9 @@ const kWolfHostileTicks = 300;
 // down to this floor.
 const kSuppressPace = CREEP_LIFE_TIME;
 const kSuppressMinPace = 350;
+// Heal per tick of an NPC Invader group from which no mini, guard or wolf is
+// sent (Farm.outhealed): a guard deals 30 at 1,250 capacity.
+const kOuthealed = 30;
 // team.ts suppressMini: one cheap mini per this many ticks while any enemy
 // creep (armed or not) has been seen in the room (memory.tenemies).
 const kMiniPace = CREEP_LIFE_TIME;
@@ -193,10 +196,25 @@ export class Farm extends Mission {
         return suppressPup(this);
     }
 
+    // An NPC Invader group with a healer we cannot out-damage (kOuthealed
+    // hits a tick or more): nothing is sent, the civilians wait outside
+    // (JobCreep.holdOutside) and the group dies of age, 1,500 ticks after
+    // it came. A melee/ranged Invader, a ranger and a 5-HEAL healer (60 a
+    // tick) in E5N7 cost a mini, a guard (30 a tick) and two wolves, which
+    // killed one and then chased a healer that keeps away while the ranger
+    // shot them (ticks 38454-38580, 2 Dec 2026); the room's energy was
+    // not missed, the spawn's time was.
+    outhealed(): boolean {
+        const enemies = (this.room?.enemies || []).filter(e => !e.keeper);
+        if (!enemies.length || !_.all(enemies, e => e.owner.username === "Invader")) return false;
+        return _.sum(enemies, e => e.getActiveBodyparts(HEAL)) * HEAL_POWER >= kOuthealed;
+    }
+
     // team.ts suppressMini: any enemy creep in the room (scouts included)
     // draws a cheap mini. The tenemies ratchet resets 10 ticks after the last
     // enemy leaves, so this stops on its own.
     suppressMini() {
+        if (this.outhealed()) return null;
         const t = this.room!.memory.thostiles || 0;
         if (t < kMiniHostileTicks) return null;
         return this.paceJobs(Mini, kMiniPace);
@@ -205,6 +223,7 @@ export class Farm extends Mission {
     // team.ts suppressGuard: armed hostiles for kGuardHostileTicks draw a
     // guard, faster the longer they stay: one per max(1500 - thostiles, 350).
     suppressGuard() {
+        if (this.outhealed()) return null;
         const t = this.room!.memory.thostiles || 0;
         if (t < kGuardHostileTicks) return null;
         return this.paceJobs(Guard, this.suppressRate(t));
@@ -213,6 +232,7 @@ export class Farm extends Mission {
     // team.ts suppressWolf: once armed hostiles have camped the room for
     // kWolfHostileTicks, lay wolves at the same shrinking cadence.
     suppressWolf() {
+        if (this.outhealed()) return null;
         const t = this.room!.memory.thostiles || 0;
         if (t < kWolfHostileTicks) return null;
         return this.paceJobs(Wolf, this.suppressRate(t));
