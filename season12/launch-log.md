@@ -64,6 +64,15 @@ energy lying in piles at any sample.
    storage stands. Measured after: 7.0 a tick over ticks 6048-6532, 10
    over the last 180, both sources mined out each cycle (20 a tick),
    6,000+ still in piles at the sources and decaying.
+7. **Farmer eggs starved the home eggs** (ticks 10450-10900, RCL3). Three
+   farms (E5N7, E6N8, E7N6) laid 18 farmers at 350 energy in 700 ticks.
+   A farmer was taken whenever the spawn was free; the ctrl egg, which
+   waits for a full pool, and a startup egg, which costs the whole pool,
+   waited 400+ ticks and the controller got nothing from tick 10512.
+   Fixed: farmers are priority -1, and an egg waiting for a full pool
+   (`Ctrl.spawnHold`) holds the room's energy back from eggs of a lower
+   priority. A farmer on E7N6 (through the keeper room E6N6, ~240 ticks a
+   round trip, 100 carried) returns about 600 energy for 350 spent.
 
 ## Still slow
 

@@ -13,9 +13,12 @@ Two spawners exist. Only the first is live.
 
 1. Eggs = shuffled names with `nest === "egg"`, sorted by `eggOrder`: higher
    `MyCreep.priority` first (Reboot 10, Hauler 9, Srcer 8, others 0,
-   Pioneer and Fedex -1), then older eggs first in 500-tick buckets.
+   Pioneer, Fedex and Farmer -1), then older eggs first in 500-tick buckets.
 2. `[spawn, body] = mycreep.spawn(shuffledSpawns)`. Each job decides its own
-   spawn and body. A `null` spawn means "cannot spawn now".
+   spawn and body. A `null` spawn means "cannot spawn now". An egg that
+   answers null because it waits for a full pool names the room
+   (`spawnHold()`, Ctrl only), and eggs of a lower priority leave that
+   room's energy alone that tick (1 Dec 2026).
 3. Per-room `usedEnergy` accumulates body costs so several eggs do not all
    assume the same energy. `spawn.spawning` rooms are skipped after accounting,
    and so is a spawn already given an egg this tick (`taken`): `spawn.spawning`

@@ -48,6 +48,16 @@ export class Ctrl extends JobCreep {
     // The store drawn from last; re-picked when gone, empty or not adjacent.
     private sourceId?: Id<AnyStoreStructure>;
 
+    // The room whose pool this egg waits to see full, or null. runSpawns
+    // holds that room's energy back from the eggs of a lower priority
+    // meanwhile (spawn.ts), or cheap eggs laid one after another keep the
+    // pool from ever filling.
+    spawnHold(): string | null {
+        const room = this.mission.room;
+        if (!room) return null;
+        return room.energyAvailable < Math.min(room.energyCapacityAvailable, kFullEnough) ? room.name : null;
+    }
+
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         const room = this.mission.room;
         if (!room) return [null, []];
@@ -55,7 +65,7 @@ export class Ctrl extends JobCreep {
         // Wait for a full room, so a room still refilling never gets a
         // smaller ctrl than it could have had. No ctrl body costs more than
         // kFullEnough, so a bigger room need not fill past that.
-        if (room.energyAvailable < Math.min(room.energyCapacityAvailable, kFullEnough)) return [null, []];
+        if (this.spawnHold()) return [null, []];
 
         // A mission may pin the size (Hub.ctrlCap; Thorhub keeps it small).
         // Otherwise full size while the room has no storage (all energy is

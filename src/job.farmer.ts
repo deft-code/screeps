@@ -8,6 +8,12 @@ import { CreepRepair } from "creep.repair";
 // walks to the mission's "home" room and deploys the energy there.
 @register
 export class Farmer extends JobRole {
+    // Behind the home room's own eggs (1 Dec 2026): three farms laid 18
+    // farmers at 350 energy in 700 ticks, each taken the moment the spawn
+    // was free, and E6N7's ctrl and startup eggs, which need the whole
+    // pool, waited 400+ ticks while the controller got nothing.
+    priority = -1;
+
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         // body key "farmer" in spawnold.buildBody: 1 MOVE per [WORK, CARRY, CARRY], needs ecap >= 550.
         // Offroad creep: spawns fine from whatever spawns are nearest the mission room

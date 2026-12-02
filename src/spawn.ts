@@ -41,6 +41,7 @@ function bodyCost(body: BodyPartConstant[]): number {
 // toward the lab holding its MOVE boost) says so; undefined means any.
 interface Directed {
   spawnDirections?(spawn: StructureSpawn): DirectionConstant[] | undefined
+  spawnHold?(): string | null
 }
 
 type DefPart = BodyPartConstant | 'premove';
@@ -220,13 +221,23 @@ export function runSpawns() {
   // ("Stuck egg" pairs laid the same tick; trucker10 lost that race for 162
   // ticks behind W26S8's smaller eggs, 27 Oct 2026). It waits a tick instead.
   const taken = new Set<string>();
+  // Room -> the highest priority of an egg waiting there for a full pool.
+  const holds = new Map<string, number>();
   for (let mycreep of eggs) {
     let [spawn, body] = mycreep.spawn(spawns);
 
     const parts = _.map(_.countBy(body), (n, part) => `${part}:${n}`).join(" ");
     debug.log(`spawn:${spawn}, body:${parts}, type:${(mycreep as any).__proto__.constructor.name}`);
 
-    if (!spawn) continue;
+    if (!spawn) {
+      // An egg waiting for its room's pool to fill (Ctrl.spawnHold): the
+      // eggs of a lower priority leave that pool alone meanwhile.
+      const hold = (mycreep as Directed).spawnHold?.();
+      if (hold) holds.set(hold, Math.max(holds.get(hold) ?? -Infinity, mycreep.priority));
+      continue;
+    }
+    const held = holds.get(spawn.room.name);
+    if (held !== undefined && mycreep.priority < held) continue;
 
     const cost = bodyCost(body);
     const used = usedEnergy.get(spawn.room.name) || 0;
