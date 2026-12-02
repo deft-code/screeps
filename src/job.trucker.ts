@@ -79,6 +79,8 @@ export class Trucker extends JobRole {
         if (this.pos.roomName !== this.mission.roomName) {
             const drop = this.dropHome();
             if (drop) return drop;
+            // Not into a room with an armed creep in it (JobCreep.holdOutside).
+            if (this.holdOutside()) return "wait";
             const cont = this.pickCont();
             return cont ? this.moveTarget(cont, 1) : this.moveRoom(this.mission.roomName);
         }

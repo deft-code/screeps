@@ -67,6 +67,21 @@ export class JobCreep extends MyCreep {
         return this.moveTarget(target, range);
     }
 
+    // A civilian on its way to the mission room holds where it stands while
+    // an armed creep that is no keeper is in sight there (2 Dec 2026: an
+    // NPC Invader in E6N8 killed a harvester on its way in and shot up two
+    // truckers that walked back in before the guard came). True while it
+    // holds. Blind, it walks on: the mission's scout or guard brings sight.
+    holdOutside(): boolean {
+        const dest = this.mission?.roomName;
+        if (!dest || this.pos.roomName === dest) return false;
+        const room = Game.rooms[dest];
+        if (!room || !_.any(room.hostiles, h => !h.keeper)) return false;
+        this.dlog("holding outside", dest, ": armed creep there");
+        this.stepOffEdge();
+        return true;
+    }
+
     // On an exit tile, step into the room: a creep left standing there is
     // carried across the border next tick. True when it stepped.
     stepOffEdge(): boolean {

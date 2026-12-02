@@ -95,7 +95,7 @@ export class Harvester extends JobRole {
     // replaces it with keeper rules.
     flee(): boolean {
         const c = this.cc;
-        return !!(c.idleRetreat(WORK) || c.fleeHostiles());
+        return !!(c.idleRetreat(WORK) || c.fleeHostiles() || this.holdOutside());
     }
 
     // Every tick, before any task would resume: the whole per-tick logic

@@ -38,6 +38,14 @@ laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
 part the reservation stays at 1 tick and is gone the tick a reserver dies.
 A two-CLAIM reserver needs 1,300 capacity.
 
+Second Invader, in E6N8 (ticks ~24440-24720): the mini went at 10 ticks
+and died, the guard at 100 and won; meanwhile a harvester on its way in
+and two truckers walked into the room and died. Fixed: a harvester or
+trucker outside the room holds while an armed creep is in sight there
+(`JobCreep.holdOutside`). A wolf egg laid at 300 hostile ticks, just as
+the Invader died, was removed by hand. Open: the guard's 100-tick wait
+(`kGuardHostileTicks`) cost more than the guard both times.
+
 Site progress between ticks 3195 and 3835 (4 WORK miners): 12.6 energy a
 tick into the extension and the two source containers, with 100-500
 energy lying in piles at any sample.
