@@ -20,7 +20,9 @@ const kReserverLife = CREEP_CLAIM_LIFE_TIME - 50;
 // memory.thostiles) before a guard, then a wolf, is sent. A brief visit is
 // left to the towers at home; a stay earns a guard, a camp the heavier wolf.
 const kMiniHostileTicks = 10;
-const kGuardHostileTicks = 100;
+// The guard waited 100 until 2 Dec 2026: three NPC Invaders each killed the
+// mini and civilians inside that wait, and the guard won every time.
+const kGuardHostileTicks = 30;
 const kWolfHostileTicks = 300;
 // Both cadences shrink by one tick per tick of hostile presence, from 1500
 // down to this floor.

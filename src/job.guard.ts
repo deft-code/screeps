@@ -15,7 +15,7 @@ import { healIdle } from "heal";
 // With no enemies it heals hurt friendlies and holds near the room centre.
 // Farm and Remote lay one through
 // paceJobs(Guard, max(1500 - thostiles, 350)) once armed hostiles have been
-// seen for 100 consecutive ticks (team.ts suppressGuard was 3).
+// seen for 30 consecutive ticks (100 until 2 Dec 2026; team.ts suppressGuard was 3).
 
 // role.guard.js idleRetreat(TOUGH, RANGED_ATTACK): go home once this many
 // hits are lost, unless more than half alive with one of those parts active.

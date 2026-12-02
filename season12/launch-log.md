@@ -34,6 +34,8 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | ~23376 | RCL4 (13,200 ticks after RCL3); the cap's RCL3 extensions and the storage (14,34) sited |
 | 25191 | storage built (14,34); no site left: the metas plan 19 extensions through RCL4, so capacity stops at 1,250 of 1,300 |
 | ~27300 | third Invader, in E5N7 again (same body): harvester3 dead at 27358, four tiles off its source, and the mini (`mini1`) by 27385; hostile ticks at 84 then, the guard due at 100. By 27458 the other harvester, a trucker and the reserver were dead too, one by one, each having fled three tiles and stood; the guard arrived at ~27470 and killed it by 27522. Fixed: a harvester, trucker or reserver in the room walks home round the armed creep (`JobCreep.evacuate`) |
+| 31690 | the guard's wait cut from 100 hostile ticks to 30 (`kGuardHostileTicks`, Farm and Remote) |
+| 31701 | `Remote E6N9 E6N7` scheduled (one source, two rooms out through E6N8) with the spawn 76% busy, 33 creeps per 1,500 ticks; to be wound down if the spawn cannot carry it |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
@@ -45,8 +47,9 @@ and died, the guard at 100 and won; meanwhile a harvester on its way in
 and two truckers walked into the room and died. Fixed: a harvester or
 trucker outside the room holds while an armed creep is in sight there
 (`JobCreep.holdOutside`). A wolf egg laid at 300 hostile ticks, just as
-the Invader died, was removed by hand. Open: the guard's 100-tick wait
-(`kGuardHostileTicks`) cost more than the guard both times.
+the Invader died, was removed by hand. The guard's 100-tick wait
+(`kGuardHostileTicks`) cost more than the guard all three times; it is
+30 since tick 31690.
 
 Site progress between ticks 3195 and 3835 (4 WORK miners): 12.6 energy a
 tick into the extension and the two source containers, with 100-500
