@@ -986,7 +986,7 @@ Room = `Game.spawns.Home.room`, or the first spawn's room when no spawn is named
 
 ```
 if no creeps at all:              nJobs(Reboot, 1)        # emergency: body sized from energyAvailable
-nCreeps('startup', max(1, 6-rcl)) # 5 at RCL1 down to 1 at RCL5+
+nCreeps('startup', max(1, 6-rcl)) # 5 at RCL1 down to 1 at RCL5+; none once a storage stands (2 Dec 2026)
   || srcers('asrc') || srcers('bsrc')   # from the first tick where the meta is planned: WORK WORK MOVE at 300 capacity, drop-mining; a bigger one is laid when the capacity allows one more WORK than the one alive (pool full), and the small one suicides when it has hatched (1 Dec 2026)
   || (haulable(room) && nCreeps('hauler', storage ? 2 : 4))   # a storage, or a container with energy (1 Dec 2026); built from the whole capacity under 800, and with the pool full and no store they carry to the ctrl creep (role.hauler.ts feedCtrl)
 from RCL2: a worker once capacity is 550, a ctrl once haulable(room); if storage: nJobs(Hub, 1)

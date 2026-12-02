@@ -85,7 +85,11 @@ export class GlobalRespawn extends Mission {
         // in a room with no bsrc meta had nowhere to go and held 550 of the
         // spawn's energy back from everything behind it.
         const haul = this.haulable(this.room);
-        this.nCreeps('startup', Math.max(1, 6 - rcl)) ||
+        // No startup once a storage stands (2 Dec 2026): with the hub,
+        // haulers, worker and upgraders at work, three 17-part startups
+        // took a tenth of a spawn that was 80% busy, with 184k banked and
+        // the upgrader and ctrlhauler eggs waiting 300-400 ticks.
+        this.nCreeps('startup', this.room.storage ? 0 : Math.max(1, 6 - rcl)) ||
             this.srcers('asrc', ecap) || this.srcers('bsrc', ecap) ||
             // Four (about seven alive) until a storage stands: the walk
             // to the controller is the room's long haul.
