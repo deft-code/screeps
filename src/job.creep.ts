@@ -4,6 +4,12 @@ import { Service } from "process";
 import { fromXY } from "Rewalker";
 import { healPick, hurtFriendlies, isFighter } from "heal";
 import { closeSpawns } from "spawnold";
+import { averseHold, averseStep } from "averse";
+import { walkRoom } from "mybasecreep";
+import type { AverseSpec } from "Rewalker";
+
+// evacuate(): the armed creeps a civilian leaves a room for (not keepers).
+const kEvacAverse: AverseSpec = Object.freeze({ keepers: false });
 
 interface HasPos {
     pos: RoomPosition
@@ -79,6 +85,24 @@ export class JobCreep extends MyCreep {
         if (!room || !_.any(room.hostiles, h => !h.keeper)) return false;
         this.dlog("holding outside", dest, ": armed creep there");
         this.stepOffEdge();
+        return true;
+    }
+
+    // A civilian in the mission room, away from home, leaves it while an
+    // armed creep that is no keeper is there (2 Dec 2026: the third Invader
+    // killed two harvesters, a trucker and a reserver in E5N7 one by one
+    // over 100 ticks; each fled three tiles, fleeHostiles, and stood). In
+    // reach of one it takes a flee step (averse.ts), else it walks home
+    // round them; outside, holdOutside keeps it there. True while it does.
+    evacuate(): boolean {
+        const dest = this.mission?.roomName;
+        if (!dest || this.pos.roomName !== dest) return false;
+        const home = this.homeName;
+        if (home === dest || !_.any(this.c.room.hostiles, h => !h.keeper)) return false;
+        this.dlog("evacuating", dest);
+        if (averseStep(this, kEvacAverse) === "flee") return true;
+        const ret = walkRoom(this, home, 20, { ...this.walkOpts(), averse: kEvacAverse });
+        if (ret < 0) averseHold(this, kEvacAverse);
         return true;
     }
 

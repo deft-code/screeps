@@ -32,6 +32,8 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 20330-21057 | 18 to 21 energy a tick into the controller with two remotes and a farm (11 before them) |
 | ~22380 | first NPC Invader, in E5N7 (ranged, melee and a WORK part, 1,000 hits): a harvester, the reserver and the mini lost, the reservation gone at once; the mission's guard (TOUGH, MOVE x3, RANGED_ATTACK, HEAL) kited it dead by 22521 unhurt; reserved again at 22649 |
 | ~23376 | RCL4 (13,200 ticks after RCL3); the cap's RCL3 extensions and the storage (14,34) sited |
+| 25191 | storage built (14,34); no site left: the metas plan 19 extensions through RCL4, so capacity stops at 1,250 of 1,300 |
+| ~27300 | third Invader, in E5N7 again (same body): harvester3 dead at 27358, four tiles off its source, and the mini (`mini1`) by 27385; hostile ticks at 84 then, the guard due at 100. By 27458 the other harvester, a trucker and the reserver were dead too, one by one, each having fled three tiles and stood; the guard arrived at ~27470 and killed it by 27522. Fixed: a harvester, trucker or reserver in the room walks home round the armed creep (`JobCreep.evacuate`) |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM

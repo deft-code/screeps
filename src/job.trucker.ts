@@ -61,6 +61,8 @@ export class Trucker extends JobRole {
 
     start(): Task2Ret {
         const c = this.cc;
+        // Out of the remote while an armed creep is in it (JobCreep.evacuate).
+        if (this.evacuate()) return "wait";
         if (c.idleRetreat(CARRY) || c.fleeHostiles()) return "wait";
 
         // More than half full, or holding energy while the containers have

@@ -48,6 +48,9 @@ export class Reserver extends JobRole {
     }
 
     start(): Task2Ret {
+        // Not in a room with an armed creep in it (JobCreep.evacuate,
+        // holdOutside): the reservation is lost either way, the creep not.
+        if (this.evacuate() || this.holdOutside()) return "wait";
         const room = Game.rooms[this.mission.roomName];
         const controller = room?.controller;
         if (controller) return this.reserve(controller);
