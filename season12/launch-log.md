@@ -20,6 +20,14 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | ~2780 | 450 capacity, 4 WORK miners |
 | ~3150 | 500 capacity |
 | 3963 | 550 capacity (five extensions, ~2,200 ticks after the first miner); 5 WORK miners; `GrowFarm E5N7 E6N7` scheduled, E5N7 still unowned |
+| ~10149 | RCL3 (watcher over ticks 6592-9536: 11 energy a tick into the controller, the piles at the sources down from 7,100 to ~1,000) |
+| 10450 | `Farm E6N8 E6N7` and `Farm E7N6 E6N7` scheduled beside the grow farm |
+| 10754 | tower built |
+| 10875-12571 | extensions 6 to 10 (the four source ones, then the cap's first RCL3 one): 800 capacity |
+| 12584 | `Farm E6N8` evolved into `Remote E6N8 E6N7`; harvester on the source at 12816, room reserved at 12937 |
+| ~17300 | no road site left in E6N8 or E6N7 (95 roads at home, 9 in E6N8); `PaveAll E6N8` gone |
+| 17333 | cap meta moved one tile left (flag 9,34 to 8,34): too close to the hub. Four extensions to move; `removeDestroy` takes one only while no extension site of ours stands, so the room is at 750 capacity, not 600 |
+| 18024 | cap move done in 690 ticks: replacements at 17540, 17661, 17903, 18024, never under nine extensions or 750 capacity; the old container (9,34, now a road tile) left standing beside the new one's site at 8,34 |
 
 Site progress between ticks 3195 and 3835 (4 WORK miners): 12.6 energy a
 tick into the extension and the two source containers, with 100-500
