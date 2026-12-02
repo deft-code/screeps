@@ -47,6 +47,11 @@ declare global {
 
 @register
 export class Guard extends JobRole {
+    // As Mini and Micro: ahead of the civilian eggs, behind srcers. At 0 a
+    // guard laid at 30 hostile ticks was still an egg at 103 behind a
+    // trucker and a hub on a one-spawn room (E5N7's Invader, 2 Dec 2026).
+    priority = 7;
+
     // A fighter's walk: chase mode (mybasecreep.ts fighterWalk).
     walkOptions() {
         return fighterWalk;

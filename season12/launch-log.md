@@ -36,6 +36,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | ~27300 | third Invader, in E5N7 again (same body): harvester3 dead at 27358, four tiles off its source, and the mini (`mini1`) by 27385; hostile ticks at 84 then, the guard due at 100. By 27458 the other harvester, a trucker and the reserver were dead too, one by one, each having fled three tiles and stood; the guard arrived at ~27470 and killed it by 27522. Fixed: a harvester, trucker or reserver in the room walks home round the armed creep (`JobCreep.evacuate`) |
 | 31690 | the guard's wait cut from 100 hostile ticks to 30 (`kGuardHostileTicks`, Farm and Remote) |
 | 31701 | `Remote E6N9 E6N7` scheduled (one source, two rooms out through E6N8) with the spawn 76% busy, 33 creeps per 1,500 ticks; to be wound down if the spawn cannot carry it |
+| ~33020 | fourth Invader (E5N7 again), the first under `evacuate`: both harvesters and three truckers walked out and waited in E6N7 at full hits; the reserver was pinned in the south-east corner and lost. The guard egg, laid at 30 hostile ticks, was still an egg at 103 behind a hub and a trucker (priority 0 like them): guards are priority 7 since 33120, as the mini |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
