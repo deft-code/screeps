@@ -28,6 +28,15 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | ~17300 | no road site left in E6N8 or E6N7 (95 roads at home, 9 in E6N8); `PaveAll E6N8` gone |
 | 17333 | cap meta moved one tile left (flag 9,34 to 8,34): too close to the hub. Four extensions to move; `removeDestroy` takes one only while no extension site of ours stands, so the room is at 750 capacity, not 600 |
 | 18024 | cap move done in 690 ticks: replacements at 17540, 17661, 17903, 18024, never under nine extensions or 750 capacity; the old container (9,34, now a road tile) left standing beside the new one's site at 8,34 |
+| 18372 | `GrowFarm E5N7` evolved by hand into `Remote E5N7 E6N7` (two sources) with the spawn 59% busy, ~30 creeps per 1,500 ticks; reserved at 18634, both harvesters on at 18877, roads done at 21180 |
+| 20330-21057 | 18 to 21 energy a tick into the controller with two remotes and a farm (11 before them) |
+| ~22380 | first NPC Invader, in E5N7 (ranged, melee and a WORK part, 1,000 hits): a harvester, the reserver and the mini lost, the reservation gone at once; the mission's guard (TOUGH, MOVE x3, RANGED_ATTACK, HEAL) kited it dead by 22521 unhurt; reserved again at 22649 |
+| ~23376 | RCL4 (13,200 ticks after RCL3); the cap's RCL3 extensions and the storage (14,34) sited |
+
+E5N7's controller has one standable tile beside it, so its reservers are
+laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
+part the reservation stays at 1 tick and is gone the tick a reserver dies.
+A two-CLAIM reserver needs 1,300 capacity.
 
 Site progress between ticks 3195 and 3835 (4 WORK miners): 12.6 energy a
 tick into the extension and the two source containers, with 100-500
