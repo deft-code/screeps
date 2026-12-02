@@ -31,6 +31,7 @@ const kSuppressMinPace = 350;
 // Heal per tick of an NPC Invader group from which no mini, guard or wolf is
 // sent (Farm.outhealed): a guard deals 30 at 1,250 capacity.
 const kOuthealed = 30;
+const kOuthealedLinger = 30;
 // team.ts suppressMini: one cheap mini per this many ticks while any enemy
 // creep (armed or not) has been seen in the room (memory.tenemies).
 const kMiniPace = CREEP_LIFE_TIME;
@@ -206,9 +207,17 @@ export class Farm extends Mission {
     // not missed, the spawn's time was.
     outhealed(): boolean {
         const enemies = (this.room?.enemies || []).filter(e => !e.keeper);
-        if (!enemies.length || !_.all(enemies, e => e.owner.username === "Invader")) return false;
-        return _.sum(enemies, e => e.getActiveBodyparts(HEAL)) * HEAL_POWER >= kOuthealed;
+        // The hostile-ticks ratchet outlasts the group by 10 ticks, and in
+        // those the mission laid a guard and a wolf for an empty room
+        // (E5N7, tick ~39800): the answer holds kOuthealedLinger ticks
+        // after the group was last seen (heap only).
+        if (!enemies.length) return Game.time - this.outhealedAt < kOuthealedLinger;
+        if (!_.all(enemies, e => e.owner.username === "Invader")) return false;
+        if (_.sum(enemies, e => e.getActiveBodyparts(HEAL)) * HEAL_POWER < kOuthealed) return false;
+        this.outhealedAt = Game.time;
+        return true;
     }
+    outhealedAt = 0;
 
     // team.ts suppressMini: any enemy creep in the room (scouts included)
     // draws a cheap mini. The tenemies ratchet resets 10 ticks after the last
