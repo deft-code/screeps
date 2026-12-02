@@ -56,13 +56,13 @@ export function upgraderAsker(roomName: string): string | null {
 //
 // Spawns "local" with body 'upgrader' (spawnold.buildBody): WORK-heavy,
 // sized from the room's energy. Priority -1: every other egg goes first,
-// until the egg is 500 ticks old (kStarved), then priority 0.
+// until the egg is 300 ticks old (kStarved), then priority 0.
 //
 // In a room whose optboost config lists `upgrader` (Startup's `boost`,
 // Nov 2026) it takes the room's boost at the pad when young and the lab is
 // loaded (optboost.ts optBoost); otherwise as above.
 // An upgrader egg older than this stops yielding to the priority 0 eggs.
-const kStarved = 500;
+const kStarved = 300;
 
 @register
 export class Upgrader extends JobRole {
@@ -95,6 +95,17 @@ export class Upgrader extends JobRole {
         // upgrader body costs more than kFullEnough.
         if (room.energyAvailable < Math.min(room.energyCapacityAvailable, kFullEnough)) return [null, []];
         return this.localSpawn(spawns, {});
+    }
+
+    // Starved (priority 0) and waiting for the pool to fill: runSpawns
+    // holds the room's energy back from the eggs of a lower priority, as
+    // for Ctrl.spawnHold. Farmer eggs at 350 each kept E6N7's pool at
+    // 1100-1150 of 1250 (2 Dec 2026). Null while it still yields.
+    spawnHold(): string | null {
+        if (this.priority < 0) return null;
+        const room = this.mission.room;
+        if (!room) return null;
+        return room.energyAvailable < Math.min(room.energyCapacityAvailable, kFullEnough) ? room.name : null;
     }
 
     // Typed view of the legacy prototype mixins.
