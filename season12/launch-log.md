@@ -51,6 +51,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 47126 | Invader in E5N7: mini lost, cleared by 47246 |
 | 47365 | Invader in E6N8: a reserver deep in the room was cut off and lost; the guard fought it |
 | 49641 | RCL5, storage at 289k. Extension field `extnb1_Port` at 12,28 (15 extensions, 11 of them allowed at RCL5) planned and committed at 49683 |
+| 51416 | Invader in E5N7 by the south exit: the harvester at the far source (17,12) walked the road toward home, was cut off and run down at 51452. From 51575 a harvester or reserver cut off from home leaves by another exit it reaches first (`evacExit`). It would not have saved this one: E5N7 has only the home exit and one into keeper room E5N6, and the harvester is slower than the Invader over 32 tiles |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM

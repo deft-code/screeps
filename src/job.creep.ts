@@ -1,11 +1,12 @@
 import { Mission } from "mission";
 import { MyCreep, taskbroken, Task2Ret } from "mycreep";
 import { Service } from "process";
-import { fromXY } from "Rewalker";
+import { defaultRewalker, fromXY, Rewalker } from "Rewalker";
+import { edgeTile, roomEntrances } from "entrances";
 import { healPick, hurtFriendlies, isFighter } from "heal";
 import { closeSpawns } from "spawnold";
 import { averseHold, averseStep } from "averse";
-import { walkRoom } from "mybasecreep";
+import { walkRoom, walkTo } from "mybasecreep";
 import type { AverseSpec } from "Rewalker";
 
 // evacuate(): the armed creeps a civilian leaves a room for (not keepers).
@@ -119,7 +120,15 @@ export class JobCreep extends MyCreep {
     // over 100 ticks; each fled three tiles, fleeHostiles, and stood). In
     // reach of one it takes a flee step (averse.ts), else it walks home
     // round them; outside, holdOutside keeps it there. True while it does.
-    evacuate(): boolean {
+    //
+    // `anyExit` (a job that follows with holdOutside: Harvester, Reserver):
+    // when the armed creeps would be at the way home before this creep, it
+    // leaves by the nearest exit it reaches first instead and waits in that
+    // room (evacExit). A harvester at E5N7's far source set out for the
+    // home exit across the room, was cut off by an Invader that came in by
+    // the south one and was run down (tick 51452, 2 Dec 2026); the north
+    // exit was 13 tiles away.
+    evacuate(anyExit = false): boolean {
         const dest = this.mission?.roomName;
         if (!dest || this.pos.roomName !== dest) return false;
         const home = this.homeName;
@@ -127,9 +136,57 @@ export class JobCreep extends MyCreep {
         this.c.room.memory.armedSeen = Game.time;
         this.dlog("evacuating", dest);
         if (averseStep(this, kEvacAverse) === "flee") return true;
+        const exit = anyExit ? this.evacExit(dest, home) : null;
+        if (exit) {
+            this.dlog("evacuating by", exit);
+            if (this.pos.isEqualTo(exit)) return true;
+            const err = walkTo(this, exit, 0, { ...this.walkOpts(), averse: kEvacAverse });
+            if (err < 0) averseHold(this, kEvacAverse);
+            return true;
+        }
         const ret = walkRoom(this, home, 20, { ...this.walkOpts(), averse: kEvacAverse });
         if (ret < 0) averseHold(this, kEvacAverse);
         return true;
+    }
+
+    // The exit tile to leave `dest` by when the way home is lost: null
+    // while this creep reaches an exit toward home before any armed creep
+    // does (the walk home stands), else the nearest tile of another
+    // entrance it reaches first, or null when there is none. Reaching
+    // first: the hostile's range to the tile over this creep's range times
+    // its ticks per plain tile. Entrances into keeper rooms and rooms
+    // someone else holds are left out.
+    evacExit(dest: string, home: string): RoomPosition | null {
+        const c = this.c;
+        const foes = c.room.hostiles.filter(h => !h.keeper);
+        const moves = c.getActiveBodyparts(MOVE);
+        if (!moves) return null;
+        const loaded = c.store.getUsedCapacity() > 0;
+        const heavy = _.sum(c.body, p => p.type === MOVE || (p.type === CARRY && !loaded) ? 0 : 1);
+        const pace = Math.max(1, Math.ceil(heavy / moves));
+        const rw = defaultRewalker();
+        const next = rw.getRoute(dest, home)[1];
+        const exits = Game.map.describeExits(dest) || {};
+        const kDir = { top: TOP, right: RIGHT, bottom: BOTTOM, left: LEFT };
+        let best: RoomPosition | null = null;
+        let bestRange = Infinity;
+        for (const e of roomEntrances(dest)) {
+            const to = exits[kDir[e.dir]];
+            if (!to) continue;
+            const along = e.dir === "top" || e.dir === "bottom" ? c.pos.x : c.pos.y;
+            const tile = edgeTile(e.dir, Math.min(e.to, Math.max(e.from, along)), dest);
+            const mine = c.pos.getRangeTo(tile);
+            const first = _.all(foes, f => f.pos.getRangeTo(tile) > mine * pace);
+            if (to === next) {
+                if (first) return null;
+                continue;
+            }
+            if (!first || mine >= bestRange) continue;
+            if (rw._getRoomCost(to) >= Rewalker.routeCost.hostileReserved) continue;
+            best = tile;
+            bestRange = mine;
+        }
+        return best;
     }
 
     // On an exit tile, step into the room: a creep left standing there is
