@@ -58,6 +58,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 57750 | The container was full again: with two haulers alive, one was walking 600 at a time to the retired ctrl container at 36,26 (70 ticks a round). From 57810 haulers leave a sink container with a link beside it alone; the asrc container fell from 2,000 to 1,400 by 57836 |
 | 57871 | First player creep seen near us: Davaned's unarmed one-MOVE scout `changeling_9` in E6N8 |
 | 59279 | Ctrl link, 2,116 ticks on: the controller averaged 27.4 a tick (29.9 over the first 1,000 with four upgraders, about 25 over the second with three), against about 19 before. The ctrl link is often empty: its 21 tiles cap it near 37 a tick. First event on the new defence (E5N7, 56934): a size 5 and a size 1 guard, nothing lost |
+| 64051 | Invader in E7N6 (63933): the two guards left from E5N7 answered, no eggs. The size 1 guard met it alone and died, the size 5 arrived after and was unhurt. Since then a remainder under 20% of the need gets no creep of its own (`kSlack`). Davaned scouts (one MOVE) in E6N8 at 57871 and E5N7 at 63594 |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM

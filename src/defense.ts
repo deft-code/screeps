@@ -75,6 +75,11 @@ const kMaxGuards = 2;
 const kMaxDefenders = 4;
 // A wolf smaller than this is not worth its spawn time.
 const kMinWolf = 2;
+// A remainder under this share of the need gets no creep of its own once
+// something else answers it: need 60 against a pool whose largest guard is
+// level 5 laid a level 5 and a level 1, and the level 1 met the Invader
+// alone and died (E7N6, 3 Dec 2026). The need carries its own margins.
+const kSlack = 0.2;
 // Ticks from the first sighting during which an outmatched room gets nothing.
 const kOutmatchedHold = 1500;
 // ...and at least this long from the moment it is found outmatched (an
@@ -349,25 +354,31 @@ function poolCapacity(mission: Mission, strat: string): number {
 interface Plan {
     eggs: [string, number][]
     dps: number
+    // What is still short is within the slack (or nothing is).
+    ok: boolean
 }
 
 // What `slots` new eggs deal against `short`: guards first (up to
 // kMaxGuards) when `guards`, then wolves, each sized to what is still short
-// and capped at the pool's largest level.
-function planEggs(short: number, slots: number, gMax: number, wMax: number, guards: boolean): Plan {
-    const plan: Plan = { eggs: [], dps: 0 };
-    for (let i = 0; guards && i < kMaxGuards && slots > 0 && short > plan.dps && gMax >= 1; i++) {
+// and capped at the pool's largest level. `slack`: a remainder this small
+// is left alone once `some` power (here, recruited or planned) answers.
+function planEggs(short: number, slots: number, gMax: number, wMax: number, guards: boolean,
+    slack: number, some: boolean): Plan {
+    const plan: Plan = { eggs: [], dps: 0, ok: false };
+    const more = () => short - plan.dps > (some || plan.dps > 0 ? slack : 0);
+    for (let i = 0; guards && i < kMaxGuards && slots > 0 && more() && gMax >= 1; i++) {
         const lvl = Math.min(Math.ceil((short - plan.dps) / RANGED_ATTACK_POWER), gMax);
         plan.eggs.push(["guard", lvl]);
         plan.dps += lvl * RANGED_ATTACK_POWER;
         slots--;
     }
-    while (slots > 0 && short > plan.dps && wMax >= kMinWolf) {
+    while (slots > 0 && more() && wMax >= kMinWolf) {
         const lvl = Math.min(Math.max(kMinWolf, Math.ceil((short - plan.dps) / ATTACK_POWER)), wMax);
         plan.eggs.push(["wolf", lvl]);
         plan.dps += lvl * ATTACK_POWER;
         slots--;
     }
+    plan.ok = !more();
     return plan;
 }
 
@@ -392,12 +403,14 @@ function formBatch(mission: Mission, mem: DefenseMem) {
     const slots = kMaxDefenders - recruits.length;
     // Guards first; when they leave the need short and wolves alone would
     // not, wolves only (a wolf deals three times a guard's damage a level).
-    let plan = planEggs(short, slots, gMax, wMax, true);
-    if (plan.dps < short) {
-        const wolves = planEggs(short, slots, gMax, wMax, false);
+    const slack = need * kSlack;
+    const some = need - short > 0;
+    let plan = planEggs(short, slots, gMax, wMax, true, slack, some);
+    if (!plan.ok) {
+        const wolves = planEggs(short, slots, gMax, wMax, false, slack, some);
         if (wolves.dps > plan.dps) plan = wolves;
     }
-    if (plan.dps < short) {
+    if (!plan.ok) {
         outmatch(mission, mem, `need ${Math.round(need)}: ${Math.round(have)} here, ` +
             `${Math.round(need - have - short)} recruitable, ${plan.dps} from ${slots} eggs`);
         return;
