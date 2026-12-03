@@ -46,6 +46,8 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 38580 | the wolf killed the melee/ranged Invader in 8 ticks at 110 a tick taken, then chased the healer, which keeps away, with the ranger three tiles behind it, and died. Lost to the group: a harvester, a mini, a guard, a scout and the wolf; a second wolf (the mission's own, at 300 hostile ticks) was already spawning. From 38680 a mission sends no mini, guard or wolf at an NPC Invader group that heals 30 a tick or more (`Farm.outhealed`); the room waits it out, to about tick 39800 |
 | ~39880 | the group expired and E5N7 worked again at 40129, about 1,800 ticks after it came; a guard and a wolf laid in the 10 ticks the hostile ratchet outlasts the group (`outhealed` now holds 30 ticks after the last sight) |
 | 40650 | `GlobalRespawn` lays no startup once a storage stands: three 17-part startups took a tenth of a spawn 78-81% busy, with 184k banked and upgrader, ctrlhauler and farmer eggs waiting 300-400 ticks each |
+| 44675 | after the startups: no home egg waited over ~130 ticks since 42200 (300-400 before), four upgraders alive, spawn 74% busy |
+| 46400 | Invader in E7N6: the farmers (a `Farm`, not a `Remote`) mined on beside it. From 46425 a farmer on the farm walks home round it, one at home waits, one on the road turns back (`evacuate`, `holdOutside` in `Farmer.start`) |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM

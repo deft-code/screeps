@@ -46,6 +46,16 @@ export class Farmer extends JobRole {
 
     start(): Task2Ret {
         const c = this.cc;
+        // An armed creep that is no keeper on the farm (JobCreep.evacuate,
+        // holdOutside; 2 Dec 2026, an Invader in E7N6 with two farmers
+        // mining beside it): one on the farm walks home round it, one at
+        // home waits there once it has unloaded, and one on the road turns
+        // back rather than stand in a room between (E6N6 is a keeper room).
+        if (this.evacuate()) return "wait";
+        if (!(this.at(this.homeName) && c.store.getUsedCapacity()) && this.holdOutside()) {
+            if (!this.at(this.homeName)) this.moveRoom(this.homeName);
+            return "wait";
+        }
         const what = c.idleRetreat(WORK) ||
             c.fleeHostiles() ||
             c.idleEmergencyUpgrade() ||
