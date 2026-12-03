@@ -96,8 +96,16 @@ export class CreepHub extends CreepCarry {
 
         const hubTarget = hubNeed(this.room);
 
+        // A hub link that only sends (no src link in the room: the ctrl
+        // link came first, ctrlLinkFirst) is loaded through its cooldown,
+        // up to what the sinks lack, so every send is a full one. Loaded
+        // only at cooldown < 2 it sent one hub load, 433 of 800, every 22
+        // ticks: 19 a tick of the 37 the link carries (E6N7, 3 Dec 2026).
+        const push = !!link && link.mode === Mode.hub && hubTarget > 200 &&
+            !_.any(this.room.findStructs(STRUCTURE_LINK) as Link[], l => l.mode === Mode.src);
         if (!xfer && link && (
             (link.mode === Mode.src && link.store.getFreeCapacity(RESOURCE_ENERGY)) ||
+            (push && link.store.energy < Math.min(hubTarget, link.store.getCapacity(RESOURCE_ENERGY))) ||
             (link.mode == Mode.hub && link.cooldown < 2 && hubTarget > 200))) {
             if (this.store.energy) {
                 xfer = xfer || this.goTransfer(link, RESOURCE_ENERGY, false);
@@ -127,7 +135,7 @@ export class CreepHub extends CreepCarry {
             // with no sink link, so hubNeed was 0 and this branch fired every tick).
             if (link && link.mode !== Mode.src && (
                 (link.mode === Mode.sink && link.store.energy) ||
-                link.cooldown > 10 ||
+                (link.cooldown > 10 && !push) ||
                 hubTarget < 200 ||
                 link.store.energy - this.store.getFreeCapacity() > hubTarget)) {
 

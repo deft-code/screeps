@@ -59,6 +59,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 57871 | First player creep seen near us: Davaned's unarmed one-MOVE scout `changeling_9` in E6N8 |
 | 59279 | Ctrl link, 2,116 ticks on: the controller averaged 27.4 a tick (29.9 over the first 1,000 with four upgraders, about 25 over the second with three), against about 19 before. The ctrl link is often empty: its 21 tiles cap it near 37 a tick. First event on the new defence (E5N7, 56934): a size 5 and a size 1 guard, nothing lost |
 | 64051 | Invader in E7N6 (63933): the two guards left from E5N7 answered, no eggs. The size 1 guard met it alone and died, the size 5 arrived after and was unhurt. Since then a remainder under 20% of the need gets no creep of its own (`kSlack`). Davaned scouts (one MOVE) in E6N8 at 57871 and E5N7 at 63594 |
+| 69400 | Four upgraders gave no more than three (26.6 against 26.2 a tick): the hub loaded its link only at cooldown under 2, so each send was one hub load, 433 of 800, every 22 ticks (19 a tick of the 37 the link carries). The hub now loads a send-only hub link through its cooldown. Upgrader eggs yield 100 ticks, not 300 (67110). Spawn load 93% long-run at 68790. joethebarber scout (from E6N3) in E7N6 at 65407 and 67555 |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
