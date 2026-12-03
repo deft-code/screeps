@@ -31,7 +31,7 @@ export class CreepHauler extends CreepHeal {
       this.dlog('refill pools')
       // Sink containers feed upgraders: only touch them when nothing else
       // in the room (drops, tombstones, ruins, other structures) has energy.
-      if (!this.store.energy) return this.taskRecharge({ noSink: true }) || this.taskRecharge()
+      if (!this.store.energy) return this.taskDrainNear() || this.taskRecharge({ noSink: true }) || this.taskRecharge()
       return this.taskTransferPool()
     }
 
@@ -102,6 +102,25 @@ export class CreepHauler extends CreepHeal {
       }
     }
     return this.taskTransferStorage() || this.feedCtrl()
+  }
+
+  // Refilling the pool: a source container that fills this hauler and is
+  // no more than kDrainDetour tiles further than the storage goes first.
+  // A busy spawn keeps the pool short every tick, so the drain branch
+  // below is hardly reached and the haulers loaded at the storage beside
+  // a source container that had lost its link: it filled to 2,000 in 600
+  // ticks and the miner dropped the rest (E6N7, tick 57281, 3 Dec 2026).
+  taskDrainNear () {
+    const free = this.store.getFreeCapacity()
+    const drains = _.filter(this.room.findStructs(STRUCTURE_CONTAINER),
+        c => c.mode === 'src' && c.store.energy >= free)
+    const drain = this.pos.findClosestByRange(drains)
+    if (!drain) return false
+    const storage = this.room.storage
+    const kDrainDetour = 5
+    if (storage && storage.store.energy &&
+      this.pos.getRangeTo(drain) > this.pos.getRangeTo(storage) + kDrainDetour) return false
+    return this.taskWithdraw(drain, RESOURCE_ENERGY)
   }
 
   // A room with no storage and nowhere else to put a load (1 Dec 2026):

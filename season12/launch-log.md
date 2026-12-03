@@ -54,6 +54,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 51416 | Invader in E5N7 by the south exit: the harvester at the far source (17,12) walked the road toward home, was cut off and run down at 51452. From 51575 a harvester or reserver cut off from home leaves by another exit it reaches first (`evacExit`). It would not have saved this one: E5N7 has only the home exit and one into keeper room E5N6, and the harvester is slower than the Invader over 32 tiles |
 | 52007 | A ctrlhauler egg (priority -1) had waited 418 ticks behind four upgraders and the remotes, none alive. From 52050 a ctrlhauler egg over 300 ticks old queues at priority 0, as the upgrader's does |
 | 56270 | Pushed the sized, escalating, recruiting remote defence (`defense.ts`; no mini against armed hostiles) and the `ctrlLinkFirst` switch. Switched on for E6N7: the asrc link at 17,36 destroyed, the ctrl link sited at 36,27 (21 tiles from the hub link: about 37 energy a tick at most). Before: controller about 19 a tick with three or four upgraders |
+| 57163 | Ctrl link built; controller about 27 a tick over 56934-57281. The asrc container, with no link, filled to 2,000 by 57281 and spilled: haulers refilling the pool loaded at the storage three tiles away. From 57305 an empty hauler takes from a source container that fills it first (`taskDrainNear`) |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
