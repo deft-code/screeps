@@ -56,13 +56,15 @@ export function upgraderAsker(roomName: string): string | null {
 //
 // Spawns "local" with body 'upgrader' (spawnold.buildBody): WORK-heavy,
 // sized from the room's energy. Priority -1: every other egg goes first,
-// until the egg is 300 ticks old (kStarved), then priority 0.
+// until the egg is 100 ticks old (kStarved), then priority 0.
 //
 // In a room whose optboost config lists `upgrader` (Startup's `boost`,
 // Nov 2026) it takes the room's boost at the pad when young and the lab is
 // loaded (optboost.ts optBoost); otherwise as above.
 // An upgrader egg older than this stops yielding to the priority 0 eggs.
-const kStarved = 300;
+// 100 since 3 Dec 2026 (was 300): with 280k banked and the spawn 88% busy
+// every upgrader egg of E6N7 waited its full 300 ticks, a fifth of a life.
+const kStarved = 100;
 
 @register
 export class Upgrader extends JobRole {
