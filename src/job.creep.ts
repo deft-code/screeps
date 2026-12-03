@@ -136,8 +136,17 @@ export class JobCreep extends MyCreep {
         this.c.room.memory.armedSeen = Game.time;
         this.dlog("evacuating", dest);
         if (averseStep(this, kEvacAverse) === "flee") return true;
-        const exit = anyExit ? this.evacExit(dest, home) : null;
-        if (exit) {
+        const exit = anyExit ? this.evacExit(dest, home) : "home";
+        if (!exit) {
+            // Cut off from every exit: stay away where it stands, not a
+            // walk home past them. An Invader idle by E5N7's home exit
+            // left a harvester ten tiles off alone for 50 ticks and killed
+            // it in 8 when it made for that exit (tick 76504, 3 Dec 2026).
+            this.dlog("cut off, holding");
+            averseHold(this, kEvacAverse);
+            return true;
+        }
+        if (exit !== "home") {
             this.dlog("evacuating by", exit);
             if (this.pos.isEqualTo(exit)) return true;
             const err = walkTo(this, exit, 0, { ...this.walkOpts(), averse: kEvacAverse });
@@ -149,18 +158,18 @@ export class JobCreep extends MyCreep {
         return true;
     }
 
-    // The exit tile to leave `dest` by when the way home is lost: null
+    // The exit tile to leave `dest` by when the way home is lost: "home"
     // while this creep reaches an exit toward home before any armed creep
     // does (the walk home stands), else the nearest tile of another
     // entrance it reaches first, or null when there is none. Reaching
     // first: the hostile's range to the tile over this creep's range times
     // its ticks per plain tile. Entrances into keeper rooms and rooms
     // someone else holds are left out.
-    evacExit(dest: string, home: string): RoomPosition | null {
+    evacExit(dest: string, home: string): RoomPosition | "home" | null {
         const c = this.c;
         const foes = c.room.hostiles.filter(h => !h.keeper);
         const moves = c.getActiveBodyparts(MOVE);
-        if (!moves) return null;
+        if (!moves) return "home";
         const loaded = c.store.getUsedCapacity() > 0;
         const heavy = _.sum(c.body, p => p.type === MOVE || (p.type === CARRY && !loaded) ? 0 : 1);
         const pace = Math.max(1, Math.ceil(heavy / moves));
@@ -178,7 +187,7 @@ export class JobCreep extends MyCreep {
             const mine = c.pos.getRangeTo(tile);
             const first = _.all(foes, f => f.pos.getRangeTo(tile) > mine * pace);
             if (to === next) {
-                if (first) return null;
+                if (first) return "home";
                 continue;
             }
             if (!first || mine >= bestRange) continue;
