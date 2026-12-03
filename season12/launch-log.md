@@ -55,6 +55,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 52007 | A ctrlhauler egg (priority -1) had waited 418 ticks behind four upgraders and the remotes, none alive. From 52050 a ctrlhauler egg over 300 ticks old queues at priority 0, as the upgrader's does |
 | 56270 | Pushed the sized, escalating, recruiting remote defence (`defense.ts`; no mini against armed hostiles) and the `ctrlLinkFirst` switch. Switched on for E6N7: the asrc link at 17,36 destroyed, the ctrl link sited at 36,27 (21 tiles from the hub link: about 37 energy a tick at most). Before: controller about 19 a tick with three or four upgraders |
 | 57163 | Ctrl link built; controller about 27 a tick over 56934-57281. The asrc container, with no link, filled to 2,000 by 57281 and spilled: haulers refilling the pool loaded at the storage three tiles away. From 57305 an empty hauler takes from a source container that fills it first (`taskDrainNear`) |
+| 57750 | The container was full again: with two haulers alive, one was walking 600 at a time to the retired ctrl container at 36,26 (70 ticks a round). From 57810 haulers leave a sink container with a link beside it alone; the asrc container fell from 2,000 to 1,400 by 57836 |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM

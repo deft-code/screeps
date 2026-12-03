@@ -83,6 +83,12 @@ export class CreepHauler extends CreepHeal {
     for (let struct of structs) {
       switch (struct.structureType) {
         case STRUCTURE_CONTAINER:
+          // Not a sink container with a link beside it: the link feeds
+          // that spot. With E6N7's ctrl link built, a hauler still walked
+          // 600 at a time to the old ctrl container 22 tiles off, 70
+          // ticks a round, while the source container beside the storage
+          // overflowed (tick 57790, 3 Dec 2026).
+          if (struct.mode === 'sink' && struct.pos.findInRange(this.room.findStructs(STRUCTURE_LINK), 2).length) break
           if (struct.mode !== 'src' && struct.store.getFreeCapacity() > 500) {
             return this.taskTransfer(struct, RESOURCE_ENERGY)
           }
