@@ -43,6 +43,11 @@ export class CtrlHauler extends JobRole {
     }
 
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
+        // Last in line, but not for ever, as the Upgrader: an egg over 300
+        // ticks old queues with the priority 0 eggs. Four upgraders, by
+        // then at priority 0, and the remotes' eggs kept one waiting 418
+        // ticks with no ctrlhauler alive (E6N7, tick 52007, 2 Dec 2026).
+        this.priority = Game.time - (this.memory.laid || Game.time) > 300 ? 0 : -1;
         const room = this.mission.room;
         if (!room?.storage) return [null, []];
         return this.localSpawn(spawns, {
