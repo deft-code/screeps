@@ -39,7 +39,7 @@ type LegacyEgg = EggMem & { team: string, laid: number }
 
 type DefPart = BodyPartConstant | 'premove'
 
-interface BodyDef {
+export interface BodyDef {
   // `per` parts per MOVE (0: no MOVEs).
   move: number
   per: BodyPartConstant[]
@@ -58,6 +58,30 @@ interface LevelDef extends BodyDef {
 }
 
 export type SpawnBody = [StructureSpawn | null | undefined, BodyPartConstant[]]
+
+// The guard's and the wolf's shapes, shared by buildBody and the bodies of
+// a fixed size (defense.ts sizes them to the threat, memory.size): a guard
+// of level n has n RANGED_ATTACK (and n TOUGH, 2n+1 MOVE, one HEAL), 300 +
+// 260n energy; a wolf of level n has n ATTACK and n MOVE, 130n energy.
+export const kGuardDef: BodyDef = { move: 1, base: [MOVE, HEAL], per: [TOUGH, RANGED_ATTACK], movesFirst: true }
+export const kWolfDef: BodyDef = { move: 1, per: [ATTACK] }
+
+// The body of `def` at `level`.
+export function levelBody(def: BodyDef, level: number): BodyPartConstant[] {
+  return defBody({ ...def, level })
+}
+
+// Its energy cost; Infinity over 50 parts.
+export function levelCost(def: BodyDef, level: number): number {
+  return defCost({ ...def, level })
+}
+
+// The highest level of `def` that `energy` pays for and 50 parts hold (0 when none).
+export function maxLevel(def: BodyDef, energy: number): number {
+  let level = 0
+  while (levelCost(def, level + 1) <= energy) level++
+  return level
+}
 
 function legacyEgg(name: string): LegacyEgg {
   return Memory.creeps[name].egg as unknown as LegacyEgg
@@ -159,6 +183,12 @@ export function maxSpawns(all: StructureSpawn[], tname: string): StructureSpawn[
 
 // The idle spawns an egg for `roomName` may hatch from, by eggMem.spawn.
 export function findSpawns(allSpawns: StructureSpawn[], roomName: string, eggMem: EggMem): StructureSpawn[] {
+  return _.filter(spawnPool(allSpawns, roomName, eggMem), s => !s.spawning)
+}
+
+// Every spawn an egg for `roomName` may hatch from by eggMem.spawn, busy or
+// not (what a body is sized for: defense.ts, JobRole.sizedSpawn).
+export function spawnPool(allSpawns: StructureSpawn[], roomName: string, eggMem: EggMem): StructureSpawn[] {
   //const allSpawns = _.shuffle(Game.spawns)
   const tname = roomName;
   //const tname = Game.flags[eggMem.team].pos.roomName
@@ -196,7 +226,7 @@ export function findSpawns(allSpawns: StructureSpawn[], roomName: string, eggMem
       }
       break
   }
-  return _.filter(spawns, s => !s.spawning)
+  return spawns
 }
 
 function buildCtrl(spawns: StructureSpawn[], eggMem: EggMem): SpawnBody {
@@ -498,10 +528,7 @@ export function buildBody(spawns: StructureSpawn[], eggMem: EggMem, { maxRCL }: 
       // movesFirst: every MOVE ahead of the weapons (after TOUGH), so the
       // guard keeps its speed until its weapons are gone (docs/spawning.md).
       body = energyDef(_.defaults({}, eggMem, {
-        move: 1,
-        base: [MOVE, HEAL],
-        per: [TOUGH, RANGED_ATTACK],
-        movesFirst: true,
+        ...kGuardDef,
         energy: spawn.room.energyAvailable
       }) as EnergyDef)
       break
@@ -666,8 +693,7 @@ export function buildBody(spawns: StructureSpawn[], eggMem: EggMem, { maxRCL }: 
       // SpawnDaemon skips bodies it cannot afford) instead of spawning a
       // 1 ATTACK + 1 MOVE wolf; more energy on hand buys a bigger one.
       body = energyDef(_.defaults({}, eggMem, {
-        move: 1,
-        per: [ATTACK],
+        ...kWolfDef,
         energy: Math.max(kWolfMinEnergy, spawn.room.energyAvailable)
       }) as EnergyDef)
       break

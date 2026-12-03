@@ -141,7 +141,7 @@ export class CreepHauler extends CreepHeal {
     }
 
     if (this.room.energyFreeAvailable) {
-      this.idleRecharge()
+      this.idleRecharge({ noSink: true })
     } else {
       this.dlog('idle withdraw', this.idleWithdrawExtra())
     }

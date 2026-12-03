@@ -2,6 +2,8 @@ import { JobRole } from "job.role";
 import { register, Task2Ret } from "mycreep";
 import { CreepCarry } from "creep.carry";
 import type { Mission } from "mission";
+import { roomLevel } from "metastruct";
+import { toXY } from "Rewalker";
 
 // Storage energy the room must bank before a ctrlhauler is laid.
 export const kStorageEnergy = 100000;
@@ -14,19 +16,36 @@ const kBodyEnergy = 1500;
 //
 // Missions call nJobs(CtrlHauler, CtrlHauler.want(mission)): 1 only while the
 // storage holds kStorageEnergy energy and is not adjacent to the ctrl
-// container, the container exists and holds no energy, and the mission's
-// ctrl creep has none either; 0 otherwise. A living ctrlhauler keeps
-// shuttling until it dies.
+// container, the container exists, is not retired and holds no energy, and
+// the mission's ctrl creep has none either; 0 otherwise. A living
+// ctrlhauler keeps shuttling until it dies, or recycles once the container
+// is gone or retired (the ctrl link feeds the spot then).
 @register
 export class CtrlHauler extends JobRole {
     // A surplus job like Upgrader: every other egg spawns first.
     priority = -1;
 
+    // The container on the ctrl spot, or null. A container its meta retired
+    // (Meta_ctrl, at the ctrl link's level) counts as none once the ctrl
+    // link stands: it decays unrepaired and the link feeds the spot, so
+    // nothing is hauled to it. Until the link is built (a site, or a
+    // ctrlLinkFirst room still waiting for the source link to go) it is
+    // hauled to as before.
     static container(room: Room | null | undefined): StructureContainer | null {
         const spot = room?.meta.getSpot("ctrl");
-        if (!spot) return null;
+        if (!spot || !room) return null;
+        const xy = toXY(spot);
+        const rcl = Number(roomLevel(room));
+        if (_.any(room.meta.metas, m => m.isRetired(xy, rcl)) && CtrlHauler.ctrlLink(room)) return null;
         return _.find(spot.lookFor(LOOK_STRUCTURES),
             s => s.structureType === STRUCTURE_CONTAINER) as StructureContainer || null;
+    }
+
+    // The ctrl meta's link, built, or null.
+    static ctrlLink(room: Room): StructureLink | null {
+        const xy = room.meta.getMeta("ctrl")?.getSite(STRUCTURE_LINK);
+        if (xy === null || xy === undefined) return null;
+        return _.find(room.findStructs(STRUCTURE_LINK) as StructureLink[], l => l.pos.xy === xy) || null;
     }
 
     static want(mission: Mission): number {
@@ -66,14 +85,17 @@ export class CtrlHauler extends JobRole {
         const storage = room?.storage;
         if (!storage) return "wait";
 
-        if (!c.store.energy) {
-            if (storage.store.energy) c.goWithdraw(storage, RESOURCE_ENERGY);
-            return "wait";
-        }
         const cont = CtrlHauler.container(room);
         if (!cont) {
-            // Container gone (retired for the link): give the energy back.
-            c.goTransfer(storage, RESOURCE_ENERGY);
+            // Container gone or retired for the link: give the energy back,
+            // then hand the body back (it used to fetch and return the same
+            // load until it died).
+            if (c.store.energy) c.goTransfer(storage, RESOURCE_ENERGY);
+            else return this.recycleAt(this.originSpawn());
+            return "wait";
+        }
+        if (!c.store.energy) {
+            if (storage.store.energy) c.goWithdraw(storage, RESOURCE_ENERGY);
             return "wait";
         }
         if (cont.store.getFreeCapacity(RESOURCE_ENERGY) > 0) {

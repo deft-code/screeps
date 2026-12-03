@@ -3,9 +3,11 @@ import { register, Priority } from "process";
 import { Farmer } from "job.farmer";
 import { Scout } from "job.scout";
 import { Wolf } from "job.wolf";
-import { Guard } from "job.guard";
-import { Mini } from "job.mini";
 import { suppressMicro, suppressPup } from "suppress";
+import { defend, defenseStatus } from "defense";
+// No mini is laid here since Dec 2026; the job stays loaded for the living
+// ones and for Once/Always Mini.
+import "job.mini";
 import { kVulturePace, kVulturePairCost, lootEstimate, LootEstimate, vultureTrip } from "job.vulture";
 import { Reserver } from "job.reserver";
 import { whoami } from "Rewalker";
@@ -15,26 +17,6 @@ import * as debug from "debug";
 // A CLAIM creep lives 600 ticks; leave 50 for the walk to the controller.
 const kReserverLife = CREEP_CLAIM_LIFE_TIME - 50;
 
-// team.ts suppressGuard / suppressWolf: armed hostiles must have been seen in
-// the room for this many consecutive ticks (strat.ts ratchet,
-// memory.thostiles) before a guard, then a wolf, is sent. A brief visit is
-// left to the towers at home; a stay earns a guard, a camp the heavier wolf.
-const kMiniHostileTicks = 10;
-// The guard waited 100 until 2 Dec 2026: three NPC Invaders each killed the
-// mini and civilians inside that wait, and the guard won every time.
-const kGuardHostileTicks = 30;
-const kWolfHostileTicks = 300;
-// Both cadences shrink by one tick per tick of hostile presence, from 1500
-// down to this floor.
-const kSuppressPace = CREEP_LIFE_TIME;
-const kSuppressMinPace = 350;
-// Heal per tick of an NPC Invader group from which no mini, guard or wolf is
-// sent (Farm.outhealed): a guard deals 30 at 1,250 capacity.
-const kOuthealed = 30;
-const kOuthealedLinger = 30;
-// team.ts suppressMini: one cheap mini per this many ticks while any enemy
-// creep (armed or not) has been seen in the room (memory.tenemies).
-const kMiniPace = CREEP_LIFE_TIME;
 // Ticks between "waiting" log lines while the home room is not ready.
 const kLogPace = 100;
 
@@ -75,19 +57,18 @@ export class Farm extends Mission {
             return "normal";
         }
 
+        // Armed hostiles: guards and wolves sized to them (defense.ts), in
+        // sight of the room or not.
+        this.defend();
         if (!this.room) {
             // No visibility: a scout keeps intel flowing until a farmer arrives.
             this.nJobs(Scout, 1);
         } else {
-            // All may lay an egg in the same tick, in team.ts teamFarm order:
-            // a mini for any enemy, a guard then a wolf for armed hostiles, a
-            // wolf for the core (sharing the wolf pace), and a reserver to
-            // contest a foreign reservation.
+            // All may lay an egg in the same tick: a micro and pups for
+            // unarmed enemies, a wolf for the core, a vulture, and a reserver
+            // to contest a foreign reservation.
             this.suppressMicro();
             this.suppressPup();
-            this.suppressMini();
-            this.suppressGuard();
-            this.suppressWolf();
             this.suppressInvaderCore();
             this.scavenge();
             this.reserve();
@@ -123,6 +104,7 @@ export class Farm extends Mission {
         return super.status() +
             (this.homeReady() ? "" : " home-not-ready") +
             (this.spawnReady() ? "" : " spawn-not-ready") +
+            defenseStatus(this) +
             (loot && loot.energy > 0 ? ` loot:${loot.energy}/${loot.size}` : "");
     }
 
@@ -197,59 +179,13 @@ export class Farm extends Mission {
         return suppressPup(this);
     }
 
-    // An NPC Invader group with a healer we cannot out-damage (kOuthealed
-    // hits a tick or more): nothing is sent, the civilians wait outside
-    // (JobCreep.holdOutside) and the group dies of age, 1,500 ticks after
-    // it came. A melee/ranged Invader, a ranger and a 5-HEAL healer (60 a
-    // tick) in E5N7 cost a mini, a guard (30 a tick) and two wolves, which
-    // killed one and then chased a healer that keeps away while the ranger
-    // shot them (ticks 38454-38580, 2 Dec 2026); the room's energy was
-    // not missed, the spawn's time was.
-    outhealed(): boolean {
-        const enemies = (this.room?.enemies || []).filter(e => !e.keeper);
-        // The hostile-ticks ratchet outlasts the group by 10 ticks, and in
-        // those the mission laid a guard and a wolf for an empty room
-        // (E5N7, tick ~39800): the answer holds kOuthealedLinger ticks
-        // after the group was last seen (heap only).
-        if (!enemies.length) return Game.time - this.outhealedAt < kOuthealedLinger;
-        if (!_.all(enemies, e => e.owner.username === "Invader")) return false;
-        if (_.sum(enemies, e => e.getActiveBodyparts(HEAL)) * HEAL_POWER < kOuthealed) return false;
-        this.outhealedAt = Game.time;
-        return true;
-    }
-    outhealedAt = 0;
-
-    // team.ts suppressMini: any enemy creep in the room (scouts included)
-    // draws a cheap mini. The tenemies ratchet resets 10 ticks after the last
-    // enemy leaves, so this stops on its own.
-    suppressMini() {
-        if (this.outhealed()) return null;
-        const t = this.room!.memory.thostiles || 0;
-        if (t < kMiniHostileTicks) return null;
-        return this.paceJobs(Mini, kMiniPace);
-    }
-
-    // team.ts suppressGuard: armed hostiles for kGuardHostileTicks draw a
-    // guard, faster the longer they stay: one per max(1500 - thostiles, 350).
-    suppressGuard() {
-        if (this.outhealed()) return null;
-        const t = this.room!.memory.thostiles || 0;
-        if (t < kGuardHostileTicks) return null;
-        return this.paceJobs(Guard, this.suppressRate(t));
-    }
-
-    // team.ts suppressWolf: once armed hostiles have camped the room for
-    // kWolfHostileTicks, lay wolves at the same shrinking cadence.
-    suppressWolf() {
-        if (this.outhealed()) return null;
-        const t = this.room!.memory.thostiles || 0;
-        if (t < kWolfHostileTicks) return null;
-        return this.paceJobs(Wolf, this.suppressRate(t));
-    }
-
-    // Ticks between suppression eggs after t ticks of hostile presence.
-    suppressRate(t: number): number {
-        return Math.max(kSuppressPace - t, kSuppressMinPace);
+    // Armed hostiles in the room (defense.ts): batches of guards and
+    // wolves sized to the threat, escalating when one fails, recruits from
+    // missions nearby; nothing while outmatched. Every tick, with sight of
+    // the room or without. Replaced the mini/guard/wolf paces and
+    // outhealed() (Dec 2026).
+    defend() {
+        defend(this);
     }
 
     // team.ts suppressInvaderCore: while an invader core stands in the farm

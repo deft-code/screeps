@@ -98,6 +98,9 @@ function legacyInit(room: Room) {
     }
 
     ratchet(room, 'hostiles', !!room.hostiles.length)
+    // The last tick an armed creep that is no keeper stood here (defense.ts:
+    // a room clear for a while may give its guards to a fight nearby).
+    if (_.any(room.hostiles, h => !h.keeper)) room.memory.armedAt = Game.time
     ratchet(room, 'assaulters', !!room.assaulters.length)
     ratchet(room, 'enemies', !!room.enemies.length)
 }

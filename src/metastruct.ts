@@ -22,6 +22,11 @@ declare global {
     interface FlagMemory {
         newer?: any
     }
+    interface RoomMemory {
+        // The ctrl link before the source links (ctrlLinkFirst; the console's
+        // ctrlLinkFirst(room) sets it). Unset: the stock link levels.
+        ctrlLinkFirst?: boolean
+    }
 }
 
 export function calcRole(name: string): string {
@@ -695,6 +700,7 @@ export class MetaManager {
             this.makeSite(STRUCTURE_EXTENSION) ||
             this.makeSite(STRUCTURE_STORAGE) ||
             this.makeSite(STRUCTURE_WALL) ||
+            this.clearCtrlLink(room) ||
             this.makeSite(STRUCTURE_LINK) ||
             this.makeSite(STRUCTURE_CONTAINER) ||
             this.makeSite(STRUCTURE_EXTRACTOR) ||
@@ -1360,6 +1366,44 @@ export class MetaManager {
         return false;
     }
 
+    // ctrlLinkFirst (Dec 2026): a source meta's link that stands although
+    // its plan moved past the room's RCL, while the ctrl link is planned at
+    // this RCL, is neither built nor sited, and the room is at its link
+    // cap. Left to makeSite, the ctrl link's refused site would have purge()
+    // destroy whichever link no meta plans at this RCL; this names the one
+    // link the switch means to give up, and nothing without the switch.
+    // `on` stands in for the switch (the console helper's dry run).
+    ctrlLinkVictim(room: Room, on = ctrlLinkFirstOn(this.name)): StructureLink | null {
+        if (!on) return null;
+        const rcl = Number(roomLevel(room));
+        const lvls = linkLevels(this.name, on);
+        if (Number(lvls.ctrl) > rcl) return null;
+        const ctrlXY = this.getMeta("ctrl")?.getSite(STRUCTURE_LINK);
+        if (ctrlXY === null || ctrlXY === undefined) return null;
+        const links = room.findStructs(STRUCTURE_LINK) as StructureLink[];
+        if (_.any(links, l => l.pos.xy === ctrlXY)) return null;
+        const sites = room.find(FIND_MY_CONSTRUCTION_SITES, { filter: s => s.structureType === STRUCTURE_LINK });
+        if (_.any(sites, s => s.pos.xy === ctrlXY)) return null;
+        if (links.length + sites.length < (CONTROLLER_STRUCTURES[STRUCTURE_LINK][rcl] || 0)) return null;
+        // bsrc's link is planned later than asrc's, so it goes first.
+        for (const role of ["bsrc", "asrc"]) {
+            const meta = this.getMeta(role);
+            if (!meta || Number(role === "bsrc" ? lvls.bsrc : lvls.asrc) <= rcl) continue;
+            const link = _.find(links, l => meta.hasAny(STRUCTURE_LINK, l.pos.xy));
+            if (link) return link;
+        }
+        return null;
+    }
+
+    // Destroy ctrlLinkVictim's link, so the ctrl link's site fits next tick.
+    clearCtrlLink(room: Room): boolean {
+        if (!ctrlLinkFirstOn(this.name) || this.hostileHold(room, STRUCTURE_LINK)) return false;
+        const victim = this.ctrlLinkVictim(room);
+        if (!victim) return false;
+        room.log("ctrlLinkFirst: destroying the source link at", victim.pos.x, victim.pos.y, "to make room for the ctrl link");
+        return this.removeDestroy(victim);
+    }
+
     removeDestroy(s: Structure | ConstructionSite) {
         s.room?.visual.line(25, 25, s.pos.x, s.pos.y, { color: "red" });
         if (s instanceof ConstructionSite) {
@@ -1732,6 +1776,14 @@ export class MetaStructure {
         return false;
     }
 
+    // Put this meta's links (and what retires with them) at the levels of
+    // the room's ctrlLinkFirst switch, `on` standing in for it when given.
+    // What moved, as text; with `dry` nothing is changed. Only the metas
+    // with links (asrc, bsrc, ctrl) say anything.
+    relevelLinks(dry: boolean, on?: boolean): string[] {
+        return [];
+    }
+
     // Clear one retired tile: remove a planned site, or destroy a planned
     // structure that would not decay on its own. Roads, containers and
     // ramparts are left to decay once nothing repairs them (calcStructHits
@@ -2090,6 +2142,46 @@ export function replanMetas(room: string, prefix: string): string {
     return out.join(", ") || `${room}: no meta named ${prefix}*`;
 }
 
+// Console: the ctrlLinkFirst experiment for a room (Memory.rooms[x].
+// ctrlLinkFirst): with it the RCL5 links are the hub's and the ctrl
+// meta's, asrc's waits for RCL6 and bsrc's for RCL7 (linkLevels). Sets or
+// clears the switch and moves the saved metas' link levels (and the ctrl
+// container's retirement) to match, no replanning by flags; says what
+// moved and which standing link goes. `dry` only says it.
+//   ctrlLinkFirst('E6N7'); ctrlLinkFirst('E6N7', false); ctrlLinkFirst('E6N7', true, true)
+export function ctrlLinkFirst(roomName: string, on = true, dry = false): string {
+    const man = getMetaManager(roomName);
+    if (!dry) {
+        const mem = Memory.rooms[roomName] || (Memory.rooms[roomName] = {} as RoomMemory);
+        if (on) mem.ctrlLinkFirst = true;
+        else delete mem.ctrlLinkFirst;
+    }
+    const out: string[] = [];
+    for (const meta of man.metas) out.push(...meta.relevelLinks(dry, on));
+    if (!dry && out.length) man.save();
+    const room = Game.rooms[roomName];
+    if (room) {
+        const rcl = Number(roomLevel(room));
+        const victim = man.ctrlLinkVictim(room, on);
+        if (victim) {
+            out.push(`${dry ? "would destroy" : "destroys"} the link at ${victim.pos.x},${victim.pos.y} so the ctrl link fits`);
+        } else if (!on) {
+            // Off again: a link planned past the RCL now is removed by
+            // purge() once another link's site is refused at the cap.
+            const lvls = linkLevels(roomName, false);
+            for (const role of ["asrc", "bsrc", "ctrl"] as (keyof LinkLevels)[]) {
+                const xy = man.getMeta(role)?.getSite(STRUCTURE_LINK);
+                if (xy === null || xy === undefined || Number(lvls[role]) <= rcl) continue;
+                const stands = _.any(room.findStructs(STRUCTURE_LINK), l => l.pos.xy === xy);
+                if (stands) out.push(`${role}'s link at ${fromXY(xy, roomName)} is planned at RCL${lvls[role]}: purged when a link site meets the cap`);
+            }
+        }
+    } else {
+        out.push("no vision: nothing checked against the standing links");
+    }
+    return `${roomName} ctrlLinkFirst ${on ? "on" : "off"}${dry ? " (dry)" : ""}: ${out.join("; ") || "nothing to change"}`;
+}
+
 // Where asrc/bsrc and ctrl path to: the saved storage site, else the child's
 // parent (genesis) flag, so a fresh room plans in one YELLOW pass with the
 // genesis flag standing in for the storage. MetaManager.trafficOrigin is the
@@ -2384,13 +2476,57 @@ const kSrcContainerFreeLevel = 3;
 // RCL6, where it outranks the ctrl link by meta priority (103 over 0), so a
 // room without a bsrc gives ctrl the third link instead. Before Oct 2026
 // asrc and bsrc both took the RCL5 pair and the hub waited.
-const kSrcLinkLevel: PlanLevel = 5;
-const kBsrcLinkLevel: PlanLevel = 6;
+//
+// A room with Memory.rooms[x].ctrlLinkFirst (the console's ctrlLinkFirst,
+// Dec 2026, an experiment) gives the RCL5 pair to the hub and the ctrl
+// meta instead, so the upgraders draw beside the controller from RCL5 on;
+// asrc's link waits for RCL6 and bsrc's for RCL7. The sources mine into
+// their containers meanwhile, as below RCL5.
+interface LinkLevels {
+    asrc: PlanLevel
+    bsrc: PlanLevel
+    ctrl: PlanLevel
+}
+const kLinkLevels: LinkLevels = { asrc: 5, bsrc: 6, ctrl: 6 };
+const kCtrlFirstLevels: LinkLevels = { asrc: 6, bsrc: 7, ctrl: 5 };
+// Every level a link of these metas was ever planned at (migrations).
+const kAnyLinkLevels: PlanLevel[] = [5, 6, 7];
+
+export function ctrlLinkFirstOn(roomName: string): boolean {
+    return !!Memory.rooms[roomName]?.ctrlLinkFirst;
+}
+
+export function linkLevels(roomName: string, on = ctrlLinkFirstOn(roomName)): LinkLevels {
+    return on ? kCtrlFirstLevels : kLinkLevels;
+}
+
+// Move every link this meta plans to `to`, whatever level it was saved
+// at. The changes as text, for the log; none when it already matches.
+function relevelStructs(meta: MetaStructure, stype: BuildableStructureConstant, to: PlanLevel, dry: boolean): string[] {
+    const lvls = meta.mem.structs[stype];
+    if (!lvls) return [];
+    const out: string[] = [];
+    for (const from of kAnyLinkLevels) {
+        if (Number(from) === Number(to) || !lvls[from]) continue;
+        out.push(`${meta.name} ${stype} RCL${from}->RCL${to}`);
+        if (dry) continue;
+        lvls[to] = [...(lvls[to] || []), ...lvls[from]!];
+        delete lvls[from];
+    }
+    return out;
+}
 
 @registerMeta
 class Meta_asrc extends MetaStructure {
-    // The level the link is planned at; Meta_bsrc raises it.
-    static linkLevel: PlanLevel = kSrcLinkLevel;
+    // The level the link is planned at in this room (bsrc's is later).
+    static linkLevel(roomName: string, role: string, on?: boolean): PlanLevel {
+        const lvls = linkLevels(roomName, on);
+        return role === "bsrc" ? lvls.bsrc : lvls.asrc;
+    }
+
+    relevelLinks(dry: boolean, on?: boolean): string[] {
+        return relevelStructs(this, STRUCTURE_LINK, Meta_asrc.linkLevel(this.manager.name, this.role, on), dry);
+    }
 
     static plan(f: FlagExtra, man: MetaManager) {
         const storep = storageOrParent(f, man);
@@ -2464,7 +2600,7 @@ class Meta_asrc extends MetaStructure {
             }
         }
         f.log("link", linkp);
-        addMemStruct(mem, STRUCTURE_LINK, this.linkLevel, linkp.xy);
+        addMemStruct(mem, STRUCTURE_LINK, Meta_asrc.linkLevel(man.name, calcRole(mem.name)), linkp.xy);
         for (const ep of adj) {
             if (ep.isEqualTo(linkp)) continue;
             addMemStruct(mem, STRUCTURE_EXTENSION, kSrcExtensionLevel, ep.xy);
@@ -2490,10 +2626,9 @@ class Meta_asrc extends MetaStructure {
         };
         move(STRUCTURE_EXTENSION, 2, kSrcExtensionLevel);
         move(STRUCTURE_CONTAINER, 3, kSrcContainerLevel);
-        // The link follows the class's level (bsrc's moved to RCL6, Oct 2026).
-        const linkLevel = (this.constructor as typeof Meta_asrc).linkLevel;
-        move(STRUCTURE_LINK, kSrcLinkLevel, linkLevel);
-        move(STRUCTURE_LINK, kBsrcLinkLevel, linkLevel);
+        // The link follows the room's level (bsrc's moved to RCL6, Oct
+        // 2026; ctrlLinkFirst rooms, Dec 2026).
+        if (this.relevelLinks(false).length) changed = true;
         return changed;
     }
 
@@ -2559,7 +2694,6 @@ class Meta_asrc extends MetaStructure {
 
 @registerMeta
 class Meta_bsrc extends Meta_asrc {
-    static linkLevel: PlanLevel = kBsrcLinkLevel;
 }
 
 // Minerals need an extractor on the mineral tile (RCL6) and something to
@@ -2650,11 +2784,29 @@ const kCtrlContainerLevel: PlanLevel = 2;
 // to the asrc and hub metas; the ctrl link is planned at RCL6 like bsrc's and
 // loses to it by priority, so it is built at RCL6 only in a room without a
 // bsrc, else at RCL7 (four links). The container is retired at this level,
-// then decays unrepaired.
-const kCtrlLinkLevel: PlanLevel = 6;
+// then decays unrepaired. A ctrlLinkFirst room plans it at RCL5 instead
+// (linkLevels), ahead of the source links.
 
 @registerMeta
 class Meta_ctrl extends MetaStructure {
+    // Link and container retirement levels in this room.
+    relevelLinks(dry: boolean, on?: boolean): string[] {
+        const to = linkLevels(this.manager.name, on).ctrl;
+        const out = relevelStructs(this, STRUCTURE_LINK, to, dry);
+        const spot = this.myspot;
+        const at = spot ? this.mem.retire?.[spot] : undefined;
+        if (at !== undefined && at !== Number(to)) {
+            out.push(`${this.name} container retired at RCL${at}->RCL${to}`);
+            if (!dry) addMemRetire(this.mem, spot, Number(to));
+        }
+        return out;
+    }
+
+    // The tile of the planned link, or null (the RED plan has none).
+    linkXY(): number | null {
+        return this.getSite(STRUCTURE_LINK);
+    }
+
     static plan(f: FlagExtra, man: MetaManager) {
         const p = storageOrParent(f, man);
         if (!p) return null;
@@ -2693,8 +2845,9 @@ class Meta_ctrl extends MetaStructure {
             f.log("no free tile beside the ctrl spot for its link", fromXY(spot, man.name));
             return null;
         }
-        addMemStruct(mem, STRUCTURE_LINK, kCtrlLinkLevel, link);
-        Meta_ctrl.addContainer(mem);
+        const level = linkLevels(man.name).ctrl;
+        addMemStruct(mem, STRUCTURE_LINK, level, link);
+        Meta_ctrl.addContainer(mem, true, level);
         return new this(mem, man);
     }
 
@@ -2738,30 +2891,27 @@ class Meta_ctrl extends MetaStructure {
     // built (not when `retire` is false: the RED no-link plan keeps it);
     // being a container it then decays rather than being destroyed.
     // Replaces role.ctrl.js structAtSpot.
-    static addContainer(mem: MetaMem, retire = true) {
+    static addContainer(mem: MetaMem, retire = true, level: PlanLevel = kLinkLevels.ctrl) {
         const xy = mem.points[calcRole(mem.name)];
         addMemStruct(mem, STRUCTURE_CONTAINER, kCtrlContainerLevel, xy);
-        if (retire) addMemRetire(mem, xy, Number(kCtrlLinkLevel));
+        if (retire) addMemRetire(mem, xy, Number(level));
     }
 
-    // Metas planned before Sept 2026: move the link from RCL5 to kCtrlLinkLevel
-    // and add the retiring container.
+    // The link follows the room's level (moved from RCL5 to RCL6 in Sept
+    // 2026; ctrlLinkFirst rooms, Dec 2026); metas planned before Sept 2026
+    // get the retiring container.
     migrate(): boolean {
         let changed = false;
-        const links = this.mem.structs[STRUCTURE_LINK];
-        if (links && links[5] && !links[kCtrlLinkLevel as 6]) {
-            links[kCtrlLinkLevel as 6] = links[5];
-            delete links[5];
-            changed = true;
-        }
+        const level = linkLevels(this.manager.name).ctrl;
         if (!this.mem.structs[STRUCTURE_CONTAINER] && this.mem.points[calcRole(this.name)] !== undefined) {
-            Meta_ctrl.addContainer(this.mem);
+            Meta_ctrl.addContainer(this.mem, true, level);
             changed = true;
         }
+        if (this.relevelLinks(false).length) changed = true;
         // A link on a tile another meta plans (Rote's on the hub's road,
         // Wind's on its factory, Oct 2026): move it to a free tile beside
         // the spot (linkTile), as plan() would place it now.
-        const xys = this.mem.structs[STRUCTURE_LINK]?.[kCtrlLinkLevel as 6];
+        const xys = this.mem.structs[STRUCTURE_LINK]?.[level];
         const spot = this.myspot;
         if (xys?.length && spot && this.manager.claimants(xys[0], this.name).length) {
             const moved = Meta_ctrl.linkTile(this.manager, this.name, spot, null);

@@ -5,15 +5,17 @@ import { CreepRole } from "creep.role";
 import { EnemyCreep } from "creep.enemy";
 import { roomCenterPos } from "intel";
 import { atExit } from "Rewalker";
+import { kWolfDef } from "spawnold";
 
 // Port of role.wolf.js (2017 flag-team era) to the 2022 mission/job system.
 // A melee creep spawned near the mission room. It walks to the mission
 // room, kills whatever enemy creeps it meets on the way or in the room, then
 // tears down any invader core. Farm and Remote lay one through
-// paceJobs(Wolf, 1500) while a core stands (team.ts suppressInvaderCore) and
-// through paceJobs(Wolf, max(1500 - thostiles, 350)) once armed hostiles have
-// camped the room for 300 ticks (team.ts suppressWolf). Pup and Coyote
-// (job.pup.ts, job.coyote.ts) are this job with other bodies.
+// paceJobs(Wolf, 1500) while a core stands (team.ts suppressInvaderCore), and
+// sized ones (memory.size) through defense.ts against armed hostiles (Dec
+// 2026; before, one per max(1500 - thostiles, 350) ticks once they had
+// camped 300). Pup and Coyote (job.pup.ts, job.coyote.ts) are this job with
+// other bodies.
 //
 // A new target is picked from the mission room first, the room it was sent
 // to hold, whenever that room is in view (from the wolf itself or any other
@@ -74,6 +76,14 @@ export class Wolf extends JobRole {
         // available), so a drained room waits) up to level 25 (3250, 50 parts).
         // See docs/spawning.md "Body definitions". Offroad creep: spawns fine from
         // whatever spawns are nearest the mission room.
+        // An egg defense.ts sized (memory.size = ATTACK parts) gets that body,
+        // waits for a pool that holds it (JobRole.sizedSpawn) and queues with
+        // the guards (priority 7, from the next sort on).
+        const size = this.memory.size;
+        if (size) {
+            this.priority = 7;
+            return this.sizedSpawn(spawns, "close", kWolfDef, size);
+        }
         return this.closeSpawn(spawns, { body: "wolf" });
     }
 

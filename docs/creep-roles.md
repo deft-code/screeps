@@ -147,6 +147,21 @@ Spawned by `GlobalRespawn` -> `JobRole`/`JobCreep` -> these prototype methods:
 | `upgrader` | `Upgrader` | Task2 `start()` (no `roleUpgrader` call) | `job.upgrader.ts` | Surplus sink, laid while RCL < 8 and storage holds >= 100k energy (storage energy / 100k, so 150k = 1.5; the Hub's `reserve = n` replaces the 100k; at least one whatever the storage holds while a `Startup` of the room runs, `askUpgrader`, 14 Nov 2026, drawing from containers and piles while the storage is low; priority -1; only from a pool holding min(capacity, 4000), the body being sized from the energy on hand): `taskRecharge` from storage/links/containers, then `goUpgradeController`. `after`: `idleNom` + `idleRecharge`. In a room whose optboost config lists `upgrader` (Startup's `boost`, 13 Nov 2026) `optBoost` runs first: the pad's boost while over 1400 ticks to live and the lab is loaded for all its WORK; `taskRecharge` never draws on labs in such a room. `role.upgrader.ts` is the unported original. |
 | `asrc`, `bsrc` | `Srcer` | `roleAsrc`/`roleBsrc` | `role.src.ts` | Static miner on the meta spot (body level = the PWR_REGEN_SOURCE level its source runs under, `Srcer.regenLvl` / `regen.ts`: 6 WORK, 8 at level 1, 10 at level 2; the living one is not replaced for it): harvest, fill adjacent extensions/spawn, manage the source link mode (`src`/`dump`/`pause`), sip from container/link when recharging. `after`: idle build/repair. |
 
+In a room with `ctrlLinkFirst` (Dec 2026, docs/room-and-structures.md) the srcers have no link
+until RCL6 (asrc) or RCL7 (bsrc) and work as below RCL5: the container under them and the
+haulers (`mylink()` finds none, so nothing sets a link mode); the ctrl creep and the upgraders
+draw from the ctrl link beside the controller (`pickSource`, `taskRecharge`/`idleRecharge`),
+haulers leave the ctrl link alone while anything else holds energy, and the ctrlhauler is not
+laid for the retired ctrl container once the ctrl link stands (a living one recycles).
+
+Guards and wolves of the Farm family are sized by `defense.ts` (`memory.size` = the body level:
+RANGED_ATTACK parts for a guard, ATTACK + MOVE pairs for a wolf; `JobRole.sizedSpawn` waits for a
+pool that holds the whole body), and a guard or wolf of any mission may be taken over by a Farm,
+Remote or ClaimedRemote fighting within 3 rooms while it is idle in its own room (in sight, no enemy
+creep or invader core, no armed creep for 50 ticks)
+(`Mission.donateCreep`; it stays with the new mission, and retreats to that mission's home).
+No mini is laid against armed hostiles any more.
+
 Everything else with a `roleXxx` method is loaded but not spawned by any job.
 To bring one back, write a `Job*` class ([missions-and-jobs.md](missions-and-jobs.md)).
 

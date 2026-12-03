@@ -36,15 +36,15 @@ interface RemoteMemory extends MissionMemory {
 
 // Port of team.ts teamRemote to the mission system, in phases.
 // Phase 1: visibility (Scout) and a held reservation (Reserver), plus the
-// Farm suppression rules: Mini for any enemy, Guard and Wolf for armed
-// hostiles, Wolf for an invader core.
+// Farm defence: micro and pups for unarmed enemies, sized guards and wolves
+// for armed hostiles (defense.ts), Wolf for an invader core.
 // Phase 2: plans metas for the remote (container per source, full roads from
 // the home storage to each source, swamp-only roads to the controller) into the per-room
 // meta memory, tracks and draws them. ActiveStrat builds them in the unowned
 // rooms, ClaimedStrat in the home room.
 // Phase 3 (todo): harvester/paver/trucker.
 //
-// Extends Farm so the suppress* rules are shared, but run() and reserve() are
+// Extends Farm so the defence rules are shared, but run() and reserve() are
 // replaced: no farmers are laid, and the reservation is maintained rather than
 // only contested.
 //
@@ -81,17 +81,15 @@ export class Remote extends Farm {
             return "normal";
         }
 
+        // Armed hostiles (Farm.defend, defense.ts), sight or not.
+        this.defend();
         if (!this.room) {
             // No visibility: a scout parks in the room until a reserver arrives.
             this.nJobs(Scout, 1);
         } else {
-            // All may lay an egg in the same tick, in team.ts teamRemote
-            // order; the two wolf rules share the wolf pace.
+            // All may lay an egg in the same tick.
             this.suppressMicro();
             this.suppressPup();
-            this.suppressMini();
-            this.suppressGuard();
-            this.suppressWolf();
             this.suppressInvaderCore();
             this.scavenge();
             this.reserve();

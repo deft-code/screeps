@@ -153,10 +153,23 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               spawn construction site (`homeReady`; Remote overrides it to true); with [spawn] every creep comes from that room only
                                                               (`getRoomName("spawn")`, read by `JobRole.stratSpawn` and `Scout.spawn`; idles `spawn-not-ready` while it has no spawn; Remote nulls it); paceNJobs(Farmer, n), n = source capacity / (2*avg farmer store), max 2 per spot;
                                                               Scout while the farm room is invisible;
-                                                              paceJobs(Mini, 1500) while memory.tenemies (any enemy creep seen; team.ts suppressMini);
-                                                              paceJobs(Guard, max(1500 - thostiles, 350)) once memory.thostiles >= 30 (100 until 2 Dec 2026; team.ts suppressGuard used 3); no mini, guard or wolf while the enemies in sight are an NPC Invader group healing 30+ a tick (outhealed, 2 Dec 2026);
-                                                              paceJobs(Wolf, max(1500 - thostiles, 350)) once memory.thostiles >= 300
-                                                              (armed hostiles seen 300 consecutive ticks; team.ts suppressWolf);
+                                                              defend() (defense.ts, Dec 2026; Remote, ClaimedRemote and GrowFarm run it too), every tick with sight of the room or without, against armed
+                                                              non-keeper creeps: an event runs from the first sighting until none for 50 ticks (200 while blind; then its unhatched eggs are purged,
+                                                              the level is back at 1, memory.def is dropped). threat = the armed creeps plus the healers with them (dps 30/ATTACK + 10/RANGED_ATTACK,
+                                                              heal 12/HEAL, boosts counted, total hits, count, all NPC or not), kept 200 ticks while blind; need = max(heal x 1.5 + hits / 150,
+                                                              dps x 0.75) x 1.5^(level-1). From thostiles >= 10, while the threat is there, one batch at a time: the guards, wolves, coyotes and pups
+                                                              of any mission on the room count first; then recruits: guards and wolves of other missions idle in their own room (in sight, no enemy
+                                                              creep or invader core, no armed creep for 50 ticks by Memory.rooms[x].armedAt from strat.init, no event of its mission's), within 3 rooms by route (routes.dist), TTL over 150 + 50 a room,
+                                                              over half hits, most damage first, handed over with Mission.donateCreep and kept; then eggs: up to 2 guards (10 dps a level), then
+                                                              wolves (30 a level, 2 at least), 4 new members at most, each min(what is short, the largest level its spawn pool builds) as memory.size (the egg
+                                                              waits for a pool that holds it, JobRole.sizedSpawn). A batch fails when every member is dead with the threat still there, or after
+                                                              300 ticks in the room without the threat's total hits going down: level + 1 (never one that failed this event), a new batch less the
+                                                              power alive. Outmatched (level 4 failed, or what is there, the recruits and the best eggs, guards then wolves or wolves only, cannot reach the need): nothing is laid until max(first sighting +
+                                                              1500, now + 300), unhatched sized eggs purged, one log line; the civilians keep waiting outside (holdOutside); after the hold the next
+                                                              sighting starts at level 1. Two missions on one room: the first to call defend() in a tick leads, the other only watches. Batch
+                                                              members by egg name, then creep id. status shows ` def:L2 need:110 have:80 [guard0 wolf1]`, ` def:outmatched until <tick>` or
+                                                              ` def:by <leader>`. Replaced (2 Dec 2026 rules): paceJobs(Mini, 1500) at 10 hostile ticks, paceJobs(Guard, max(1500 - thostiles, 350))
+                                                              from 30, paceJobs(Wolf, same) from 300, each at the pool's size, and none against an NPC group healing 30+ a tick (outhealed);
                                                               paceJobs(Wolf, 1500) while an invader core stands;
                                                               scavenge() (15 Nov 2026; Remote, ClaimedRemote and GrowFarm run it too): one Vulture
                                                               (job.vulture.ts) per 1500 ticks (paceCreeps) while the room is in sight, has no armed hostile
@@ -174,9 +187,9 @@ Process                      run(): Priority; kill()           (process.ts)
                                                               farm controller has one free tile; waits while the farm is invisible) and a storage built
                                                               or planned (RemotePlanner needs one); status shows `ecap:<n>/<need>`
          │   └─ Remote       @register  (ms.remote.ts)         "Remote <remote> <home> [spawn]"; port of team.ts teamRemote, phase 1. Extends Farm for
-                                                              the suppress* rules but replaces run() and reserve():
+                                                              the defence rules (defend) but replaces run() and reserve():
                                                               [spawn] as Farm: the only room its creeps spawn from (Harvester/Trucker.spawn honour it too); idles `spawn-not-ready` without a spawn there;
-                                                              Scout while invisible; Mini/Guard/Wolf against enemies, hostiles, an invader core; Farm's scavenge() (Vulture); reserve() is team.ts reserve():
+                                                              Scout while invisible; defend() (Farm's, defense.ts) against armed hostiles, sight or not; Micro/Pup/Coyote against unarmed enemies; Wolf against an invader core; Farm's scavenge() (Vulture); reserve() is team.ts reserve():
                                                               paceJobs(Reserver, 225), 450 once our reservation > 450 ticks, none above 1000, never faster than 500 / free tiles around the controller,
                                                               none while hostiles are present or the controller is owned (the Reserver job attacks
                                                               a foreign reservation itself), and none until a live harvester of the mission stands in the
@@ -486,8 +499,8 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          ├─ Hub     @register              (job.hub.ts)    needs storage + meta 'hub' spot
          ├─ Hauler  @register  priority 9  (job.hauler.ts) energy = min(2500, ecap/2)
          ├─ CtrlHauler @register priority -1 (job.ctrlhauler.ts) storage -> Meta_ctrl container shuttle; body 'hauler' (<= 1500 energy, local);
-         │                                                 want(mission) = 1 only while storage energy >= 100k, the ctrl container exists and is empty,
-         │                                                 and the mission's ctrl creep is empty (else 0); after() idleNom
+         │                                                 want(mission) = 1 only while storage energy >= 100k, the ctrl container exists, is not retired (its meta's retire level, the ctrl link's, with that link built) and is empty,
+         │                                                 and the mission's ctrl creep is empty (else 0); with the container gone or retired a living one hands its load back to the storage and recycles; after() idleNom
          ├─ Spawnminer @register           (job.spawnminer.ts) the WORK/CARRY miner of a Meta_spawnsrc (metaboot.ts), no MOVE: the meta's spawn hatches it onto the meta's spot (spawnDirections) beside the source, the spawn, the tower and the meta's extensions;
          │                                                 body by energy (2W 2C at 300, 5W 1C at 550, 6W 4C from 800); renews itself at the spawn; fills spawn, extensions, tower (one transfer a tick); harvests, the overflow landing in the container under it; builds that container and our sites beside it;
          │                                                 Hub calls Spawnminer.keep(mission, room) every tick: an egg while there is no miner (unless a harvester of ours on the spot out-mines what the room affords), one more when the capacity affords a bigger body (the egg waits for the whole body);
@@ -518,12 +531,12 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 askUpgrader(room, by[, false]) / upgraderAsker(room): another mission's ask for one whatever the storage holds (Hub.nUpgraders, 50-tick TTL);
          │                                                 laid only from a full pool (energyAvailable >= min(capacity, 4000)) at priority -1; recharges from storage, containers, links and piles, never spawns or extensions
          ├─ Farmer  @register              (job.farmer.ts) port of role.farmer.ts; Task2 start() calls legacy task* helpers
-         ├─ Wolf    @register              (job.wolf.ts)   port of role.wolf.ts; Task2 @task fight/retreat, body 'wolf' via "close"; fight() closes on its target, creep or structure, with moveChase;
+         ├─ Wolf    @register              (job.wolf.ts)   port of role.wolf.ts; Task2 @task fight/retreat, body 'wolf' via "close" (an egg with memory.size: that many ATTACK + MOVE, priority 7, waiting for a pool that holds it, JobRole.sizedSpawn; defense.ts); fight() closes on its target, creep or structure, with moveChase;
          │                                                 pickTarget(): armed hostiles, then an invader core, then any enemy creep (never Source Keepers), from the mission room first while it is in view
          │                                                 (from anywhere) and only then from the room the wolf is in; a target in another room is walked to with moveChase (a creep is tracked so
          │                                                 pursue() follows it if it leaves); with no target it pursues lastTarget (the creep it last fought: to it while visible, else to where it was last
          │                                                 seen and over the exit it left by), then walks to the mission room and holds near the centre
-         ├─ Guard   @register              (job.guard.ts)  port of role.guard.ts; Task2 @task hunt/duel/healCreep/retreat, kites melees via idleFlee;
+         ├─ Guard   @register              (job.guard.ts)  port of role.guard.ts; Task2 @task hunt/duel/healCreep/retreat, kites melees via idleFlee; an egg with memory.size gets the 'guard' body at that level (size RANGED_ATTACK; JobRole.sizedSpawn; defense.ts);
          │                                                 picks its fight in the arena (the mission room while visible from anywhere, else its own room; Source Keepers are never targets, arenaEnemies/arenaMelees/potshots, so SkFarm's guards work in a keeper room): without vision it walks to the room first, with vision it heads straight for its target from wherever it is and only walks to the room when nothing there needs it;
          │                                                 engage() shoots and closes to range 2 (3 on a melee target, since kite backs off at 2; 2 while that melee is fatigued, for the 10 damage instead of 4); an unarmed target (no active ATTACK or RANGED_ATTACK) is chased with moveChase instead, to range 1 and then a step at it every tick; pickEnemy(): the closest enemy, but civilians are left out (and a hunted civilian dropped) while a disarmed fighter is present (not hostile, body built with ATTACK, RANGED_ATTACK or HEAL); order with no melee about: armed enemies and disarmed fighters, then healing a hurt friendly (healCreep, dropped when a fighter shows up; pickHurt and after() heal our fighters with ATTACK or RANGED_ATTACK parts before civilians, heal.ts healPick), then civilians (dropped for a hurt friendly);
          │                                                 with nothing to do hold() drifts to within 3 of the room centre (RoomIntel.centerPos), but only after 3 idle ticks

@@ -26,6 +26,14 @@ export function randomResource(resources: GenericStore): ResourceConstant {
   return _.sample(_.filter(recs, r => r !== RESOURCE_ENERGY));
 }
 
+// The link that feeds the upgraders: a 'sink' link within 4 of the
+// controller (struct.link.ts makeCache's own test for it). Other sink links
+// (an extension field's, a balancing hub link) stay open to the haulers.
+function isCtrlLink(l: Link): boolean {
+  const ctrl = l.room.controller;
+  return l.mode === Mode.sink && !!ctrl && l.pos.inRangeTo(ctrl, 4);
+}
+
 @injecter(Creep)
 export class CreepCarry extends CreepMove {
   idleTransferAny() {
@@ -245,7 +253,9 @@ export class CreepCarry extends CreepMove {
     return false
   }
 
-  idleRecharge() {
+  // noSink leaves out the ctrl link (isCtrlLink): a hauler refilling the
+  // pool must not take back what the hub link sent the upgraders.
+  idleRecharge(opts: { noSink?: boolean } = {}) {
     if (!this.intents.canWithdraw()) return false;
     if (this.intents.canMove() && this.store.getFreeCapacity() < this.store.energy) return false;
 
@@ -284,6 +294,9 @@ export class CreepCarry extends CreepMove {
           // As taskRechargeLimit: only a terminal's spare energy.
           if ((s as StructureTerminal).energySpare() && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
           break;
+        case STRUCTURE_LINK:
+          if (!(opts.noSink && isCtrlLink(s as Link)) && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
+          break;
         default:
           if (isStoreStruct(s) && s.store.energy) return this.idleWithdraw(s, RESOURCE_ENERGY);
           break;
@@ -292,8 +305,9 @@ export class CreepCarry extends CreepMove {
     return false
   }
 
-  // noSink leaves out 'sink' containers (upgrader buffers); callers that
-  // must never starve pass it first and fall back to a plain call.
+  // noSink leaves out 'sink' containers (upgrader buffers) and the ctrl link
+  // (isCtrlLink, Dec 2026); callers that must never starve pass it first
+  // and fall back to a plain call.
   taskRechargeLimit(limit: number, opts: { noSink?: boolean } = {}) {
     this.dlog(`recharge ${limit}`, opts.noSink ? 'noSink' : '')
 
@@ -322,6 +336,7 @@ export class CreepCarry extends CreepMove {
       ) as XferStruct[],
       s => isStoreStruct(s) && s.store.energy >= limit &&
         !(opts.noSink && s.structureType === STRUCTURE_CONTAINER && s.mode === 'sink') &&
+        !(opts.noSink && s.structureType === STRUCTURE_LINK && isCtrlLink(s as Link)) &&
         // A room with a boost pad (optboost.ts, Nov 2026): its labs' energy
         // is the boost's, the Chemist's to keep.
         !(s.structureType === STRUCTURE_LAB && Memory.rooms[this.room.name]?.optboost) &&

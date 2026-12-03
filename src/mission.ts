@@ -1,6 +1,7 @@
 import { Service, Priority} from "process";
 import * as debug from "debug";
 import { getMyCreep, MyCreep, unget } from "mycreep";
+import type { DefenseMem } from "defense";
 
 
 declare global {
@@ -41,6 +42,8 @@ export interface MissionMemory {
     guard?: { [room: string]: [string, number] }
     // Bulldoze: tiles to clear as [xy, roomName], the first is the destination.
     doze?: [number, string][]
+    // The Farm family: the remote defence state (defense.ts).
+    def?: DefenseMem
 }
 
 // Ensure missions is here on a clean memory first boot.
@@ -193,6 +196,8 @@ export abstract class Mission extends Service {
         if (this.memory.when) {
             other.memory.when = _.assign(other.memory.when || {}, this.memory.when);
         }
+        // A defence event under way goes with the creeps fighting it.
+        if (this.memory.def && !other.memory.def) other.memory.def = this.memory.def;
         // The children follow the mission to its new name.
         for (const child in Memory.missions) {
             if (Memory.missions[child].parent === this.name) Memory.missions[child].parent = cmd;

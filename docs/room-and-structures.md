@@ -77,10 +77,25 @@ override -> per-room cache computed by `makeCache` (metastruct `getLinkMode`,
 then proximity: source -> `src`, storage/terminal -> `hub`, controller -> `sink`,
 edge -> `dump`, else `sink`). `runLinks`: dump links empty into any sink/hub;
 `hub`/`src` links send to a non-same-mode sink in multiples of 33 (loss
-compensation); full `src` links send anywhere. `storageBalance(storage,
+compensation); full `src` links send anywhere. A hub link sends to the
+ctrl link (`sink`) whenever it has 33 or more; the hub creep fills the hub
+link from the storage while a sink has over 200 free (`hubNeed`), so a room
+whose only links are the hub's and the ctrl's (`ctrlLinkFirst`, below) feeds
+the controller from the storage. Haulers leave the ctrl link (a `sink`
+within 4 of the controller) alone while anything else has energy (`taskRecharge({noSink})`, `idleRecharge({noSink})`,
+Dec 2026); upgraders take from the nearest store, the ctrl link included,
+and the ctrl creep from the stores beside its spot. `storageBalance(storage,
 terminal)` and `hubNeed(room)` drive the hub creep. `balanceSplit` (called
 from nowhere live) flips hub links to move energy between storage and
 terminal. Visuals: mode glyph and a cooldown arc on each link.
+
+Which link is built when is the metas' plan (docs/metastruct.md): hub and
+asrc at RCL5, bsrc (or ctrl, in a room without bsrc) at RCL6, ctrl at RCL7.
+`ctrlLinkFirst(room)` (Dec 2026, an experiment, `Memory.rooms[x].ctrlLinkFirst`)
+moves the ctrl link to RCL5, asrc's to RCL6 and bsrc's to RCL7. A send costs
+the sender a cooldown of one tick per tile of range and loses 3%: 800 sent
+over 21 tiles is 776 delivered per 21 ticks, about 37 energy a tick, the most
+one hub link feeds a ctrl link that far away.
 
 ## Labs (`src/struct.lab.ts`, `src/labplan.ts`)
 

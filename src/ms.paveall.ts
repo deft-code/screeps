@@ -16,7 +16,7 @@ const kBusyTiles = 20;
 const kMaxPavers = 2;
 // Armed hostiles seen in the room for this many consecutive ticks
 // (Memory.rooms[x].thostiles, ratcheted by strat.init for every visible
-// room) draw a guard at Farm.suppressGuard's cadence, one per
+// room) draw a guard at the cadence Farm used until Dec 2026 (now defense.ts), one per
 // max(kGuardPace - thostiles, kGuardMinPace) ticks; a road room is only
 // ever an unowned room on the way to a remote, where the Remote guards the
 // farm but nobody guarded the pavers (27 Oct 2026). No paver eggs while
@@ -129,7 +129,7 @@ export class PaveAll extends Mission {
         return "normal";
     }
 
-    // Farm.suppressGuard for a road room: a guard once armed hostiles have
+    // Farm's old suppressGuard for a road room: a guard once armed hostiles have
     // stayed kGuardHostileTicks, sooner the longer they stay.
     guard() {
         const t = Game.rooms[this.roomName]?.memory.thostiles || 0;

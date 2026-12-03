@@ -13,7 +13,7 @@ import type { AverseSpec } from "Rewalker";
 const kEvacAverse: AverseSpec = Object.freeze({ keepers: false });
 // A civilian holds outside a mission room it cannot see for this long after
 // an armed creep was last seen there (Memory.rooms[x].armedSeen).
-const kBlindHold = 200;
+export const kBlindHold = 200;
 
 declare global {
     interface RoomMemory {

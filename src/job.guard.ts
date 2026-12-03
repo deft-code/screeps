@@ -4,6 +4,7 @@ import { fighterWalk } from "mybasecreep";
 import { CreepMove } from "creep.move";
 import { roomCenterPos } from "intel";
 import { healIdle } from "heal";
+import { kGuardDef } from "spawnold";
 
 // Port of role.guard.js (2017 flag-team era) to the 2022 mission/job system.
 // A ranged skirmisher with a heal part, spawned in the mission's "home" room.
@@ -13,9 +14,11 @@ import { healIdle } from "heal";
 // is made from wherever the guard stands, so it walks straight at its target
 // instead of to the room centre first; without vision it walks to the room.
 // With no enemies it heals hurt friendlies and holds near the room centre.
-// Farm and Remote lay one through
-// paceJobs(Guard, max(1500 - thostiles, 350)) once armed hostiles have been
-// seen for 30 consecutive ticks (100 until 2 Dec 2026; team.ts suppressGuard was 3).
+// The Farm family (Farm, GrowFarm, Remote, ClaimedRemote) lays guards sized
+// to the threat through defense.ts (Dec 2026; before, one per max(1500 -
+// thostiles, 350) ticks at whatever size the pool afforded), and may take
+// over another mission's idle guard (recruit). SkFarm, Startup and PaveAll
+// still lay theirs at the pool's size.
 
 // role.guard.js idleRetreat(TOUGH, RANGED_ATTACK): go home once this many
 // hits are lost, unless more than half alive with one of those parts active.
@@ -68,6 +71,10 @@ export class Guard extends JobRole {
         //   level 12: 12T 25M 12RA H       50 parts, 3420 (the part cap)
         // Sorted TOUGH first, then every MOVE (movesFirst), RANGED_ATTACK, HEAL
         // last: damage costs speed only once the weapons are already gone.
+        // An egg defense.ts sized (memory.size = level) gets that level and
+        // waits for a pool that holds it (JobRole.sizedSpawn).
+        const size = this.memory.size;
+        if (size) return this.sizedSpawn(spawns, "remote", kGuardDef, size);
         return this.remoteSpawn(spawns, { body: "guard" });
     }
 
