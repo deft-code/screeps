@@ -56,6 +56,8 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 56270 | Pushed the sized, escalating, recruiting remote defence (`defense.ts`; no mini against armed hostiles) and the `ctrlLinkFirst` switch. Switched on for E6N7: the asrc link at 17,36 destroyed, the ctrl link sited at 36,27 (21 tiles from the hub link: about 37 energy a tick at most). Before: controller about 19 a tick with three or four upgraders |
 | 57163 | Ctrl link built; controller about 27 a tick over 56934-57281. The asrc container, with no link, filled to 2,000 by 57281 and spilled: haulers refilling the pool loaded at the storage three tiles away. From 57305 an empty hauler takes from a source container that fills it first (`taskDrainNear`) |
 | 57750 | The container was full again: with two haulers alive, one was walking 600 at a time to the retired ctrl container at 36,26 (70 ticks a round). From 57810 haulers leave a sink container with a link beside it alone; the asrc container fell from 2,000 to 1,400 by 57836 |
+| 57871 | First player creep seen near us: Davaned's unarmed one-MOVE scout `changeling_9` in E6N8 |
+| 59279 | Ctrl link, 2,116 ticks on: the controller averaged 27.4 a tick (29.9 over the first 1,000 with four upgraders, about 25 over the second with three), against about 19 before. The ctrl link is often empty: its 21 tiles cap it near 37 a tick. First event on the new defence (E5N7, 56934): a size 5 and a size 1 guard, nothing lost |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
