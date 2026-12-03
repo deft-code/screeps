@@ -48,6 +48,9 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 40650 | `GlobalRespawn` lays no startup once a storage stands: three 17-part startups took a tenth of a spawn 78-81% busy, with 184k banked and upgrader, ctrlhauler and farmer eggs waiting 300-400 ticks each |
 | 44675 | after the startups: no home egg waited over ~130 ticks since 42200 (300-400 before), four upgraders alive, spawn 74% busy |
 | 46400 | Invader in E7N6: the farmers (a `Farm`, not a `Remote`) mined on beside it. From 46425 a farmer on the farm walks home round it, one at home waits, one on the road turns back (`evacuate`, `holdOutside` in `Farmer.start`) |
+| 47126 | Invader in E5N7: mini lost, cleared by 47246 |
+| 47365 | Invader in E6N8: a reserver deep in the room was cut off and lost; the guard fought it |
+| 49641 | RCL5, storage at 289k. Extension field `extnb1_Port` at 12,28 (15 extensions, 11 of them allowed at RCL5) planned and committed at 49683 |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
