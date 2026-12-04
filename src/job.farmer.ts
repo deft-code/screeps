@@ -93,7 +93,15 @@ export class Farmer extends JobRole {
 
     deploy() {
         const c = this.cc;
-        return c.taskTransferResources() ||
+        // Energy goes to the storage once one stands: the nearest store
+        // (taskTransferEnergy) was the asrc container on the way in, which
+        // four farmers filled to 2000 in 70 ticks, stalling the miner on it
+        // until the haulers carried it on (E6N7, 3 Dec 2026).
+        const storage = c.room.storage;
+        const bank = storage?.my && c.store.energy &&
+            storage.store.getFreeCapacity(RESOURCE_ENERGY) >= c.store.energy;
+        return (bank && c.taskTransfer(storage, RESOURCE_ENERGY)) ||
+            c.taskTransferResources() ||
             c.taskBuildOrdered() ||
             c.taskRepairOrdered() ||
             c.goUpgradeController(c.room.controller);
