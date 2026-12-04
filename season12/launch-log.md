@@ -65,6 +65,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 81133 | The level 2 batch (three size 5 guards) gathered in E6N7, entered E5N7 within 35 ticks of each other from 81048 and killed both Invaders by 81133, all three at full hits. The lone healer drew a micro, a pup and a coyote egg from `suppress.ts`: guards now count toward its power |
 | 83480 | An Invader in E7N6 (82640) fell to one size 3 guard; two scouts lost. Controller 33.5 a tick on two upgraders (storage 183k). The asrc container filled to 2000 in 70 ticks from E7N6's farmers unloading at the nearest store; a farmer's energy now goes to the storage |
 | 85798 | An Invader came into E5N7 by the south exit (85715); harvester2 at the far source judged the home exit reachable by range (32 against the Invader's 38) and walked its road south-west into it. Since 85950 an exit counts only when no armed creep can be within 4 of any step of the planned walk by the time the creep is on it (`evacClear`); else another exit, else it holds. One size 5 guard cleared the room by 85908 |
+| 88879 | `GlobalRespawn` evolved into `Hub E6N7` by hand (RCL5, progress about 1.12M of 1.215M, storage 182k); all ten creeps moved over. Scheduled now: `Hub E6N7`, `Farm E7N6 E6N7`, `Remote E6N8 E6N7`, `Remote E5N7 E6N7` |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
