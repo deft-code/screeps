@@ -92,6 +92,8 @@ interface HubMemory extends MissionMemory {
     // unset = the stock rules (EnergyReserve for the ctrl size, kEnergyPer
     // per upgrader).
     reserve?: number
+    // RCL from which the room coasts (coast = n).
+    coast?: number
     // role (asrc/bsrc) -> Rewalker-costed walk from the nearest spawn.
     srcDist?: { [role: string]: SrcDist }
 }
@@ -341,6 +343,7 @@ export class Hub extends Mission {
     // for it (upgraderAsker: a running Startup of the room, Nov 2026).
     // Subclasses (Thorhub) override to lay none.
     nUpgraders(room: Room): number {
+        if (this.coasting(room)) return 0;
         const own = Math.max(Upgrader.want(room, this.memory.reserve), this.pileUpgraders(room));
         const asked = room.controller!.level < 8 && !!upgraderAsker(room.name);
         return asked ? Math.max(own, 1) : own;
@@ -356,6 +359,25 @@ export class Hub extends Mission {
     // upgrader per `reserve` energy in the storage.
     get reserve(): number | null {
         return this.memory.reserve ?? null;
+    }
+
+    // `coast = n` (console, persisted; null clears): from RCL n the room
+    // stops pushing its controller, whatever the storage holds and
+    // whatever `reserve` says: one RCL2-sized ctrl, no upgraders, no
+    // ctrlhaulers. The energy and the spawn time go elsewhere (E6N7 from
+    // RCL6, Dec 2026: to the second room and the remotes).
+    get coast(): number | null {
+        return this.memory.coast ?? null;
+    }
+
+    set coast(n: number | null) {
+        if (n === null || n === undefined) delete this.memory.coast;
+        else this.memory.coast = n;
+    }
+
+    coasting(room: Room): boolean {
+        const n = this.memory.coast;
+        return n !== undefined && !!room.controller && room.controller.level >= n;
     }
 
     set reserve(n: number | null) {
@@ -394,6 +416,7 @@ export class Hub extends Mission {
     // CtrlHaulers wanted: CtrlHauler.want (storage surplus, empty ctrl
     // container). Subclasses (Thorhub) override to lay none.
     nCtrlHaulers(): number {
+        if (this.room && this.coasting(this.room)) return 0;
         return CtrlHauler.want(this);
     }
 
@@ -402,6 +425,7 @@ export class Hub extends Mission {
     // RCL8). Subclasses (Thorhub) pin it small. With `reserve = n` the
     // storage rule is the mission's: small under n, full size from n up.
     ctrlCap(room: Room): number | null {
+        if (this.coasting(room)) return RCL2Energy;
         const reserve = this.memory.reserve;
         if (reserve === undefined) return null;
         if (!room.storage?.my || room.controller!.level > 7) return null;
@@ -446,7 +470,8 @@ export class Hub extends Mission {
             return super.status() + ` rcl:${lvl} no-spawn`;
         }
         const ctrls = room && room.meta.getSpots("ctrl").length > 1 ? ` ctrls:${this.nCtrls(room)}/${room.meta.getSpots("ctrl").length}` : "";
-        const reserve = this.memory.reserve !== undefined ? ` reserve:${this.memory.reserve}` : "";
+        const reserve = (this.memory.reserve !== undefined ? ` reserve:${this.memory.reserve}` : "")
+            + (this.memory.coast !== undefined ? ` coast:${this.memory.coast}${room && this.coasting(room) ? "(on)" : ""}` : "");
         const asker = room ? upgraderAsker(room.name) : null;
         const upg = asker ? ` upgrader:[${asker}]` : "";
         const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}${upg}${this.workerStatus(room)}` : "";

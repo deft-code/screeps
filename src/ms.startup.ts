@@ -130,6 +130,8 @@ export interface StartupMemory extends MissionMemory {
     creditFloor?: number
     // true: no automatic wind-down at RCL4 with a terminal (keep = true).
     keep?: boolean
+    // true: the lean crew (lean = true).
+    lean?: boolean
 }
 
 
@@ -337,9 +339,9 @@ export class Startup extends Mission implements HarvestMission {
             this.setPrebuild(false);
             this.clearLeftovers(room);
             if (!held && controller.level < this.pioneerRCL) this.paceNJobs(Pioneer, this.pioneers);
-            if (!held && controller.level < kHarvesterRCL) this.nJobs(Harvester, this.sourceMetas().length);
+            if (!held && controller.level < kHarvesterRCL && !this.lean) this.nJobs(Harvester, this.sourceMetas().length);
             if (!held) this.feedRoom();
-            if (!room.findStructs(STRUCTURE_TOWER).length) this.nJobs(Guard, 1);
+            if (!room.findStructs(STRUCTURE_TOWER).length && (!this.lean || room.enemies.length)) this.nJobs(Guard, 1);
             // One upgrader from the room's Hub whatever its storage holds.
             if (controller.level < 8) askUpgrader(room.name, this.name);
             this.runBoostPad(room);
@@ -521,7 +523,23 @@ export class Startup extends Mission implements HarvestMission {
     // Pioneers per lifetime below kDoneRCL: kPioneers, or `pioneers = n`
     // (persisted).
     get pioneers(): number {
-        return this.smem.pioneers ?? kPioneers;
+        return this.smem.pioneers ?? (this.lean ? 1 : kPioneers);
+    }
+
+    // `lean = true` (persisted; null or false = off): the crew for a home
+    // room with one busy spawn. One pioneer and one fedex (`pioneers = n`
+    // and `fedexes = n` still override), no harvesters, and a guard only
+    // while an enemy creep is in the room, not until its first tower.
+    // E6N7's lone spawn ran at 93% before the mission for E8N8 was
+    // scheduled (4 Dec 2026); two pioneers, two harvesters, a guard and
+    // the fedexes were more than a lifetime of it.
+    get lean(): boolean {
+        return !!this.smem.lean;
+    }
+
+    set lean(on: boolean) {
+        if (on) this.smem.lean = true;
+        else delete this.smem.lean;
     }
 
     set pioneers(n: number) {
@@ -657,13 +675,14 @@ export class Startup extends Mission implements HarvestMission {
         if (!storage) return null;
         const dest = room.storage;
         const fixed = this.smem.fedexes;
+        const most = this.lean ? 1 : Infinity;
         if (dest?.my) {
             if (storage.store.energy <= dest.store.energy) return null;
-            return this.paceNJobs(Fedex, fixed ?? kDefaultCount);
+            return this.paceNJobs(Fedex, fixed ?? Math.min(most, kDefaultCount));
         }
         if (storage.store.energy < kHomeFloor) return null;
         const n = this.fillConts().length ? this.hungryConts().length : this.pioneersHere();
-        return this.paceNJobs(Fedex, fixed ?? n);
+        return this.paceNJobs(Fedex, fixed ?? Math.min(most, n));
     }
 
     // The room has a working terminal of ours: shipments feed it.
@@ -1029,7 +1048,7 @@ export class Startup extends Mission implements HarvestMission {
         const store = dest?.my ? ` storage:${dest.store.energy}/${this.getRoom("home")?.storage?.store.energy ?? "-"}` : "";
         const fixed = this.room && this.fedTerminal(this.room) ? "/0(terminal)" : mem.fedexes === undefined ? "" : `/${mem.fedexes}`;
         const renews = this.renewPioneers ? "" : " renew:off";
-        const keep = mem.keep ? " keep" : "";
+        const keep = (mem.keep ? " keep" : "") + (mem.lean ? " lean" : "");
         const feed = ` pioneers:${this.pioneersHere()}/${this.pioneers}${renews} hungry:${this.hungryConts().length}/${this.fillConts().length}${store} fedexes:${this.roleCreeps("fedex").length}${fixed}`;
         const home = this.getRoom("home");
         const buy = home ? ` home:${roomEnergy(home)}/${this.homeFloor}${energyBuyStatus(home.name)}` : "";
