@@ -8,6 +8,7 @@ import * as debug from "debug";
 //
 //   scheduleService('Once Scout W27S9')     // args[1]=job class name, args[2]=mission room
 //   scheduleService('Once Toxic W25S5 3')   // optional args[3]=how many in turn (default 1)
+//   scheduleService('Once Pup E8N8 1 E6N7') // optional args[4]=the only room it spawns from
 //
 // An egg is laid whenever nothing of the job is alive (egg, hatchling or
 // creep) and fewer than count have been laid (memory.laid). Once the last one
@@ -32,6 +33,13 @@ export class Once extends Mission {
 
     get count(): number {
         return Math.max(1, Number(this.args[3]) || 1);
+    }
+
+    // args[4]: the only room the creep spawns from, for a job that reads
+    // the mission's "spawn" room (JobRole.stratSpawn, Scout, Pup).
+    getRoomName(alias = "") {
+        if (alias === "spawn") return this.args[4] || null;
+        return super.getRoomName(alias);
     }
 
     get omem(): OnceMemory {

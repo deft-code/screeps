@@ -17,7 +17,12 @@ export class Pup extends Wolf {
     static readonly body: BodyPartConstant[] = [ATTACK, MOVE];
 
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
-        const pool = closeSpawns(spawns, this.mission.roomName) as StructureSpawn[];
+        // A mission may pin the room it comes from (Once/Always args[4]):
+        // a young room's own spawn is nearest and has no energy to spare
+        // (E8N8, Dec 2026).
+        const pin = this.mission.getRoomName("spawn");
+        const from = pin ? spawns.filter(s => s.room.name === pin) : spawns;
+        const pool = closeSpawns(from, this.mission.roomName) as StructureSpawn[];
         const spawn = _.find(pool, s => !s.spawning) || _.first(pool);
         if (!spawn) return [null, []];
         return [spawn, Pup.body];
