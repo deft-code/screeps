@@ -172,13 +172,29 @@ function decoyed(m: Mission, next: string, tiles: number[]): boolean {
     });
 }
 
+// Any armed creep that is no keeper, NPC Invaders included, seen in `room`
+// (strat.init writes Memory.rooms[x].armedAt while the room is in sight):
+// within kArmedSeen ticks with the room in sight, kArmedBlind without.
+const kArmedSeen = 5;
+const kArmedBlind = 200;
+function armedNow(room: string): boolean {
+    const at = Memory.rooms[room]?.armedAt;
+    if (at === undefined) return false;
+    return Game.time - at <= (Game.rooms[room] ? kArmedSeen : kArmedBlind);
+}
+
 export function gated(m: Mission, pos: RoomPosition, dest: string): string | null {
     const guard = m.memory.guard;
     const here = pos.roomName;
-    if (!guard || here === dest) return null;
+    if (here === dest) return null;
     const route = defaultRewalker().getRoute(here, dest);
     const next = route[1];
-    const seen = next ? guard[next] : undefined;
+    // The watch below follows armed player creeps only. An NPC Invader in
+    // our own remote E6N8, the first room of the road to E8N8, killed a
+    // fedex that walked in during the raid (tick 106516, 4 Dec 2026): no
+    // decoy for those, the creep waits where it is until the room is clear.
+    if (next && armedNow(next) && !armedNow(here)) return next;
+    const seen = next && guard ? guard[next] : undefined;
     if (!seen) return null;
     // Never wait on the guard's own ground: in a room its player owns or
     // reserves the creep keeps running, whatever is ahead.
