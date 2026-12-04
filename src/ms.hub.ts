@@ -29,6 +29,9 @@ const kHaulerScale = 2000;
 // Energy in a source container from which the room gets one more hauler.
 const kSrcBacklog = 1500;
 const kMaxHaulers = 3;
+// Capacity from which the srcers are full size (5 WORK), and that size.
+const kSrcerCap = 550;
+const kSrcerWorks = 5;
 // A single energy pile this big on the floor earns an upgrader to burn it
 // (below RCL8), storage or not.
 const kPileUpgrade = 1500;
@@ -113,7 +116,8 @@ interface HubMemory extends MissionMemory {
 // one Worker, up to the RCL's cap (2, 3 at RCL7, 4 at RCL8) while there is
 // much to build or repair and the storage holds the energy (workerPlan); one Ctrl; one
 // Hub once the room has storage (Hub.spawn also waits for the 'hub' spot);
-// and one Chemist (job.chemist.ts) while the room has a terminal and a lab;
+// and one Chemist (job.chemist.ts) while the room has a terminal, a lab and
+// work for it (Chemist.want);
 // one Hubminer (job.hubminer.ts) while the Meta_min extractor stands on a
 // non-thorium mineral with something left in it (Hubminer.want), and its
 // Hubminecarts (job.hubminecart.ts): one while the mineral container holds
@@ -166,9 +170,15 @@ export class Hub extends Mission {
         // no bsrc, a room booted around a spawnsrc may have no asrc.
         const bsrc = !!room.meta.getMeta('bsrc');
         const asrc = !!room.meta.getMeta('asrc');
-        ecap >= 550 && ((bsrc && this.nCreeps('bsrc', this.nSrcers(room, 'bsrc'))) ||
-            (asrc && this.nCreeps('asrc', this.nSrcers(room, 'asrc')))) ||
-            this.nCreeps('hauler', this.nHaulers(room));
+        // Under 550 capacity a small drop miner per source, as
+        // GlobalRespawn lays them (youngSrcer); from 550 the full ones.
+        const srcer = ecap >= kSrcerCap
+            ? (bsrc && this.nCreeps('bsrc', this.nSrcers(room, 'bsrc'))) ||
+                (asrc && this.nCreeps('asrc', this.nSrcers(room, 'asrc')))
+            : (asrc && this.youngSrcer(room, 'asrc')) || (bsrc && this.youngSrcer(room, 'bsrc'));
+        srcer || this.nCreeps('hauler', this.nHaulers(room));
+        asrc && this.upsizeSrcer(room, 'asrc', ecap);
+        bsrc && this.upsizeSrcer(room, 'bsrc', ecap);
 
         // One worker, more while there is much to build or repair
         // (workerPlan). One is replaced as it dies (nJobs); several are a
@@ -198,6 +208,43 @@ export class Hub extends Mission {
 
         super.run();
         return "critical";
+    }
+
+    // Under kSrcerCap: one srcer of the role, replaced as it dies. None
+    // while another creep stands on its spot: a Startup of the room that is
+    // not `lean` keeps a Harvester there below RCL3 (ms.startup.ts), and a
+    // srcer for a held spot is spawn energy for a miner that cannot mine.
+    youngSrcer(room: Room, role: string) {
+        const spot = room.meta.getSpot(role);
+        const held = spot && _.any(spot.lookFor(LOOK_CREEPS), c => c.my && !_.startsWith(c.name, role));
+        return held ? null : this.nCreeps(role, 1);
+    }
+
+    // A srcer smaller than the room can now build (a young room's WORK
+    // WORK MOVE from 300 capacity, 5 WORK at 550) is replaced at once, from
+    // a full pool, and goes when the bigger one has hatched
+    // (GlobalRespawn.srcers' rule). E8N8 stood at 500 capacity with a spawn,
+    // four extensions and no miner on either source: the Hub laid srcers
+    // only from 550 (4 Dec 2026). Never between two of one size: nSrcers
+    // overlaps a srcer with its replacement on purpose.
+    upsizeSrcer(room: Room, role: string, ecap: number) {
+        const alive = _.filter(this.roleCreeps(role), c => c.c && !c.c.spawning);
+        if (!alive.length) return;
+        // The body as built: a srcer shot down to two live WORK is not small.
+        const works = (c: typeof alive[0]) => _.sum(c.c!.body, p => p.type === WORK ? 1 : 0);
+        const small = _.min(alive, works);
+        if (alive.length > 1) {
+            if (works(small) < works(_.max(alive, works)) && works(small) < kSrcerWorks) {
+                debug.log(this.name, "retiring small srcer", small.c!.name);
+                small.c!.suicide();
+            }
+            return;
+        }
+        if (this.hasEgg(role) || this.roleHatches(role).length) return;
+        const can = Math.min(kSrcerWorks, Math.floor((ecap - 50) / 100));
+        if (works(small) >= can || room.energyAvailable < ecap) return;
+        debug.log(this.name, "laying a bigger", role, works(small), "->", can);
+        this.layEgg(role);
     }
 
     // One srcer, plus the fraction of a lifetime its replacement needs to
@@ -474,7 +521,7 @@ export class Hub extends Mission {
             + (this.memory.coast !== undefined ? ` coast:${this.memory.coast}${room && this.coasting(room) ? "(on)" : ""}` : "");
         const asker = room ? upgraderAsker(room.name) : null;
         const upg = asker ? ` upgrader:[${asker}]` : "";
-        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}${upg}${this.workerStatus(room)}` : "";
+        const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}${upg}${this.workerStatus(room)}${Chemist.wantStatus(room)}` : "";
         return super.status() + ` rcl:${lvl === undefined ? "?" : lvl}` + haul;
     }
 }

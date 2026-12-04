@@ -522,7 +522,7 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 Hub/Thorhub lay nJobs(Hubminecart, Hubminecart.want(room)): 1 while the Meta_min container holds anything, 2 past half full;
          │                                                 empty: withdraw from that container; loaded: Chemist.deliver (a lab wanting it, else terminal, else storage); empty under
          │                                                 50 TTL, or with container and mineral both empty, it recycles at the nearest spawn
-         ├─ Chemist @register              (job.chemist.ts) pure Task2 port of role.chemist.ts (overrides start()); Hub mission only, Chemist.want(room) = 1 with a terminal and a lab;
+         ├─ Chemist @register              (job.chemist.ts) pure Task2 port of role.chemist.ts (overrides start()); Hub mission only, Chemist.want(room) = 1 with a terminal, a lab and work (Chemist.work, every 10 ticks: a boost claim, a lab to drain, a product lab to reap, a reaction whose inputs are both stocked at 5+ with an input lab to fill, ghodium for the nuker, 100+ stray non-energy in piles/tombstones/ruins, a startup room's terminal energy over its band), held 300 ticks after the last work seen, else 0;
          │                                                 body 'chemist' (10C/5M, local). Empty: @task drain a lab whose mineralDrain() says so, energy for a claimed boost lab under 1000 (1 Nov 2026), fetch a lab's planType (labWant: up to 800, 2400 boosting; claimed boost labs first, emptiest first, then reaction labs emptiest first)
          │                                                 from terminal then storage, fetch lab energy from the richer depot (> 5k), fetch G for the nuker, @task gather stray non-energy (nearest pile/tombstone/ruin/container; sets memory.stray), in a room off the standard market plan carry the terminal's energy over its band to the storage (terminal.energyBand: over 15k, down to 10k; as a gathered load), reap the fullest reaction lab holding 50+ of the room's current product (14 Nov 2026; memory.ripe holds the pick until it is emptied); loaded: @task fill the lab/nuker wanting it, else stash in terminal/storage (storage first for a gathered load)
          ├─ Upgrader @register priority -1, 0 once the egg is 300 ticks old, and then holding the pool from lower eggs while it fills (kStarved, spawnHold, 2 Dec 2026) (job.upgrader.ts) port of role.upgrader.ts; surplus sink: taskRecharge then goUpgradeController,
@@ -1019,7 +1019,7 @@ spot exists.
 ```
 if room invisible or controller not ours: paced log; super.run(); return "normal"
 if no creeps at all:              nJobs(Reboot, 1)
-(ecap >= 550 && (nCreeps('bsrc',1) || nCreeps('asrc',1))) || nCreeps('hauler', nHaulers())
+(ecap >= 550 ? nCreeps('bsrc',1) || nCreeps('asrc',1) : youngSrcer('asrc') || youngSrcer('bsrc')) || nCreeps('hauler', nHaulers()); upsizeSrcer per role (4 Dec 2026: small drop miners under 550, replaced as the capacity grows)
   # nHaulers = min(3, 1 + floor(max(0, dropped energy - 1000) / 2000)); constants at the top of ms.hub.ts
 nJobs(Worker, 1); nJobs(Ctrl, 1); if storage: nJobs(Hub, 1)
 nJobs(Upgrader, Upgrader.want(room)); nJobs(CtrlHauler, CtrlHauler.want(mission))

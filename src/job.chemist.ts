@@ -2,6 +2,17 @@ import { JobRole } from "job.role";
 import { register, taskbroken, Task2Ret } from "mycreep";
 import { kStandardPlan, planOf } from "marketcfg";
 
+// Chemist.want: the room is looked at this often, and a chemist stays wanted
+// this long after the last tick it had work (no egg flapping in and out).
+const kWantPace = 10;
+const kWantHold = 300;
+// Stray non-energy under this much (piles, tombstones, ruins) is not worth
+// laying a chemist for; a living one still gathers it.
+const kStrayWorth = 100;
+const kLoad = 500;
+// Per room: next check, last tick work was seen, what the work was.
+const wantCache = new Map<string, { next: number, busyAt: number, why: string }>();
+
 // A lab is filled up to this much of its planned mineral, and up to
 // kBoostFill while it is boosting. Both sit under the amounts at which
 // struct.lab's mineralDrain() wants the lab emptied again (900 and 2400).
@@ -37,7 +48,10 @@ function nonEnergy(store: StoreDefinition): ResourceConstant | undefined {
 }
 
 // Lab tender, the job-layer port of role.chemist.js. One per Hub room with a
-// terminal and a lab (Chemist.want). What each lab should hold is decided
+// terminal and a lab while it has work there (Chemist.want, Chemist.work:
+// a boost claim, a lab to drain or reap, a reaction whose inputs are
+// stocked, ghodium for the nuker, strays worth a trip, a startup room's
+// terminal energy; held 300 ticks after the last). What each lab should hold is decided
 // elsewhere: lab.planType, with mineralFill()/mineralDrain() as the
 // thresholds (struct.lab.js). Empty-handed, the first of:
 //
@@ -65,9 +79,68 @@ function nonEnergy(store: StoreDefinition): ResourceConstant | undefined {
 // storage first. One resource per trip, except when gathering.
 @register
 export class Chemist extends JobRole {
+    // How many Hub should keep: one while there is work a chemist would do
+    // (Chemist.work), held kWantHold ticks after the last work seen, else
+    // none. nJobs at 0 lays nothing; an egg already laid still hatches and a
+    // living chemist lives on (it waits by the terminal).
     static want(room: Room | null | undefined): number {
         if (!room?.controller?.my || !room.terminal?.my) return 0;
-        return room.findStructs(STRUCTURE_LAB).length ? 1 : 0;
+        if (!room.findStructs(STRUCTURE_LAB).length) return 0;
+        let e = wantCache.get(room.name);
+        if (!e || Game.time >= e.next) {
+            const why = Chemist.work(room);
+            e = { next: Game.time + kWantPace, busyAt: why ? Game.time : (e?.busyAt ?? -kWantHold), why: why || e?.why || "" };
+            wantCache.set(room.name, e);
+        }
+        return Game.time - e.busyAt < kWantHold ? 1 : 0;
+    }
+
+    // For Hub.status(): " chemist:1(drain)", " chemist:0(idle)"; "" where no
+    // chemist is ever laid.
+    static wantStatus(room: Room | null | undefined): string {
+        const e = room && wantCache.get(room.name);
+        if (!e) return "";
+        const n = Game.time - e.busyAt < kWantHold ? 1 : 0;
+        return ` chemist:${n}(${n ? e.why : "idle"})`;
+    }
+
+    // The first duty start() would find for a chemist in the room, as a
+    // short word, or null. Mirrors start()'s list, gated so a duty counts
+    // only when it can be done: a lab's mineral only while a depot holds
+    // it, a reaction's inputs only while both are stocked (depots and
+    // labs) at a reaction's worth. Any claimed boost lab counts (the pad,
+    // the worker boost, the wicks, the dozers: room.requestBoost).
+    static work(room: Room): string | null {
+        // runLabs makes the labs' memory; lab.memory throws without it.
+        if (!room.memory.labs) return null;
+        const labs = room.findStructs(STRUCTURE_LAB) as StructureLab[];
+        const depots = _.filter([room.terminal, room.storage], s => s && s.my) as Depot[];
+        const stock = (res: ResourceConstant) => _.sum(depots, d => d.store[res] || 0);
+        if (_.any(labs, l => !!l.boost)) return "boost";
+        if (_.any(labs, l => l.mineralType && l.mineralDrain())) return "drain";
+        const cur = room.memory.labs?.current as ResourceConstant | undefined;
+        if (_.any(labs, l => !l.boost && cur && l.planType === cur && l.mineralType === cur && (l.mineralAmount || 0) >= kHarvest)) return "reap";
+        if (cur) {
+            // The input labs: planned, not the product.
+            const inputs = labs.filter(l => l.planType && l.planType !== cur);
+            const have = (res: ResourceConstant) => stock(res) +
+                _.sum(inputs, l => l.mineralType === res ? l.mineralAmount || 0 : 0);
+            const runs = inputs.length > 0 && _.every(inputs, l => have(l.planType!) >= LAB_REACTION_AMOUNT);
+            if (runs && _.any(inputs, l => l.mineralFill() && stock(l.planType!) >= LAB_REACTION_AMOUNT)) return "react";
+        }
+        const nuker = _.first(room.findStructs(STRUCTURE_NUKER)) as StructureNuker | undefined;
+        if (nuker && nuker.store.getFreeCapacity(RESOURCE_GHODIUM) > 0 && stock(RESOURCE_GHODIUM) > 0) return "nuker";
+        if (room.storage?.my) {
+            const strays = _.sum(room.find(FIND_DROPPED_RESOURCES), r => r.resourceType !== RESOURCE_ENERGY ? r.amount : 0)
+                + _.sum(room.find(FIND_TOMBSTONES), t => t.store.getUsedCapacity() - t.store.energy)
+                + _.sum(room.find(FIND_RUINS), r => r.store.getUsedCapacity() - r.store.energy);
+            if (strays >= kStrayWorth) return "stray";
+        }
+        const term = room.terminal, stor = room.storage;
+        // Room for a whole load, as start() asks (the chemist body's 500).
+        if (term?.my && stor?.my && planOf(room.name) !== kStandardPlan && term.energyDrain() &&
+            stor.store.getFreeCapacity() >= kLoad) return "energy";
+        return null;
     }
 
     // spawnold's 'chemist' body: 10 CARRY, 5 MOVE.

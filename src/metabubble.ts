@@ -3,7 +3,7 @@ import {
     MAXHITS, MetaStructure, MetaManager, MetaMem, PlanLevel, addMemStruct, cleanMem, registerMeta,
 } from "metastruct";
 import { kOrigin } from "metatraffic";
-import { describeEntrance, edgeRange, entranceMiddle, entranceTiles, roomEntrances, roomExitTiles } from "entrances";
+import { describeEntrance, entranceMiddle, entranceTiles, roomEntrances, roomExitTiles } from "entrances";
 import { fromXY } from "Rewalker";
 
 // The bubble: a rampart shell around the whole base, planned from a
@@ -21,12 +21,19 @@ import { fromXY } from "Rewalker";
 //  walls count (the upkeep keeps those standing; a wall built by hand
 //  counts once an etc meta adopts it).
 //
-//  1. A structure within its reach of the room edge and of an exit tile
-//     has no room for a shell in front of it: it gets a rampart of its own
-//     (kRampartLevel) and leaves the list.
-//  2. So does one 1 or 2 tiles further from the edge, within its reach of a
-//     tile one step in from an exit. (A spawn that close at reach 5 is
-//     tried at kReach first, and keeps that reach when it fits.)
+//  1. A structure within its reach of an exit tile, or of an inner tile (a
+//     walkable tile one step in from an exit, where the engine builds
+//     nothing but roads and containers), has no room for a shell in front
+//     of it: it gets a rampart of its own (kRampartLevel) and leaves the
+//     list. (A spawn that close at reach 5 is tried at kReach first, and
+//     keeps that reach when it fits.)
+//  2. Its distance from the edge does not matter. The test used to ask for
+//     edge bands as well and missed a structure near the edge but diagonal
+//     to the exits: E8N8's lab spawn at 25,4 (4 from the edge, 5 from the
+//     inner tile 30,1, 6 from the exit 31,0) kept reach 5, and the shell
+//     ended on 30,1, a rampart that can never be built (Dec 2026). With this
+//     test a shell tile, at its reach from a structure left, is never an
+//     inner tile; every rampart is checked against buildable() all the same.
 //  3. The shell: from the middle exit tile of each entrance (entrances.ts),
 //     one PathFinder search to within its reach of any structure left, every
 //     structure and exit tile impassable, the earlier shell tiles too. The
@@ -155,31 +162,42 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
     for (const xy of all.keys()) walls.delete(xy);
     const left = new Map(all);
     const shell = new Set<number>();
+    const terrain = Game.map.getRoomTerrain(roomName);
+    const inner = innerTiles(exits, roomName);
+    const innerXy = new Set(inner.map(p => p.xy));
+    // A rampart can be built here: the engine refuses one on an edge tile,
+    // a terrain wall, or an inner tile.
+    const buildable = (pos: RoomPosition) =>
+        inRoom(pos.x, pos.y) && !(terrain.get(pos.x, pos.y) & TERRAIN_MASK_WALL) && !innerXy.has(pos.xy);
     const addShell = (pos: RoomPosition) => {
         shell.add(pos.xy);
         addMemStruct(mem, STRUCTURE_RAMPART, kRampartLevel, pos.xy);
         addMemStruct(mem, STRUCTURE_ROAD, kRoadLevel, pos.xy);
     };
+    // A structure's own rampart, off the shell list. Its tile is planned for
+    // a structure, so only another meta's bad plan makes it unbuildable.
+    let own = 0;
+    const ownRampart = (xy: number, pos: RoomPosition) => {
+        left.delete(xy);
+        if (!buildable(pos)) {
+            f.log(`bubble: no rampart can stand on ${pos.x},${pos.y}, left bare`);
+            return;
+        }
+        addMemStruct(mem, STRUCTURE_RAMPART, kRampartLevel, xy);
+        own++;
+    };
 
     // 1 and 2: structures too close to an exit for a shell get their own rampart.
-    let own = 0;
-    const inner = innerTiles(exits, roomName);
-    // No room for a shell `r` out from `pos` (r = 3: the edge bands 2-3 and
-    // 4-5 this was first written with).
-    const close = (pos: RoomPosition, r: number) => {
-        const er = edgeRange(pos);
-        return er <= r && within(pos, exits, r)
-            || (er === r + 1 || er === r + 2) && within(pos, inner, r);
-    };
+    // No room for a shell `r` out from `pos`: a shell tile there could be an
+    // exit or inner tile, whatever pos's distance from the edge.
+    const close = (pos: RoomPosition, r: number) => within(pos, exits, r) || within(pos, inner, r);
     for (const [xy, pos] of [...left]) {
         if (!close(pos, reach.get(xy)!)) continue;
         if (reach.get(xy)! > kReach && !close(pos, kReach)) {
             reach.set(xy, kReach);
             continue;
         }
-        addMemStruct(mem, STRUCTURE_RAMPART, kRampartLevel, xy);
-        left.delete(xy);
-        own++;
+        ownRampart(xy, pos);
     }
     yield `edge: ${own} structures ramparted, ${left.size} to shield, ${walls.size} planned walls`;
 
@@ -188,13 +206,15 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
     for (const pos of all.values()) cm.set(pos.x, pos.y, 0xFF);
     for (const pos of walls.values()) cm.set(pos.x, pos.y, 0xFF);
     for (const e of exits) cm.set(e.x, e.y, 0xFF);
-    const goals = [...left].map(([xy, pos]) => ({ pos, range: reach.get(xy)! }));
+    const makeGoals = () => [...left].map(([xy, pos]) => ({ xy, pos, range: reach.get(xy)! }));
+    let goals = makeGoals();
     if (goals.length) {
         for (const e of entrances) {
             const origin = entranceMiddle(e, roomName);
             cm.set(origin.x, origin.y, 1);
             let n = 0;
-            while (shell.size < kMaxShell) {
+            // Each pass adds a shell tile or drops a goal, so this ends.
+            while (shell.size < kMaxShell && goals.length) {
                 const ret = search(origin, goals, cm, roomName);
                 if (ret.incomplete) {
                     // Out of ops is not "sealed": say so, since the loop
@@ -204,6 +224,22 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
                 }
                 if (!ret.path.length) break;
                 const end = _.last(ret.path);
+                if (!buildable(end)) {
+                    // close() should have kept this from happening. Blocking
+                    // the tile could seal the only way in, so the structures
+                    // the shell would stand there for get their own ramparts.
+                    const near = _.filter(goals, g => g.pos.getRangeTo(end) <= g.range);
+                    if (!near.length) {
+                        f.log(`bubble: ${describeEntrance(e)} search ended on ${end.x},${end.y} near no goal`);
+                        break;
+                    }
+                    for (const g of near) ownRampart(g.xy, g.pos);
+                    goals = makeGoals();
+                    f.log(`bubble: ${describeEntrance(e)} shell tile ${end.x},${end.y} cannot be built,`,
+                        `${near.length} structures ramparted instead`);
+                    yield `shell ${describeEntrance(e)}: dropped ${near.length} at ${end.x},${end.y}`;
+                    continue;
+                }
                 cm.set(end.x, end.y, 0xFF);
                 addShell(end);
                 n++;
@@ -242,6 +278,10 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
             for (let k = 1; k <= kGateDepth; k++) {
                 const g = path[cross - k];
                 if (!g || g.isEqualTo(from) || all.has(g.xy)) break;
+                if (!buildable(g)) {
+                    f.log(`bubble: gate tile ${g.x},${g.y} for ${describeEntrance(e)} cannot be built`);
+                    break;
+                }
                 if (!shell.has(g.xy)) addShell(g);
                 gate = g;
             }

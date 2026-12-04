@@ -2735,18 +2735,70 @@ class Meta_cont extends MetaStructure {
 @registerMeta
 class Meta_min extends MetaStructure {
     // Flag beside an ordinary mineral: container (the standing spot) on the
-    // flag tile, extractor on the mineral. Thorium belongs to Meta_reactor.
+    // flag tile, extractor on the mineral. A flag on the mineral is moved to
+    // the spot the planner picks. Thorium belongs to Meta_reactor.
     static plan(f: FlagExtra, man: MetaManager) {
-        const min = flagMineral(f, 1, m => m.mineralType !== RESOURCE_THORIUM && !m.pos.isEqualTo(f.pos));
+        const min = flagMineral(f, 1, m => m.mineralType !== RESOURCE_THORIUM);
         if (!min) {
-            f.log("no mineral beside the flag (it must not sit on the mineral)");
+            f.log("no mineral on or beside the flag");
             return null;
         }
+        let spot = f.pos;
+        if (min.pos.isEqualTo(f.pos)) {
+            const pick = Meta_min.spot(f, man, min.pos);
+            if (!pick) return null;
+            spot = pick;
+            // It is there next tick, and check() then matches mem.xy.
+            f.log("min: moving the flag from the mineral to the spot", spot, f.setPosition(spot));
+        }
         const mem = MetaStructure.makeMem(f);
+        mem.xy = spot.xy;
         addMemStruct(mem, STRUCTURE_EXTRACTOR, kMineralLevel, min.pos.xy);
-        addMemStruct(mem, STRUCTURE_CONTAINER, kMineralLevel, f.pos.xy);
-        mem.points['mineral'] = f.pos.xy;
+        addMemStruct(mem, STRUCTURE_CONTAINER, kMineralLevel, spot.xy);
+        mem.points['mineral'] = spot.xy;
         return new this(mem, man);
+    }
+
+    // The standing spot beside the mineral: the last step of the walk from
+    // the storage (else the parent flag) to it, else the free neighbour
+    // nearest that origin. Free = not wall, not on the edge, and no other
+    // saved or unsaved plan puts a standing spot or a structure there (roads
+    // and ramparts can share the container's tile).
+    static spot(f: FlagExtra, man: MetaManager, mineral: RoomPosition): RoomPosition | null {
+        const origin = storageOrParent(f, man);
+        if (!origin) {
+            f.log("min: no storage meta or parent flag to plan the spot toward");
+            return null;
+        }
+        const mems: MetaMem[] = man.metas.filter(m => m.name !== f.self).map(m => m.mem);
+        _.forEach(f.parent?.memory.newer || {}, (mem: MetaMem, name) => {
+            if (name !== f.self && mem) mems.push(mem);
+        });
+        const taken = (xy: number) => _.any(mems, mem =>
+            _.any(mem.points, p => p === xy) ||
+            _.any(mem.structs, (lvls, stype) => stype !== STRUCTURE_ROAD && stype !== STRUCTURE_RAMPART &&
+                _.any(lvls!, xys => _.contains(xys!, xy))));
+        const terrain = Game.map.getRoomTerrain(man.name);
+        const free = (p: RoomPosition) => p.x >= 1 && p.x <= 48 && p.y >= 1 && p.y <= 48 &&
+            !(terrain.get(p.x, p.y) & TERRAIN_MASK_WALL) && p.isNearTo(mineral) &&
+            !p.isEqualTo(mineral) && !taken(p.xy);
+
+        const ret = man.path(man.getMatrix([f.self]), origin, [{ pos: mineral, range: 1 }]);
+        const last = ret.incomplete ? undefined : _.last(ret.path);
+        if (last && free(last)) return last;
+
+        let best: RoomPosition | null = null;
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                const p = new RoomPosition(Math.max(0, Math.min(49, mineral.x + dx)),
+                    Math.max(0, Math.min(49, mineral.y + dy)), man.name);
+                if (!free(p)) continue;
+                if (!best || origin.getRangeTo(p) < origin.getRangeTo(best)) best = p;
+            }
+        }
+        if (!best) f.log("min: no free tile beside the mineral", mineral, "walk from", origin,
+            ret.path.length, "steps", ret.incomplete ? "incomplete" : "");
+        return best;
     }
     traffic(): TrafficMem[] {
         return this.originTraffic(this.mem.xy, 1);
