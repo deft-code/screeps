@@ -21,6 +21,12 @@ const kUnits = 3;
 
 @register
 export class Hubminecart extends Chemist {
+    // Behind every other egg of the room and its remotes (as Fedex): the
+    // mineral waits, the sources do not. A hubminer and its cart hatched
+    // ahead of three remote eggs that then stood 220-250 ticks (E6N7, 4 Dec
+    // 2026).
+    priority = -1;
+
     static readonly body: BodyPartConstant[] = _.flatten(_.times(kUnits, () => [CARRY, CARRY, MOVE])) as BodyPartConstant[];
 
     static readonly cost = _.sum(Hubminecart.body, part => BODYPART_COST[part]);

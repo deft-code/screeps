@@ -38,6 +38,12 @@ const kStockCap = 100000;
 
 @register
 export class Hubminer extends JobCreep {
+    // Behind every other egg of the room and its remotes (as Fedex): the
+    // mineral waits, the sources do not. A hubminer and its cart hatched
+    // ahead of three remote eggs that then stood 220-250 ticks (E6N7, 4 Dec
+    // 2026).
+    priority = -1;
+
     // The body a room of `ecap` capacity affords; empty below one unit.
     static body(ecap: number): BodyPartConstant[] {
         const units = Math.min(kMaxUnits, Math.floor(ecap / kUnitCost));
