@@ -234,13 +234,23 @@ export class Hub extends Mission {
         const works = (c: typeof alive[0]) => _.sum(c.c!.body, p => p.type === WORK ? 1 : 0);
         const small = _.min(alive, works);
         if (alive.length > 1) {
-            if (works(small) < works(_.max(alive, works)) && works(small) < kSrcerWorks) {
+            // Only once the bigger one stands beside it: retired as the
+            // new one hatched, E8N8's source stood unmined for its walk
+            // (tick 102539).
+            const big = _.max(alive, works);
+            if (works(small) < works(big) && works(small) < kSrcerWorks && big.c!.pos.isNearTo(small.c!)) {
                 debug.log(this.name, "retiring small srcer", small.c!.name);
                 small.c!.suicide();
             }
             return;
         }
         if (this.hasEgg(role) || this.roleHatches(role).length) return;
+        // A bigger miner is a luxury: not while another egg of the room
+        // waits (an upgrader's aside: it waits for a full pool for good in
+        // a young room) or no hauler lives. E8N8's asrc3 egg, first in the
+        // queue at 550, kept the pool from the hauler egg behind it while
+        // 2,500 lay on the floor (tick 102553, 4 Dec 2026).
+        if (_.any(this.eggs, e => e.role !== "upgrader") || !this.roleCreeps("hauler").length) return;
         const can = Math.min(kSrcerWorks, Math.floor((ecap - 50) / 100));
         if (works(small) >= can || room.energyAvailable < ecap) return;
         debug.log(this.name, "laying a bigger", role, works(small), "->", can);
