@@ -20,6 +20,10 @@ declare global {
         // Name of a registered strat (registerStrat) an owned room runs in
         // place of ClaimedStrat. Set by missions through setRoomStrat.
         strat?: string
+        // Ceiling on what the room's ramparts and walls are repaired to
+        // (console rampCap(room, hits); unset = what the metas say). At or
+        // under what they hold now it pauses their repair.
+        rampCap?: number
     }
     interface Room {
         strat: IStrat
@@ -319,7 +323,12 @@ export class ClaimedStrat extends NullStrat implements IStrat {
 
     maxHits(stype: BuildableStructureConstant, xy: number): number {
         const start = Game.cpu.getUsed()
-        const max = this.room.meta.maxHits(stype, xy, this.room.controller?.level || 1);
+        let max = this.room.meta.maxHits(stype, xy, this.room.controller?.level || 1);
+        // rampCap: E6N7's worker put the storage into ramparts at RCL6
+        // (seven near 1M, 9M hits still wanted) while the second room
+        // waited for energy (4 Dec 2026).
+        const cap = this.room.memory.rampCap;
+        if (cap !== undefined && (stype === STRUCTURE_RAMPART || stype === STRUCTURE_WALL)) max = Math.min(max, cap);
         cpu += Game.cpu.getUsed() - start;
         nhits++;
         return max;

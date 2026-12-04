@@ -91,6 +91,13 @@ global.placeBoost = (genesis: string) => require('metaboot').placeBoost(genesis)
 global.replanMetas = (room: string, prefix: string) => require('metastruct').replanMetas(room, prefix);
 // The ctrl link before the source links in one room (metastruct.ts linkLevels); third argument true = dry.
 global.ctrlLinkFirst = (room: string, on?: boolean, dry?: boolean) => require('metastruct').ctrlLinkFirst(room, on, dry);
+// A ceiling on what a room's ramparts and walls are repaired to (strat.ts); rampCap(room, null) lifts it, rampCap(room) reads it.
+global.rampCap = (room: string, hits?: number | null) => {
+    const mem = Memory.rooms[room] = Memory.rooms[room] || {} as RoomMemory;
+    if (hits === null) delete mem.rampCap;
+    else if (hits !== undefined) mem.rampCap = hits;
+    return `${room} rampCap: ${mem.rampCap === undefined ? 'none' : mem.rampCap}`;
+};
 global.placeBestExtn = (genesis: string, n?: number) => require('metaboot').placeBestExtn(genesis, n);
 global.createFlagAt = (...args: any[]) => require('flag').createFlagAt(...args);
 

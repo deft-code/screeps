@@ -451,6 +451,7 @@ placeBoost('Dawn'); getService('Startup W5N1 W3N4').boost = 'XGH2O'   // boost p
 marketPlan(); marketPlan('W5N1', 'startup'); stockRule('XGH2O', {stock: 5000}, 'startup')   // market plans per room (null = standard); a plan's rule patch
 getService('Balance').share('W5N1', 'startup'); getService('Balance').shares()   // share pass opt-in (preset or {want, give}), unshare(room)
 getService('Hub W5N1').coast = 6; getService('Startup W5N1 W3N4').lean = true   // Hub: from RCL6 a small ctrl and no upgraders or ctrlhaulers (null = off); Startup: one pioneer, one fedex, no harvesters, guard only against an enemy in the room (null = off)
+rampCap('W5N1', 500000); rampCap('W5N1'); rampCap('W5N1', null)   // ceiling on what the room's ramparts and walls are repaired to (Memory.rooms[x].rampCap, read by ClaimedStrat.maxHits); at or under their hits it pauses the repair; read; lift
 getService('Hub W5N1').reserve = 30000   // storage energy banked before the controller gets the rest: full-size ctrls from there, one upgrader per 30k (null = the stock 150k / 100k)
 getService('Hub W5N1').ctrls = 2; getService('Startup W5N1 W3N4').fedexes = 6; getService('Startup W5N1 W3N4').homeFloor = 0   // Ctrl head count on a dumper's spots (null = by stock); fedex head count (null = own rule); home energy floor kept by buying (0 = never)
 createFlagAt('W3N4', 25, 25, 'bubble_Play', COLOR_GREY, COLOR_GREY); Game.flags.Play.setColor(COLOR_ORANGE, COLOR_YELLOW)   // bubble: GREY child + YELLOW genesis starts it (WHITE while planning, saves itself, GREY when done); BLUE replans
