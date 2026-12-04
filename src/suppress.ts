@@ -27,6 +27,10 @@ export function suppressMicro(mission: Mission) {
     if (!room || room.hostiles.length || !roomEnemies(mission).length) return null;
     const t = room.memory.tenemies || 0;
     if (t < kMicroEnemyTicks) return null;
+    // The guards of a defence batch finish what is left of it: a lone
+    // healer with three guards on it got a micro, a pup and a coyote egg
+    // 20 ticks before it died (E5N7, tick 81111, 3 Dec 2026).
+    if (suppressPower(mission) >= suppressNeed(mission)) return null;
     return mission.paceNJobs(Micro, 1);
 }
 
@@ -53,7 +57,7 @@ export function suppressNeed(mission: Mission): number {
     return _.sum(enemies, e => e.hits) / kKillTicks + _.sum(enemies, healPower);
 }
 
-// Damage a tick of the mission's micros, pups, coyotes and wolves, eggs and
+// Damage a tick of the mission's micros, guards, pups, coyotes and wolves, eggs and
 // hatches included (a coyote egg at the size it was laid with, a wolf egg at 0).
 export function suppressPower(mission: Mission): number {
     const all = (role: string) => [...mission.roleCreeps(role), ...mission.roleHatches(role), ...mission.roleEggs(role)];
@@ -62,7 +66,13 @@ export function suppressPower(mission: Mission): number {
         if (c && !c.spawning) return c.getActiveBodyparts(ATTACK);
         return p.role === "pup" ? 1 : p.role === "coyote" ? p.memory.size || 1 : 0;
     });
-    return all("micro").length * RANGED_ATTACK_POWER + melee * ATTACK_POWER;
+    // Guards too (a sized egg at its level, defense.ts).
+    const ranged = _.sum(all("guard"), p => {
+        const c = p.c;
+        if (c && !c.spawning) return c.getActiveBodyparts(RANGED_ATTACK);
+        return p.memory.size || 1;
+    });
+    return (all("micro").length + ranged) * RANGED_ATTACK_POWER + melee * ATTACK_POWER;
 }
 
 // Non-hostile harassment (dismantlers, declaimers, healers; 14 Nov 2026:
