@@ -198,6 +198,29 @@ export class JobCreep extends MyCreep {
         return best;
     }
 
+    // A fighter of a defence batch that is still gathering (defense.ts
+    // `gather`): out of the mission room, then to the border of the room
+    // next to it, and there it waits. True while it does.
+    gatherHold(): boolean {
+        const g = this.mission?.memory?.def?.gather;
+        if (g === undefined || Game.time - g > 1) return false;
+        const dest = this.mission.roomName;
+        const here = this.pos.roomName;
+        if (here === dest) {
+            this.moveRoom(this.homeName);
+            return true;
+        }
+        if (!_.contains(_.values(Game.map.describeExits(here) || {}), dest)) {
+            this.moveRoom(dest);
+            return true;
+        }
+        const dir = Game.map.findExit(here, dest);
+        const exit = dir > 0 ? this.pos.findClosestByRange(dir as ExitConstant) : null;
+        if (exit && this.pos.getRangeTo(exit) > 4) this.movePos(exit, 3);
+        else this.stepOffEdge();
+        return true;
+    }
+
     // On an exit tile, step into the room: a creep left standing there is
     // carried across the border next tick. True when it stepped.
     stepOffEdge(): boolean {

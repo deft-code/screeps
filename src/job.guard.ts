@@ -122,12 +122,16 @@ export class Guard extends JobRole {
         if (this.shouldRetreat()) return this.retreat();
 
         const away = c.room.name !== this.mission.roomName;
+        // In the room with the batch still gathering: out again.
+        if (!away && this.gatherHold()) return "wait";
         if (away) {
             // Fight whatever is in the way rather than walking through it,
             // except Source Keepers: they stay by their lair, and engaging one
             // from range 3 parks the guard there for good.
             const enemy = this.pickEnemy((c.room.enemies || []).filter(e => !e.keeper));
             if (enemy && this.pos.inRangeTo(enemy, 3) && !this.healFirst(enemy)) return this.engage(enemy);
+            // The batch is not all here yet: wait at the border.
+            if (this.gatherHold()) return "wait";
             // Blind: walk to the room. With vision the fight is picked from
             // here (arena) and the Rewalker carries the guard to it.
             if (!Game.rooms[this.mission.roomName]) return this.moveRoom(this.mission.roomName);

@@ -80,6 +80,10 @@ const kMinWolf = 2;
 // level 5 laid a level 5 and a level 1, and the level 1 met the Invader
 // alone and died (E7N6, 3 Dec 2026). The need carries its own margins.
 const kSlack = 0.2;
+// Gathering: how close the ready members stand before they go in, and how
+// long they wait for that once all have hatched.
+const kGatherRange = 8;
+const kGatherWait = 60;
 // Ticks from the first sighting during which an outmatched room gets nothing.
 const kOutmatchedHold = 1500;
 // ...and at least this long from the moment it is found outmatched (an
@@ -125,6 +129,8 @@ interface BatchMem {
     // First tick a member stood in the mission room, and the threat's hits then.
     arrived?: number
     hits?: number
+    // First tick every member had hatched (gathering).
+    full?: number
 }
 
 export interface DefenseMem {
@@ -141,6 +147,9 @@ export interface DefenseMem {
     batch?: BatchMem
     // Outmatched: nothing is laid before this tick.
     hold?: number
+    // Last tick the batch was gathering: its fighters wait outside the
+    // room (JobCreep.gatherHold) until they can go in together.
+    gather?: number
 }
 
 // What a creep's active parts of `type` deliver a tick, boosts counted.
@@ -291,6 +300,31 @@ export function defend(mission: Mission): void {
         return;
     }
     if (!mem.batch) formBatch(mission, mem);
+    if (mem.batch && gathering(mission, mem, mem.batch)) mem.gather = now;
+}
+
+// The batch's fighters wait outside the room: while a member is still an
+// egg or spawning and those ready do not answer the need by themselves,
+// then until the ready ones stand together (within kGatherRange in one
+// room, or kGatherWait ticks at most). Two level 5 guards against an
+// Invader pair with 60 heal went in 100 ticks apart, 50 damage each, and
+// the first died for 176 hits of damage (E5N7, tick 80838, 3 Dec 2026).
+function gathering(mission: Mission, mem: DefenseMem, batch: BatchMem): boolean {
+    if (!mem.threat) return false;
+    const alive = batchMembers(mission, batch);
+    const ready = alive.filter(c => !c.spawning);
+    const need = needAt(mem.threat, batch.level) * (1 - kSlack);
+    if (_.sum(ready, creepDps) >= need) return false;
+    if (batch.eggs.length || alive.length > ready.length) {
+        delete batch.full;
+        return true;
+    }
+    if (ready.length < 2) return false;
+    if (batch.full === undefined) batch.full = Game.time;
+    if (Game.time - batch.full > kGatherWait) return false;
+    if (_.all(ready, c => c.pos.roomName === mission.roomName)) return false;
+    const lead = ready[0];
+    return !_.all(ready, c => c.pos.roomName === lead.pos.roomName && c.pos.getRangeTo(lead) <= kGatherRange);
 }
 
 function describeThreat(t: Threat): string {
@@ -335,6 +369,10 @@ function batchVoid(mission: Mission, batch: BatchMem): boolean {
 function batchFailed(mission: Mission, mem: DefenseMem, batch: BatchMem, visible: boolean): boolean {
     const alive = batchMembers(mission, batch);
     if (batch.seen && !alive.length && !batch.eggs.length) return true;
+    // A member died and what is left no longer answers the need: the next
+    // level now, with the survivors in it, not after they have died too.
+    if (batch.arrived && !batch.eggs.length && _.any(batch.ids, id => !Game.getObjectById(id as Id<Creep>)) &&
+        _.sum(alive, creepDps) < needAt(mem.threat!, batch.level) * (1 - kSlack)) return true;
     if (!batch.arrived && _.any(alive, c => c.pos.roomName === mission.roomName && !c.spawning)) {
         batch.arrived = Game.time;
         batch.hits = mem.threat!.hits;

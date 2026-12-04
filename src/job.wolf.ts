@@ -95,6 +95,8 @@ export class Wolf extends JobRole {
     start(): Task2Ret {
         const c = this.cc;
         if (this.shouldRetreat()) return this.retreat();
+        // The defence batch is not all here yet: wait at the border.
+        if (this.gatherHold()) return "wait";
 
         const target = this.pickTarget();
         if (target) {
