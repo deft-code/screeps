@@ -67,6 +67,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 85798 | An Invader came into E5N7 by the south exit (85715); harvester2 at the far source judged the home exit reachable by range (32 against the Invader's 38) and walked its road south-west into it. Since 85950 an exit counts only when no armed creep can be within 4 of any step of the planned walk by the time the creep is on it (`evacClear`); else another exit, else it holds. One size 5 guard cleared the room by 85908 |
 | 88879 | `GlobalRespawn` evolved into `Hub E6N7` by hand (RCL5, progress about 1.12M of 1.215M, storage 182k); all ten creeps moved over. Scheduled now: `Hub E6N7`, `Farm E7N6 E6N7`, `Remote E6N8 E6N7`, `Remote E5N7 E6N7` |
 | 88898 | `Hub E6N7` given `reserve = 50000` (88895), and `Farm E7N6 E6N7` wound down by hand: its farmer eggs kept starving at the spawn (one waited 490 ticks). Three farmers and a scout live out their time |
+| 89699 | The Hub sizes haulers by dropped energy and kept one; the asrc container backed up to 1870 with 91 on the floor. A source container at 1500+ now asks for one more hauler (pushed 89720, `haulers:2` at once). E6N8's Invader (88964) was the first raid under the exit-walk test: the harvester left by the home exit, the reserver by the north one, no loss |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM

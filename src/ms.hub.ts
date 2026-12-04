@@ -26,6 +26,8 @@ const kLogPace = 100;
 // more than kMaxHaulers.
 const kEnergyTolerance = 1000;
 const kHaulerScale = 2000;
+// Energy in a source container from which the room gets one more hauler.
+const kSrcBacklog = 1500;
 const kMaxHaulers = 3;
 // A single energy pile this big on the floor earns an upgrader to burn it
 // (below RCL8), storage or not.
@@ -232,6 +234,16 @@ export class Hub extends Mission {
         }), r => r.amount);
     }
 
+    // A source container nearly full (kSrcBacklog): the one hauler is not
+    // keeping up, and the floor shows nothing of it until the container
+    // overflows. One more hauler then (nHaulers). E6N7's asrc container
+    // stood at 1870 with 91 dropped and one hauler (tick 89699, 4 Dec 2026).
+    srcBacklog(room: Room): boolean {
+        const sources = room.find(FIND_SOURCES);
+        return _.any(room.findStructs(STRUCTURE_CONTAINER) as StructureContainer[], c =>
+            c.store.energy >= kSrcBacklog && _.any(sources, s => s.pos.isNearTo(c)));
+    }
+
     // The room's repair need (creep.repair.ts repairNeed), scanned every
     // kRepairScan +- kRepairJitter ticks and kept on the heap between.
     private repairScan: { hits: number, next: number } | null = null;
@@ -416,7 +428,7 @@ export class Hub extends Mission {
 
     nHaulers(room: Room): number {
         const extra = Math.floor(Math.max(0, this.droppedEnergy(room) - kEnergyTolerance) / kHaulerScale);
-        return Math.min(kMaxHaulers, 1 + extra);
+        return Math.min(kMaxHaulers, 1 + extra + (this.srcBacklog(room) ? 1 : 0));
     }
 
     // " workers:2/3 gate:4 build:31000 repair:1200000 load:2.1" and
