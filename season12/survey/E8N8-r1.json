@@ -1,0 +1,347 @@
+{
+ "world": "season",
+ "shard": "shardSeason",
+ "center": "E8N8",
+ "range": 1,
+ "at": "2026-12-04T09:37:54.011Z",
+ "rooms": {
+  "E7N9": {
+   "room": "E7N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     35,
+     28
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 37,
+    "y": 23
+   },
+   "controller": {
+    "x": 41,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 25,
+    "y": 24,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N9": {
+   "room": "E8N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     36,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 35
+   },
+   "controller": {
+    "x": 36,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N9": {
+   "room": "E9N9",
+   "kind": "room",
+   "n": 18,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "constructionSite": 7,
+    "creep": 7
+   },
+   "sources": [
+    [
+     10,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 18,
+    "y": 43
+   },
+   "controller": {
+    "x": 40,
+    "y": 17,
+    "level": 0,
+    "reserved": "Maxion"
+   },
+   "node": {
+    "x": 4,
+    "y": 27,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 7
+   }
+  },
+  "E7N8": {
+   "room": "E7N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     27,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 4,
+    "amount": 100000,
+    "x": 47,
+    "y": 11
+   },
+   "controller": {
+    "x": 7,
+    "y": 11,
+    "level": 0
+   },
+   "node": {
+    "x": 3,
+    "y": 23,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N8": {
+   "room": "E8N8",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     24,
+     19
+    ],
+    [
+     45,
+     23
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 22,
+    "y": 37
+   },
+   "controller": {
+    "x": 43,
+    "y": 16,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 43,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N8": {
+   "room": "E9N8",
+   "kind": "room",
+   "n": 32,
+   "counts": {
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 1,
+    "energy": 2,
+    "controller": 1,
+    "creep": 18,
+    "spawn": 1,
+    "extension": 5
+   },
+   "sources": [
+    [
+     29,
+     22
+    ],
+    [
+     15,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 45,
+    "y": 3
+   },
+   "controller": {
+    "x": 19,
+    "y": 43,
+    "level": 2,
+    "owner": "Maxion"
+   },
+   "node": {
+    "x": 26,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 18
+   }
+  },
+  "E7N7": {
+   "room": "E7N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     23,
+     5
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 41,
+    "y": 15
+   },
+   "controller": {
+    "x": 13,
+    "y": 20,
+    "level": 0
+   },
+   "node": {
+    "x": 48,
+    "y": 31,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N7": {
+   "room": "E8N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     10,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 4,
+    "amount": 100000,
+    "x": 21,
+    "y": 9
+   },
+   "controller": {
+    "x": 8,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 15,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N7": {
+   "room": "E9N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     5,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 12
+   },
+   "controller": {
+    "x": 41,
+    "y": 38,
+    "level": 0
+   },
+   "node": {
+    "x": 14,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   }
+  }
+ }
+}

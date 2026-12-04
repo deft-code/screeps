@@ -68,6 +68,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 88879 | `GlobalRespawn` evolved into `Hub E6N7` by hand (RCL5, progress about 1.12M of 1.215M, storage 182k); all ten creeps moved over. Scheduled now: `Hub E6N7`, `Farm E7N6 E6N7`, `Remote E6N8 E6N7`, `Remote E5N7 E6N7` |
 | 88898 | `Hub E6N7` given `reserve = 50000` (88895), and `Farm E7N6 E6N7` wound down by hand: its farmer eggs kept starving at the spawn (one waited 490 ticks). Three farmers and a scout live out their time |
 | 89699 | The Hub sizes haulers by dropped energy and kept one; the asrc container backed up to 1870 with 91 on the floor. A source container at 1500+ now asks for one more hauler (pushed 89720, `haulers:2` at once). E6N8's Invader (88964) was the first raid under the exit-walk test: the harvester left by the home exit, the reserver by the north one, no loss |
+| 89934 | Second room: `Startup E8N8 E6N7` and `GrowFarm E8N9 E8N8 E8N8` (pinned to E8N8's spawns, so idle until one stands) scheduled. E8N8 is free, two sources (45,23 and 24,19), controller 43,16, its only exit north into E8N9; the layout (genesis `Cave`, hub at 29,7) was placed by hand. Route E6N8 > E6N9 > E7N9 > E8N9. Maxion holds E9N8 (RCL2) next door and reserves E9N9: the aim is to out-level that room. At E6N7's RCL6 the upgrading is to slow and the energy to go to E8N8 |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
