@@ -11,6 +11,10 @@ import type { AverseSpec } from "Rewalker";
 
 // evacuate(): the armed creeps a civilian leaves a room for (not keepers).
 const kEvacAverse: AverseSpec = Object.freeze({ keepers: false });
+// evacExit: how near a step of the way out an armed creep may get before
+// the way counts as lost, and the ticks an answer is kept.
+const kEvacReach = 4;
+const kEvacKeep = 3;
 // A civilian holds outside a mission room it cannot see for this long after
 // an armed creep was last seen there (Memory.rooms[x].armedSeen).
 export const kBlindHold = 200;
@@ -165,14 +169,49 @@ export class JobCreep extends MyCreep {
     // first: the hostile's range to the tile over this creep's range times
     // its ticks per plain tile. Entrances into keeper rooms and rooms
     // someone else holds are left out.
+    //
+    // The range test is the cheap filter; an exit that passes it is then
+    // walked (evacClear): the planned path, a tick count per step from the
+    // tile under it, and no armed creep able to be within kEvacReach of a
+    // step by the time this creep is on it. E5N7's far source is 32 from
+    // the home edge by range, but its road runs south-west first, into
+    // the Invader that came in by the south exit 38 away (harvester2,
+    // tick 85798, 3 Dec 2026). The answer is kept kEvacKeep ticks.
+    evacMemo?: { t: number, exit: RoomPosition | "home" | null };
     evacExit(dest: string, home: string): RoomPosition | "home" | null {
+        const memo = this.evacMemo;
+        if (memo && Game.time - memo.t < kEvacKeep) return memo.exit;
+        const exit = this.evacExitNow(dest, home);
+        this.evacMemo = { t: Game.time, exit };
+        return exit;
+    }
+
+    // True when no armed creep can be within kEvacReach of a step of the
+    // walk to `tile` by the time this creep stands on it.
+    evacClear(tile: RoomPosition, foes: Creep[], heavy: number, moves: number): boolean {
+        const c = this.c;
+        const plan = defaultRewalker().planBetween(c.pos, tile, 0, "road");
+        if (plan.incomplete || !plan.path.length) return false;
+        const terrain = Game.map.getRoomTerrain(c.pos.roomName);
+        let ticks = 0;
+        for (const step of plan.path) {
+            if (step.roomName !== c.pos.roomName) break;
+            const road = _.any(step.lookFor(LOOK_STRUCTURES), s => s.structureType === STRUCTURE_ROAD);
+            const k = road ? 1 : terrain.get(step.x, step.y) === TERRAIN_MASK_SWAMP ? 10 : 2;
+            ticks += Math.max(1, Math.ceil(heavy * k / (2 * moves)));
+            if (_.any(foes, f => f.pos.getRangeTo(step) <= ticks + kEvacReach)) return false;
+        }
+        return true;
+    }
+
+    evacExitNow(dest: string, home: string): RoomPosition | "home" | null {
         const c = this.c;
         const foes = c.room.hostiles.filter(h => !h.keeper);
         const moves = c.getActiveBodyparts(MOVE);
         if (!moves) return "home";
         const loaded = c.store.getUsedCapacity() > 0;
         const heavy = _.sum(c.body, p => p.type === MOVE || (p.type === CARRY && !loaded) ? 0 : 1);
-        const pace = Math.max(1, Math.ceil(heavy / moves));
+        const pace = Math.max(1, Math.ceil(heavy / (2 * moves)));
         const rw = defaultRewalker();
         const next = rw.getRoute(dest, home)[1];
         const exits = Game.map.describeExits(dest) || {};
@@ -187,11 +226,12 @@ export class JobCreep extends MyCreep {
             const mine = c.pos.getRangeTo(tile);
             const first = _.all(foes, f => f.pos.getRangeTo(tile) > mine * pace);
             if (to === next) {
-                if (first) return "home";
+                if (first && this.evacClear(tile, foes, heavy, moves)) return "home";
                 continue;
             }
             if (!first || mine >= bestRange) continue;
             if (rw._getRoomCost(to) >= Rewalker.routeCost.hostileReserved) continue;
+            if (!this.evacClear(tile, foes, heavy, moves)) continue;
             best = tile;
             bestRange = mine;
         }
