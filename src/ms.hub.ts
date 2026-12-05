@@ -31,6 +31,8 @@ const kSrcBacklog = 1500;
 const kMaxHaulers = 3;
 // Capacity from which the srcers are full size (5 WORK), and that size.
 const kSrcerCap = 550;
+// Upgraders at most in a room run on a `reserve`.
+const kBankUpgraders = 5;
 // Worker load (lifetimes of work, workerPlan) under which a coasting room
 // lays no worker.
 const kCoastWork = 0.1;
@@ -207,7 +209,17 @@ export class Hub extends Mission {
         else this.nJobs(Ctrl, ctrls);
 
         room.storage && this.nJobs(HubJob, 1);
-        this.nJobs(Upgrader, this.nUpgraders(room));
+        // With a `reserve` the count is a head count, kBankUpgraders at
+        // most (paceNJobs): nJobs keeps about 2n-1 alive, and a storage
+        // rising past 90k under a 20k reserve had seven 16-part upgraders
+        // and an eighth egg on E8N8's one spawn while a remote's trucker
+        // egg waited 314 ticks (tick 130815, 5 Dec 2026).
+        const nUp = this.nUpgraders(room);
+        if (this.memory.reserve !== undefined && nUp >= 2) {
+            this.paceNJobs(Upgrader, Math.min(kBankUpgraders, Math.floor(nUp)));
+        } else {
+            this.nJobs(Upgrader, nUp);
+        }
         this.nJobs(CtrlHauler, this.nCtrlHaulers());
         this.nJobs(Chemist, Chemist.want(room));
         this.nJobs(Hubminer, Hubminer.want(room));
