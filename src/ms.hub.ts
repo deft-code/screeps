@@ -251,7 +251,9 @@ export class Hub extends Mission {
         // queue at 550, kept the pool from the hauler egg behind it while
         // 2,500 lay on the floor (tick 102553, 4 Dec 2026).
         if (_.any(this.eggs, e => e.role !== "upgrader") || !this.roleCreeps("hauler").length) return;
-        const can = Math.min(kSrcerWorks, Math.floor((ecap - 50) / 100));
+        // What srcerBody (spawnold.ts) builds at this capacity: one MOVE
+        // under 550, three from there (4 WORK at 550, 5 from 650).
+        const can = Math.min(kSrcerWorks, Math.floor((ecap - (ecap >= kSrcerCap ? 150 : 50)) / 100));
         if (works(small) >= can || room.energyAvailable < ecap) return;
         debug.log(this.name, "laying a bigger", role, works(small), "->", can);
         this.layEgg(role);

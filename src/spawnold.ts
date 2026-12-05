@@ -344,12 +344,25 @@ function srcerBody(spawns: StructureSpawn[], eggMem: EggMem): SpawnBody {
   // SpawnDaemon waits for the energy. Trimming to energyAvailable spawned
   // lone [WORK] srcers that could never move (Hub W25S7, 2026-09).
   const max = spawn.room.energyCapacityAvailable;
+  // Between 550 and the full body's 800 the trim leaves one MOVE under five
+  // or six WORK: five or six ticks a plain tile, and E8N8's miner was 270
+  // ticks old and not halfway to a source 40 tiles from its spawn, with
+  // that source full (tick 108697, 4 Dec 2026). Three MOVE there, and the
+  // WORK the rest pays for (4 at 550, 5 from 650, 6 at 750): two ticks a
+  // tile.
+  if (!lvl && max >= kMidSrcer && max < cost) {
+    const works = Math.min(6, Math.floor((max - 3 * BODYPART_COST[MOVE]) / BODYPART_COST[WORK]));
+    const mid: BodyPartConstant[] = [..._.times(works, () => WORK as BodyPartConstant), MOVE, MOVE, MOVE];
+    if (bodyCost(mid) + BODYPART_COST[CARRY] <= max) mid.splice(works, 0, CARRY);
+    return [spawn, mid];
+  }
   const body = trimBody(idealBody, max);
   // Never less than something that can walk to its source.
   if (bodyCost(body) < bodyCost(kMinSrcer)) return [spawn, kMinSrcer.slice()];
   return [spawn, body];
 }
 const kMinSrcer: BodyPartConstant[] = [WORK, WORK, MOVE];
+const kMidSrcer = 550;
 
 function depositBody(spawn: StructureSpawn, eggMem: EggMem): BodyPartConstant[] {
   const team = eggMem.team ? Game.flags[eggMem.team] : undefined;
