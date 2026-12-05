@@ -17,6 +17,8 @@ const kEvacReach = 4;
 const kEvacKeep = 3;
 // An exit tile this near is walked onto before anything else (exitDash).
 const kExitDash = 3;
+// Ticks a creep that dashed out holds on the far side at most.
+const kDashHold = 600;
 // A civilian holds outside a mission room it cannot see for this long after
 // an armed creep was last seen there (Memory.rooms[x].armedSeen).
 export const kBlindHold = 200;
@@ -136,7 +138,8 @@ export class JobCreep extends MyCreep {
     // exit was 13 tiles away.
     evacuate(anyExit = false): boolean {
         const dest = this.mission?.roomName;
-        if (!dest || this.pos.roomName !== dest) return false;
+        if (!dest) return false;
+        if (this.pos.roomName !== dest) return this.dashHold(dest);
         const home = this.homeName;
         if (home === dest || !_.any(this.c.room.hostiles, h => !h.keeper)) return false;
         this.c.room.memory.armedSeen = Game.time;
@@ -165,6 +168,30 @@ export class JobCreep extends MyCreep {
         return true;
     }
 
+    // Out by exitDash, in the room beyond: stay there, off the border, while
+    // the mission room still has its armed creep (in sight: one is there;
+    // blind: one was seen within kBlindHold). Without this the job's own
+    // retreat walked the creep home, which from a side room is back through
+    // the exit it left by: two harvesters went out E9N8's south exit and
+    // died on that border (tick 125689, 5 Dec 2026).
+    dashedAt?: number;
+    dashHold(dest: string): boolean {
+        if (this.dashedAt === undefined || Game.time - this.dashedAt > kDashHold) return false;
+        // It followed over the border: the job's own flight takes over.
+        if (_.any(this.c.room.hostiles, h => !h.keeper)) return false;
+        const room = Game.rooms[dest];
+        const seen = Memory.rooms[dest]?.armedSeen;
+        const armed = room ? _.any(room.hostiles, h => !h.keeper)
+            : seen !== undefined && Game.time - seen <= kBlindHold;
+        if (!armed) {
+            delete this.dashedAt;
+            return false;
+        }
+        this.dlog("holding beyond the exit of", dest);
+        this.stepOffEdge();
+        return true;
+    }
+
     // An exit tile within kExitDash is taken at once, ahead of any flee
     // step: the flee search stays inside the room (averse.ts), and two
     // harvesters in E9N8 ran along the south edge one tile from the exit
@@ -180,6 +207,7 @@ export class JobCreep extends MyCreep {
         const to = (Game.map.describeExits(c.pos.roomName) || {})[dir];
         if (!to || defaultRewalker()._getRoomCost(to) >= Rewalker.routeCost.hostileReserved) return false;
         this.dlog("evacuating by the exit beside it", exit);
+        this.dashedAt = Game.time;
         if (c.pos.isEqualTo(exit)) return true;
         return walkTo(this, exit, 0, this.walkOpts()) >= 0;
     }
