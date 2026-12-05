@@ -5,7 +5,9 @@ import { combatCarrier } from "spawn";
 import { nomNearby, questSwipe } from "swipe";
 import { anything, Worth, worthless } from "swipeworth";
 
-// The body is spawn.ts's combat carrier sized to the energy on hand (25
+// The body is spawn.ts's combat carrier sized to the energy on hand, and to
+// no more than a tenth of the loot the mission last counted (Swipe.bodyBudget;
+// from 5 Dec 2026), at least one pair (25
 // CARRY, 25 MOVE, 1,250 capacity at the 50-part cap): damage takes CARRY
 // first until two MOVE stand per CARRY, then holds that ratio, so a beaten
 // swiper speeds up for the rest of its trip. Before 7 Nov 2026 every CARRY
@@ -38,12 +40,15 @@ const kWaitRange = 4;
 @register
 export class Swiper extends JobCreep {
     // From the spawns nearest home, the combat carrier sized to the energy
-    // on hand.
+    // on hand, capped by the mission's body budget (Swipe.bodyBudget: a
+    // tenth of the loot).
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         const close = closeSpawns(spawns, this.homeName) as StructureSpawn[];
         const spawn = _.find(close, s => !s.spawning) || _.first(close);
         if (!spawn) return [null, []];
-        return [spawn, combatCarrier(spawn.room.energyAvailable)];
+        const m = this.mission as unknown as { bodyBudget?: number };
+        const budget = m.bodyBudget ?? Infinity;
+        return [spawn, combatCarrier(Math.min(spawn.room.energyAvailable, budget))];
     }
 
     // The mission's pricing (Swipe.worth); anything goes for a mission without.

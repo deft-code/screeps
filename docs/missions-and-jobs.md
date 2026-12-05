@@ -480,7 +480,7 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
      │                       within 2 (linear) of the mission room, dismantles an adjacent chaosTarget (most hits first) when the melee/range (WORK) intents are free; a road being dismantled is also stepped onto (plain move) so a chaos never sits on an exit tile
      ├─ Konmari  @register   (job.konmari.ts) CARRY/MOVE pairs (energyDef, every CARRY first); loads worthless resources (catalyzed boosts and the stock-ruled resources the trader manages excepted, swipeworth.junkIn) from the home storage then terminal, walks towards the
      │                       Swipe target and drops 20 units per tick while outside the home room; empty -> home for more; nothing worthless left -> suicide
-     ├─ Swiper   @register   (job.swiper.ts) body: spawn.ts combatCarrier sized to the energy on hand (25 CARRY, 25 MOVE, 1,250 capacity at the cap); damage eats from the
+     ├─ Swiper   @register   (job.swiper.ts) body: spawn.ts combatCarrier sized to the energy on hand, capped at a tenth of the loot the mission last counted (Swipe.bodyBudget, memory.loot; 5 Dec 2026) (25 CARRY, 25 MOVE, 1,250 capacity at the cap); damage eats from the
      │                       front, CARRY first until two MOVE stand per CARRY, then that ratio holds, so a beaten swiper speeds up (7 Nov 2026; before that
      │                       25 CARRY then 25 MOVE, and psy372's ranger stripped every CARRY off two of them), from the spawns nearest home (JobCreep.homeName: mission
      │                       "home", else "spawn", else the nest's room, else a random spawn's, so "Once Swiper <room>" works), sized to energy on hand (max 50 parts);

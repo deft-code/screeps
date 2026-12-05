@@ -26,6 +26,8 @@ const kSwiperLoad = combatCarrier(Infinity).filter(p => p === CARRY).length * CA
 // (one MOVE per CARRY, loaded, on plains), plus loading and unloading.
 const kTilesPerRoom = 50;
 const kTripOverhead = 60;
+// A swiper body costs at most the loot over this (bodyBudget).
+const kLootPerBodyEnergy = 10;
 
 // Loot a room: "Swipe <target> <home>". A Scout while the target is not
 // visible, then Swipers until the room has nothing left worth taking, then
@@ -39,6 +41,11 @@ const kTripOverhead = 60;
 // kept ~2n-1, its n being a TTL sum, and 14 swipers ran W3N4's spawns at 97%
 // on 7 Nov 2026). `swipers = n` on the mission fixes the count by hand
 // (persisted; null returns to the estimate).
+//
+// How big (Swiper.spawn): the combat carrier the spawn room's energy on hand
+// buys, capped at a tenth of the loot worth taking (bodyBudget, from the last
+// wantSwipers count in `memory.loot`), so a small haul gets the two swipers
+// in small bodies. One CARRY MOVE pair at least.
 //
 // The route (watchRoute): the Rewalker's route from home to the target, home
 // excluded, is asked of the radar in the background every tick (served once
@@ -129,6 +136,8 @@ export class Swipe extends Mission {
             for (const res of Object.keys(s)) if (s[res] > 0 && worth(res as ResourceConstant)) units += s[res];
             if (isRuin(t)) decay = Math.min(decay, t.ticksToDecay);
         }
+        // Read by Swiper.spawn: a body costs no more than a tenth of this.
+        this.memory.loot = units;
         const trips = Math.ceil(units / kSwiperLoad);
         const trip = this.tripTicks();
         const window = Math.min(kClearTicks, decay / 2);
@@ -194,6 +203,15 @@ export class Swipe extends Mission {
 
     minPrice(): number {
         return minSwipePrice(this.home);
+    }
+
+    // Energy a swiper body may cost (read by Swiper.spawn): a tenth of the
+    // loot worth taking at the last count (wantSwipers), so two swipers sent
+    // for 1,800 energy in extensions do not cost more than they bring
+    // (E9N8, 5 Dec 2026); Infinity before the room has been seen.
+    get bodyBudget(): number {
+        const loot = this.memory.loot;
+        return typeof loot === "number" ? loot / kLootPerBodyEnergy : Infinity;
     }
 
     // Read by Swiper.

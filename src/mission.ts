@@ -37,6 +37,8 @@ export interface MissionMemory {
     takeall?: boolean
     // Swipe: a fixed swiper count in place of the estimate (swipers = n).
     swipers?: number
+    // Swipe: units worth taking at the last count (wantSwipers); a tenth caps a swiper's body cost.
+    loot?: number
     // Swipe: route rooms last seen held by an armed player creep, as
     // [username, tick seen] (watchRoute).
     guard?: { [room: string]: [string, number] }

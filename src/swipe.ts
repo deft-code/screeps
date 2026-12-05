@@ -28,11 +28,18 @@
 // looting resumes (the `unload` latch), and a room run dry sends the partial
 // load home and is remembered so (`dry`) until the creep has unloaded.
 //
+// In a room whose controller is ours or reserved by us, the unowned
+// structures (containers, roads) are our own missions' (a Remote's source
+// containers) and are no targets: a Swipe of a room our Remote mines
+// contested the truckers for them and never ran dry (E9N8, 5 Dec 2026). The
+// last owner's structures there, ours to take, still are.
+//
 // Shared with ms.swipe.ts, which winds the mission down when swipeTargets()
 // finds nothing left.
 import { MyBaseCreep, planWalk } from "mybasecreep";
 import { walkIncomplete } from "Rewalker";
 import { anything, byValue, unitValue, worthless, Worth } from "swipeworth";
+import { myUsername } from "intel";
 
 // Ticks a structure that refused a withdraw or a walk is left alone.
 const kSkipTicks = 1500;
@@ -107,6 +114,13 @@ export function targetKind(t: SwipeTarget): string {
     return isRuin(t) ? `ruin of ${t.structure.structureType}` : t.structureType;
 }
 
+// Is the room's controller ours or reserved by us?
+function oursOrReserved(room: Room | undefined): boolean {
+    const ctrl = room?.controller;
+    if (!ctrl) return false;
+    return !!ctrl.my || ctrl.reservation?.username === myUsername();
+}
+
 // May a swiper loot this structure or ruin (see the header)? `skip` is the
 // creep's refusal list, id -> tick until which it is left alone.
 export function isSwipeTarget(s: AnyStructure | Ruin | Resource, skip: { [id: string]: number } = {}, worth: Worth = anything): s is SwipeTarget {
@@ -120,6 +134,7 @@ export function isSwipeTarget(s: AnyStructure | Ruin | Resource, skip: { [id: st
     }
     return !(s as OwnedStructure).my &&
         !_.contains(kNoSwipe, s.structureType) &&
+        !(!(s as OwnedStructure).owner && oursOrReserved(s.room)) &&
         (s as AnyStoreStructure).store !== undefined &&
         hasStocked((s as AnyStoreStructure).store, worth) &&
         !(skip[s.id] > Game.time) &&
