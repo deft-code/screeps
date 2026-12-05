@@ -132,3 +132,12 @@ New methods hide on prototypes instead:
 4. The globals diff above.
 5. Write what they show into rules.md ("Not known before the first tick")
    and api.md ("Still to declare").
+
+## Discord channel log
+
+`python tools/discord_watch.py` logs one Screeps Discord channel from the
+Windows toasts the Discord desktop app raises (no token, no API, no
+browser): `--list` shows the Discord toasts Windows holds, a plain run
+appends the new ones of the channel to `season12/discord/<channel id>.md`
+and warns on `watch.log` when Discord is down or toasts stop. Setup, the
+proposed 2-minute schedule and the limits: [discord-plan.md](discord-plan.md).

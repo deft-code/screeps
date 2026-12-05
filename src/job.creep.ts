@@ -321,11 +321,36 @@ export class JobCreep extends MyCreep {
     stepOffEdge(): boolean {
         const { x, y } = this.pos;
         this.noHopTick = Game.time;
-        if (x === 0) this.walkDir(RIGHT);
-        else if (x === 49) this.walkDir(LEFT);
-        else if (y === 0) this.walkDir(BOTTOM);
-        else if (y === 49) this.walkDir(TOP);
-        else return false;
+        const dirs: DirectionConstant[] | null =
+            x === 0 ? [RIGHT, TOP_RIGHT, BOTTOM_RIGHT]
+            : x === 49 ? [LEFT, TOP_LEFT, BOTTOM_LEFT]
+            : y === 0 ? [BOTTOM, BOTTOM_LEFT, BOTTOM_RIGHT]
+            : y === 49 ? [TOP, TOP_LEFT, TOP_RIGHT]
+            : null;
+        if (!dirs) return false;
+        // Any of the three tiles inward that is free, plain before swamp: a
+        // reserver holding on the tile straight in kept a harvester flipping
+        // over E9N8's south border beside an Invader until it died (tick
+        // 131496, 5 Dec 2026).
+        const kDx = [0, 0, 1, 1, 1, 0, -1, -1, -1];
+        const kDy = [0, -1, -1, 0, 1, 1, 1, 0, -1];
+        const terrain = Game.map.getRoomTerrain(this.pos.roomName);
+        const room = this.c.room;
+        let best: DirectionConstant = dirs[0];
+        let bestScore = Infinity;
+        for (const d of dirs) {
+            const tx = x + kDx[d], ty = y + kDy[d];
+            const t = terrain.get(tx, ty);
+            if (t === TERRAIN_MASK_WALL) continue;
+            const taken = room.lookForAt(LOOK_CREEPS, tx, ty).length > 0
+                || _.any(room.lookForAt(LOOK_STRUCTURES, tx, ty), s => _.contains(OBSTACLE_OBJECT_TYPES, s.structureType));
+            const score = (taken ? 10 : 0) + (t === TERRAIN_MASK_SWAMP ? 1 : 0);
+            if (score < bestScore) {
+                best = d;
+                bestScore = score;
+            }
+        }
+        this.walkDir(best);
         return true;
     }
 
