@@ -97,7 +97,7 @@ export class CreepHub extends CreepCarry {
         const hubTarget = hubNeed(this.room);
 
         // A hub link that only sends (no src link in the room: the ctrl
-        // link came first, ctrlLinkFirst) is loaded through its cooldown,
+        // link came first, as it does from RCL5) is loaded through its cooldown,
         // up to what the sinks lack, so every send is a full one. Loaded
         // only at cooldown < 2 it sent one hub load, 433 of 800, every 22
         // ticks: 19 a tick of the 37 the link carries (E6N7, 3 Dec 2026).
