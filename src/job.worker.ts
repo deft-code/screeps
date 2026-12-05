@@ -49,6 +49,10 @@ export function workerWork(ecap: number): number {
 
 @register
 export class Worker extends JobRole {
+    // Energy sharing (MyCreep.sharePull): pulls from a shareable neighbour
+    // after a tick it worked, and shares with its neighbours in turn.
+    pullsShare(): boolean { return true; }
+    get shareable(): boolean { return this.canShare(); }
     spawn(spawns: StructureSpawn[]) {
         return this.localSpawn(spawns, {});
     }

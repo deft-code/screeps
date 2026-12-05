@@ -16,7 +16,7 @@ import { NullStrat } from "strat";
 import { TCreep } from "tcreep";
 import { IntentLog, issue, issueWork, MyBaseCreep, walkRoom, walkTo } from "mybasecreep";
 import { defaultRewalker, WalkOptions, WalkReturnCode } from "Rewalker";
-import { Intents } from "intents";
+import { Intents, transferEnergyOf, workEnergyOf } from "intents";
 
 interface Task2Memory {
     name: string
@@ -39,6 +39,10 @@ export type Task2Ret = "again" | "start" | "wait" | false;
 // Decisions a creep may take in one tick: start() (or a per-tick step) is
 // re-run while it answers "again" or "start", this many times at most.
 const kPasses = 3;
+
+// MyCreep.sharePull: the least a giver must hold over a pulling creep,
+// per WORK part of the giver, before it shares (a third of the gap).
+const kShareGap = 12;
 
 export function task(prototype: any, name: string, desc: PropertyDescriptor) {
     const _name = "_task_" + name;
@@ -324,7 +328,11 @@ export class MyCreep extends TCreep implements MyBaseCreep {
     }
 
     transfer(target: AnyCreep | Structure, resource: ResourceConstant, amount?: number): ScreepsReturnCode {
-        return issue(this, "transfer", () => this.c.transfer(target, resource, amount), target);
+        const c = this.c;
+        const err = c.transfer(target, resource, amount);
+        if (err === OK) this.intents.setTransfer(target, transferEnergyOf(c, target, resource, amount));
+        else this.dlog("transfer", "failed", err);
+        return err;
     }
 
     pickup(resource: Resource): ScreepsReturnCode {
@@ -364,15 +372,15 @@ export class MyCreep extends TCreep implements MyBaseCreep {
     }
 
     harvest(target: Source | Mineral | Deposit): ScreepsReturnCode {
-        return issueWork(this, () => this.c.harvest(target), target);
+        return issueWork(this, () => this.c.harvest(target), target, workEnergyOf(this.c, "harvest", target));
     }
 
     build(site: ConstructionSite): ScreepsReturnCode {
-        return issueWork(this, () => this.c.build(site), site);
+        return issueWork(this, () => this.c.build(site), site, workEnergyOf(this.c, "build", site));
     }
 
     repair(target: Structure): ScreepsReturnCode {
-        return issueWork(this, () => this.c.repair(target), target);
+        return issueWork(this, () => this.c.repair(target), target, workEnergyOf(this.c, "repair", target));
     }
 
     dismantle(target: Structure): ScreepsReturnCode {
@@ -380,7 +388,8 @@ export class MyCreep extends TCreep implements MyBaseCreep {
     }
 
     upgradeController(controller: StructureController): ScreepsReturnCode {
-        return issueWork(this, () => this.c.upgradeController(controller) as ScreepsReturnCode, controller);
+        return issueWork(this, () => this.c.upgradeController(controller) as ScreepsReturnCode, controller,
+            workEnergyOf(this.c, "upgrade", controller));
     }
 
     // The CLAIM actions share the claim slot (they conflict with nothing;
@@ -610,6 +619,47 @@ export class MyCreep extends TCreep implements MyBaseCreep {
         Object.defineProperty(c, "carry", { value: fake, configurable: true });
     }
 
+    // The energy this creep is expected to hold next tick: what it holds
+    // now, less what this tick's work intent spends (a harvest adds) and
+    // what its transfer intent sends (intents.ts workEnergy,
+    // transferEnergy), within 0 and its capacity. What other creeps hand
+    // it, and its own withdraw or pickup, are not counted.
+    get nextEnergy(): number {
+        const c = this.c;
+        if (!c) return 0;
+        const i = this.intents;
+        const e = c.store.energy - (i.workEnergy || 0) - (i.transferEnergy || 0);
+        return Math.max(0, Math.min(e, c.store.getCapacity(RESOURCE_ENERGY) || 0));
+    }
+
+    // Room for energy next tick: capacity less nextEnergy.
+    get nextFree(): number {
+        const c = this.c;
+        if (!c) return 0;
+        return (c.store.getCapacity(RESOURCE_ENERGY) || 0) - this.nextEnergy;
+    }
+
+    // Run `give` (a transfer of energy into this creep) with its store
+    // reading nextEnergy, so a transfer sized to nextFree passes the API's
+    // check. The API refuses a transfer over the target's room as it reads
+    // the target's `store` (utils.calcResources sums it); the engine then
+    // caps the transfer at the room the target has when it lands, and a
+    // creep's transfers are processed before its own work, so the amount
+    // over the room it has now arrives only when this creep is processed
+    // first. The spawn's renewRefill (creep.role.ts) debits the same way.
+    // The store is put back afterwards.
+    receive<T>(give: () => T): T {
+        const store = this.c.store as unknown as { energy?: number };
+        const was = store.energy;
+        store.energy = Math.min(was || 0, this.nextEnergy);
+        try {
+            return give();
+        } finally {
+            if (was === undefined) delete store.energy;
+            else store.energy = was;
+        }
+    }
+
     // --- the lifecycle ------------------------------------------------------------
 
     eggRun() {
@@ -617,13 +667,78 @@ export class MyCreep extends TCreep implements MyBaseCreep {
     }
 
     // Energy this creep will take as a hand-out from a passing hauler
-    // (Trucker.idleShare): a creep with WORK parts takes whatever it has room
-    // for, anything else takes none. Jobs override it to refuse at the
-    // wrong time or place (Thoreater, Farmer at home, Pioneer away).
+    // (Trucker.idleShare, Fedex.donate, the fedex quest): a creep with WORK
+    // parts takes whatever it has room for next tick (nextFree; the giver
+    // hands it in through receive()), anything else takes none. Jobs
+    // override it to refuse at the wrong time or place (Thoreater, Farmer
+    // at home, Pioneer away).
     donatable(): number {
         const c = this.c;
         if (!c || !c.getActiveBodyparts(WORK)) return 0;
-        return c.store.getFreeCapacity(RESOURCE_ENERGY);
+        return this.nextFree;
+    }
+
+    // --- energy sharing between neighbours -------------------------------------------
+    // A pile-up of workers or upgraders where one of them reaches the energy
+    // shares it out: a creep that pulls (pullsShare), has worked this tick
+    // and is at most half full takes a third of the gap from the adjacent
+    // shareable creep holding the most energy over its own, when that is
+    // over kShareGap per WORK part of the giver. Both sides are counted at
+    // nextEnergy (the puller after this tick's work), and the transfer goes
+    // in through receive(), so the engine takes the larger amount. The
+    // transfer is the giver's intent, so it gives once a tick whoever asks.
+    // A giver whose job runs later in the tick and transfers anyway
+    // overrides the share (the engine's last intent wins).
+
+    // Whether a neighbour that pulls may take energy from this creep this
+    // tick. None by default; the jobs that hold energy near work say yes
+    // while their transfer slot is free (canShare).
+    get shareable(): boolean { return false; }
+
+    // Whether this creep pulls energy from shareable neighbours after a tick
+    // it worked (sharePull, from run()).
+    pullsShare(): boolean { return false; }
+
+    // The shareable answer of the givers: alive and the transfer slot free.
+    protected canShare(): boolean {
+        return !!this.c && this.intents.canTransfer();
+    }
+
+    // Take a third of the gap from the adjacent shareable creep with the
+    // most energy over ours, if that is over kShareGap per WORK part of the
+    // giver. Only after a work intent (build, repair, upgrade...), never on
+    // a tick this creep withdraws or picks up, and not while it holds over
+    // half its capacity or over its capacity less 2 per WORK part. The gap
+    // counts both at nextEnergy, and the amount is capped by our nextFree,
+    // so a puller far smaller than its giver takes what it holds, not a
+    // third of the giver's load.
+    sharePull(): boolean {
+        const c = this.c;
+        const intents = this.intents;
+        if (intents.canWork() || !intents.canWithdraw() || !intents.canPickup()) return false;
+        const cap = c.store.getCapacity(RESOURCE_ENERGY) || 0;
+        const work = c.getActiveBodyparts(WORK);
+        const held = c.store.energy;
+        if (!cap || !work || held > cap - 2 * work || held > cap / 2) return false;
+        const mine = this.nextEnergy;
+        let giver: MyCreep | null = null;
+        let gap = 0;
+        for (const o of c.pos.findInRange(FIND_MY_CREEPS, 1)) {
+            if (o.name === c.name || o.spawning || o.store.energy - mine <= gap) continue;
+            const peer = getMyCreep(o.name);
+            if (!peer.shareable) continue;
+            const g = peer.nextEnergy - mine;
+            if (g <= gap || g <= kShareGap * o.getActiveBodyparts(WORK)) continue;
+            giver = peer;
+            gap = g;
+        }
+        if (!giver) return false;
+        const amount = Math.min(Math.floor(gap / 3), this.nextFree);
+        if (amount <= 0) return false;
+        const from = giver;
+        const err = this.receive(() => from.transfer(c, RESOURCE_ENERGY, amount));
+        if (err === OK) this.dlog("share pull", amount, "from", from.name);
+        return err === OK;
     }
 
     spawningRun() {}
@@ -686,6 +801,7 @@ export class MyCreep extends TCreep implements MyBaseCreep {
             return this.start();
         });
         this.after();
+        if (this.pullsShare()) this.sharePull();
         return true;
     }
 

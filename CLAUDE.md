@@ -249,6 +249,13 @@ else with a `roleXxx` method is loaded but no job spawns it.
   (skip the target picking too), and record after a successful one with
   `setWork(target)`/`setAttack`/`setRange`/`setMove(dir)`/`setTransfer`/... The CLAIM actions share the `claim` slot
   (`canClaim`/`setClaim`).
+  A work intent also records the energy it spends (`setWork(target,
+  workEnergyOf(creep, "build"|"repair"|"upgrade"|"harvest", target))`,
+  negative for a harvest) and a transfer the energy it sends
+  (`setTransfer(target, amount)`, `transferEnergyOf`); `MyCreep.nextEnergy`
+  is the store's energy less both, `nextFree` the room that leaves, and
+  `receive(() => giver.transfer(...))` hands energy into a creep sized to
+  `nextFree` (`donatable()` answers it).
   The wrapper actions on `MyCreep`/`MyPowerCreep` record by themselves and
   refuse nothing. No `moveTo`/`moveByPath`: walks go through the Rewalker.
 - Prototype extension: `@extender` (class extends the game class), `@injecter(Klass)`,
@@ -265,6 +272,14 @@ else with a `roleXxx` method is loaded but no job spawns it.
   tick is cancelled (two ticks a swamp tile). Guards and measurements in
   docs/creep-roles.md. Used by fedex, pioneer, skvulture, sktrucker (and
   looter), prospector.
+- Energy sharing (`MyCreep.sharePull`, from `run()`): a `worker`,
+  `upgrader` or `ctrl` that worked this tick and is at most half full
+  takes a third of the gap from the adjacent creep whose `shareable` is
+  true and holds over 12 x the giver's WORK parts more energy, both counted
+  at `nextEnergy` (the giver's transfer intent, through `receive`, so once
+  a tick per giver). `shareable` is false by default; worker,
+  upgrader, srcers, spawnminer, harvester, skharvester and paver say true
+  while their transfer slot is free. Details in docs/creep-roles.md.
 - A one-tile miner idle on a full container asks for work:
   `idleSite(creep)` -> `MetaManager.requestSite` places the nearest planned
   site in build range (srcers, Harvester, Spawnminer; docs/metastruct.md).

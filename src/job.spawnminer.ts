@@ -60,6 +60,8 @@ function bodyCost(body: (BodyPartConstant | BodyPartDefinition)[]): number {
 
 @register
 export class Spawnminer extends JobCreep {
+    // Energy sharing (MyCreep.sharePull): neighbours may pull from it.
+    get shareable(): boolean { return this.canShare(); }
     priority = 9;
 
     // What it holds is for the spawn; a passing hauler keeps its load.

@@ -235,9 +235,11 @@ export class Trucker extends JobRole {
         const target = Game.creeps[name];
         if (!target) return false;
         const amount = Math.min(carried, wants.get(name)!);
-        const err = c.transfer(target, RESOURCE_ENERGY, amount);
+        // donatable() is the taker's room next tick: hand it in through
+        // receive(), which shows the API that room.
+        const err = getMyCreep(name).receive(() => c.transfer(target, RESOURCE_ENERGY, amount));
         if (err !== OK) return false;
-        c.intents.setTransfer(target);
+        c.intents.setTransfer(target, amount);
         return `share ${amount} ${target.name}`;
     }
 }

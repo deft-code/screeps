@@ -1,3 +1,4 @@
+import { workEnergyOf } from "intents";
 import * as lib from 'lib';
 import { injecter } from 'roomobj';
 import { CreepRepair } from 'creep.repair';
@@ -109,7 +110,7 @@ export class CreepWork extends CreepRepair {
     if (!controller) return false
     const err = this.upgradeController(controller)
     if (err === OK) {
-      this.intents.setWork(controller)
+      this.intents.setWork(controller, workEnergyOf(this, "upgrade", controller))
       // In range, but maybe in the way: keep walking to a parking tile
       // (a step and an upgrade share a tick).
       if (move) {
@@ -264,7 +265,7 @@ export class CreepWork extends CreepRepair {
     const where = spot ? this.movePos({pos: spot}) : false
     const err = this.harvest(src)
     if (err === OK) {
-      this.intents.setWork(src)
+      this.intents.setWork(src, workEnergyOf(this, "harvest", src))
       this.dlog('harvest', where, err, src.energy)
       return src.energy
     }

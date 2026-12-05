@@ -1,3 +1,4 @@
+import { workEnergyOf } from "intents";
 import * as lib from 'lib';
 import { injecter } from 'roomobj';
 import { CreepHeal } from 'creep.heal';
@@ -60,7 +61,7 @@ export class CreepSrcer extends CreepHeal {
 
     const err = this.harvest(src)
     if (err === OK) {
-      this.intents.setWork(src)
+      this.intents.setWork(src, workEnergyOf(this, "harvest", src))
     }
     this.dlog(`harvest ${err}`)
 

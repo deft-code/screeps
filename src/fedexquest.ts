@@ -97,7 +97,11 @@ function taker(me: MyBaseCreep, room: Room): Creep | null {
 
 function give(me: MyBaseCreep, mem: FedexQuestMemory, target: Dest | Creep, room: number): ScreepsReturnCode {
     const amount = Math.min(energyOf(me), room);
-    const err = me.transfer(target, RESOURCE_ENERGY, amount);
+    // A creep's room is its room next tick (donatable): receive() shows the
+    // API that room.
+    const err = target instanceof Creep
+        ? getMyCreep(target.name).receive(() => me.transfer(target, RESOURCE_ENERGY, amount))
+        : me.transfer(target, RESOURCE_ENERGY, amount);
     if (err === OK) mem.hauled = (mem.hauled || 0) + amount;
     else me.log("fedex quest: transfer to", target, "failed", err, amount);
     return err;

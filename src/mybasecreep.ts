@@ -104,9 +104,10 @@ export function issue(me: Issuer, kind: IntentKind, act: () => ScreepsReturnCode
 }
 
 // As issue, for the work actions, which take both the melee and the range slot.
-export function issueWork(me: Issuer, act: () => ScreepsReturnCode, what: any = true): ScreepsReturnCode {
+// `energy`: what the work takes from the store (intents.ts workEnergyOf).
+export function issueWork(me: Issuer, act: () => ScreepsReturnCode, what: any = true, energy = 0): ScreepsReturnCode {
     const err = act();
-    if (err === OK) me.intents.setWork(what);
+    if (err === OK) me.intents.setWork(what, energy);
     else me.dlog("work", "failed", err);
     return err;
 }

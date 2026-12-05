@@ -56,6 +56,8 @@ const rewalker = defaultRewalker();
 // still send it fleeing first.
 @register
 export class Paver extends JobRole {
+    // Energy sharing (MyCreep.sharePull): neighbours may pull from it.
+    get shareable(): boolean { return this.canShare(); }
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         // Body "farmer" is WORK/CARRY/CARRY per MOVE, sized to the energy on
         // hand. No spawn (the SpawnDaemon skips the egg this tick) until the

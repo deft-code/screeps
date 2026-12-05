@@ -45,6 +45,9 @@ const kFullEnough = 5000;
 // Hub.ctrlCap or the RCL/storage rules in spawn().
 @register
 export class Ctrl extends JobCreep {
+    // Energy sharing (MyCreep.sharePull): pulls from a shareable neighbour
+    // after a tick it upgraded.
+    pullsShare(): boolean { return true; }
     // The store drawn from last; re-picked when gone, empty or not adjacent.
     private sourceId?: Id<AnyStoreStructure>;
 

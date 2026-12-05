@@ -68,6 +68,10 @@ const kStarved = 100;
 
 @register
 export class Upgrader extends JobRole {
+    // Energy sharing (MyCreep.sharePull): pulls from a shareable neighbour
+    // after a tick it worked, and shares with its neighbours in turn.
+    pullsShare(): boolean { return true; }
+    get shareable(): boolean { return this.canShare(); }
     priority = -1;
 
     // `per`: storage energy per upgrader, kEnergyPer unless the mission

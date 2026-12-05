@@ -33,6 +33,8 @@ export interface HarvestMission extends Mission {
 // no site) gets its container site from the harvester itself.
 @register
 export class Harvester extends JobRole {
+    // Energy sharing (MyCreep.sharePull): neighbours may pull from it.
+    get shareable(): boolean { return this.canShare(); }
     // Ahead of the truckers and reservers (priority 0) that share its spawn:
     // they only carry or hold what a harvester mines, and two 45-part
     // truckers ahead of one cost its source 250 ticks (Season 12, t131022).
