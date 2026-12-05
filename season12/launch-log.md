@@ -98,6 +98,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 130815 | Under the 20k reserve Cave ran 32-33 a tick (305k of 405k at 130685) with three ctrlhaulers, faster than with eight upgraders walking their loads. But its storage rose to 92k, the upgrader count followed it back to seven with an eighth queued, and a trucker egg for E9N9 waited 314 ticks. In a room run on a `reserve` the upgraders are now a head count, five at most. Port storage 460k |
 | 131274 | An E6N8 harvester egg waited 253 ticks behind two 45-part truckers: harvester eggs are now priority 1, ahead of truckers and reservers. Port's coast lifted (storage 472k, RCL6 at 322k): the stored energy goes into the controller, reserve still 50k |
 | 131496 | Invader in E9N8 by the south exit. harvester1 left by that exit as designed, but reserver4 held on E9N7 32,1, the one tile `stepOffEdge` stepped to, so the harvester flipped over the border beside the Invader and died. `stepOffEdge` now takes any free tile of the three inward |
+| 132465 | Two Invaders in E5N7 (first seen 131831) killed both harvesters inside the room in 75 ticks; the guards arrived after 167. E5N7's only other exit is the keeper room E5N6. An invader core (level 0) stands in E5N7 at 22,15. With Port's upgraders now sharing its spawn an E6N8 trucker egg waited 245 ticks: the Startup's fedexes set to 0 (Cave's storage 105k and rising) |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
