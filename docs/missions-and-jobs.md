@@ -1119,6 +1119,16 @@ return "wait"`, which hands control to the legacy prototype role dispatch
 ([creep-roles.md](creep-roles.md)). This bridge is what lets the 2017 role
 mixins run under the 2022 mission system.
 
+After `after()`, `run()` calls `sharePull()` for a job whose `pullsShare()`
+is true (Worker, Upgrader, Ctrl; Dec 2026): on a tick it worked, at most
+half full, it takes a third of the gap (both counted at `nextEnergy`:
+the store less this tick's work and transfer intents) from the adjacent creep whose `shareable` is true and that
+holds over 12 x the giver's WORK parts more energy, as that creep's
+transfer. `shareable` is false on MyCreep; Worker, Upgrader, Srcer,
+Spawnminer, Harvester (Skharvester with it) and Paver answer true while
+their transfer slot is free. Details in [creep-roles.md](creep-roles.md),
+"Energy sharing".
+
 ## Adding a new job
 
 1. Create `src/job.foo.ts` with `@register export class Foo extends JobRole` (or

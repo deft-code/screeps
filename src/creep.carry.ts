@@ -1,3 +1,4 @@
+import { transferEnergyOf } from "intents";
 import { CreepMove } from "creep.move";
 import * as k from 'constants';
 import { TaskRet } from "Tasker";
@@ -209,7 +210,7 @@ export class CreepCarry extends CreepMove {
 
     const err = this.transfer(target, resource);
     if (err === OK) {
-      this.intents.setTransfer(target);
+      this.intents.setTransfer(target, transferEnergyOf(this, target, resource));
       target.tick.transfer = this.name;
       return 'success';
     }

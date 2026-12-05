@@ -24,7 +24,7 @@ import type { DebugMemory } from "debug";
 import { WalkOptions, WalkReturnCode } from "Rewalker";
 import { CreepKind, TAnyCreep } from "tanycreep";
 import { IntentLog, issue, MyBaseCreep, walkRoom, walkTo } from "mybasecreep";
-import { Intents } from "intents";
+import { Intents, transferEnergyOf } from "intents";
 import * as swipe from "swipe";
 import { FedexQuestOpts, questFedex } from "fedexquest";
 import { questNewroom, NewroomQuestOpts } from "newroomquest";
@@ -394,7 +394,11 @@ export class MyPowerCreep extends TPowerCreep implements MyBaseCreep {
     }
 
     transfer(target: AnyCreep | Structure, resource: ResourceConstant, amount?: number): ScreepsReturnCode {
-        return issue(this, "transfer", () => this.tryc.transfer(target, resource, amount), target);
+        const c = this.tryc;
+        const err = c.transfer(target, resource, amount);
+        if (err === OK) this.intents.setTransfer(target, transferEnergyOf(c, target, resource, amount));
+        else this.dlog("transfer", "failed", err);
+        return err;
     }
 
     pickup(resource: Resource): ScreepsReturnCode {

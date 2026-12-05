@@ -5,6 +5,8 @@ import { regenLevel } from "regen";
 @registerAs("asrc")
 @registerAs("bsrc")
 class Srcer extends JobRole {
+    // Energy sharing (MyCreep.sharePull): neighbours may pull from it.
+    get shareable(): boolean { return this.canShare(); }
     priority = 8;
     // The body level is the PWR_REGEN_SOURCE level its source runs under
     // (regen.ts; spawnold harvesterBody: 6 WORK, 8 at level 1, 10 at level

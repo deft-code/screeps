@@ -385,7 +385,7 @@ export class CreepRole extends CreepExtra {
     s.store.energy = was - cost;
     try {
       if (this.transfer(s, RESOURCE_ENERGY, amount) === OK) {
-        this.intents.setTransfer(s);
+        this.intents.setTransfer(s, amount);
         s.tick.transfer = this.name;
       }
     } finally {

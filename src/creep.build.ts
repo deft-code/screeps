@@ -1,3 +1,4 @@
+import { workEnergyOf } from "intents";
 import { CreepHarvest } from "creep.harvest"
 import { injecter } from "roomobj"
 import { TaskRet } from "Tasker"
@@ -77,7 +78,7 @@ export class CreepBuild extends CreepHarvest {
     const err = this.build(site!);
     let ret : TaskRet = false;
     if (err === OK) {
-      this.intents.setWork(site);
+      this.intents.setWork(site, workEnergyOf(this, "build", site));
       ret = "building";
     }
     const range = buildRange(site.pos);

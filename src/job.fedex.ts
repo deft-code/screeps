@@ -228,8 +228,10 @@ export class Fedex extends Trucker {
         if (!this.pos.isNearTo(taker)) return this.moveTarget(taker, 1);
         if (!c.intents.canTransfer()) return "wait";
         const amount = Math.min(c.store.energy, wants);
-        const err = c.transfer(taker, RESOURCE_ENERGY, amount);
-        if (err === OK) c.intents.setTransfer(taker);
+        // wants is the taker's room next tick (donatable): receive() shows
+        // the API that room.
+        const err = getMyCreep(taker.name).receive(() => c.transfer(taker, RESOURCE_ENERGY, amount));
+        if (err === OK) c.intents.setTransfer(taker, amount);
         else this.log("donate failed", err, amount, taker);
         return "wait";
     }

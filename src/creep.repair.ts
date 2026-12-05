@@ -1,3 +1,4 @@
+import { workEnergyOf } from "intents";
 import { CreepBuild, buildRange } from "creep.build";
 import { injecter } from "roomobj";
 import { TaskRet } from "Tasker";
@@ -223,7 +224,7 @@ export class CreepRepair extends CreepBuild {
         this.dlog(`gorepair ${err}`);
         let ret: TaskRet = false;
         if (err === OK) {
-            this.intents.setWork(struct);
+            this.intents.setWork(struct, workEnergyOf(this, "repair", struct));
             ret = 'repaired';
         }
         // Same edge rule as goBuild: repair from closer in near exits so the

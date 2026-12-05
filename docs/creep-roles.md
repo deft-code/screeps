@@ -216,6 +216,42 @@ mission room centre, so legacy code that does `this.moveRoom(this.team)` or
 `this.atTeam` keeps working without real flags. `creep.home` is
 `memory.home` (set by the spawner) or the team room.
 
+## Energy sharing (`MyCreep.sharePull`, Dec 2026)
+
+A pile-up of workers or upgraders where only one reaches the energy
+shares it out. `MyCreep.run()` ends with `sharePull()` for a creep whose
+`pullsShare()` says yes (`worker`, `upgrader`, `ctrl`): on a tick it has
+worked (its work slot taken: build, repair, upgrade...), not withdrawn or
+picked up, and holds at most half its capacity and at most its capacity
+less 2 per WORK part, it looks at the adjacent creeps of ours whose
+`shareable` says yes and takes from the one holding the most energy over
+its own, when that gap is over 12 per WORK part of the giver
+(`kShareGap`): a third of the gap, capped by its `nextFree`.
+
+Both sides are counted at `MyCreep.nextEnergy`: the store's energy less
+what this tick's work intent spends and what its transfer intent sends
+(`intents.ts`: `setWork` records `workEnergy` from `workEnergyOf`, a
+build 5 per WORK up to the site's progress left, an upgrade or repair 1
+per WORK, 15 at most for an RCL8 upgrade, a harvest negative; `setTransfer`
+records `transferEnergy`, the amount passed or what the engine sends
+without one). The transfer goes in through `receive()`: for the one call
+the puller's store reads `nextEnergy`, since the API's ERR_FULL check
+reads the target's `store` (the spawn's `renewRefill` debits a spawn the
+same way); the engine caps a transfer at the target's room when it lands,
+and a creep's transfers are processed before its own work, so the room
+past what it has now arrives only when the puller is processed first.
+`donatable()` answers `nextFree` too, and its givers (`Trucker.idleShare`,
+`Fedex.donate`, the fedex quest) hand in through `receive()`.
+
+The transfer is the giver's intent, so a giver shares once a tick
+whoever asks. `shareable` is false on `MyCreep`; `worker`, `upgrader`,
+the srcers (`asrc`/`bsrc`), `spawnminer`, `harvester` (and `skharvester`)
+and `paver` answer true while their transfer slot is free (`canShare`).
+A giver whose own job runs later that tick and transfers anyway
+overrides the share (last intent wins); one whose job checks
+`canTransfer()` first (the `goTransfer` legacy roles) keeps its load for
+the puller that tick.
+
 ## Swamp hop (`MyCreep.idleSwampHop`, Nov 2026)
 
 The engine runs a tick's `drop` before it charges the tick's step with
