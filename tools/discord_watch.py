@@ -43,6 +43,7 @@ DEFAULT_SERVER_ID = '860665589738635336'
 DEFAULT_CHANNEL_ID = '865977330593693716'
 KEEP_SEEN_DAYS = 7
 
+BIDI_RE = re.compile('[‎‏‪-‮⁦-⁩]')
 URL_RE = re.compile(r'channels/(\d+|@me)/(\d+)')
 # Discord's title for a server message: "Author (#channel, Server)"; a thread or
 # a newer client may order it differently, so the channel is any "#name" inside
@@ -83,7 +84,8 @@ def parse_payload(xml):
         root = ET.fromstring(xml)
     except ET.ParseError:
         return None
-    texts = [(t.text or '').strip() for t in root.iter('text')]
+    # Discord wraps names in Unicode isolates (U+2068 ... U+2069).
+    texts = [BIDI_RE.sub('', t.text or '').strip() for t in root.iter('text')]
     launch = root.get('launch') or ''
     blob = launch + ' ' + ' '.join(a.get('arguments') or '' for a in root.iter('action'))
     m = URL_RE.search(blob)

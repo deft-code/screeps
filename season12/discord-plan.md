@@ -85,6 +85,13 @@ server, ids, text) and writes nothing. `--selftest` parses a sample toast.
 
 ### Filtering
 
+What a toast looks like (the first one seen, 5 Dec 2026): no `launch`
+attribute and no channel link, so the filter goes by name. The title is
+`Author (#seasons, World)` with each name wrapped in Unicode isolates
+(U+2068 ... U+2069), which the script strips. `World` is probably the
+channel's category in the sidebar rather than the server's name. The
+target channel 865977330593693716 is `#seasons`.
+
 By the channel id when the toast carries a link. Otherwise by name:
 `--channel <name>` (without `#`) and optionally `--server <name>`. Without
 `--channel` and without a link nothing is logged, only counted: the run's
@@ -114,7 +121,7 @@ is going, 5 minutes at most. Its last result is 1 while the script warns
 schtasks /Create /TN "Screeps Discord watch" /SC MINUTE /MO 2 /TR "\"C:\Program Files\Python312\pythonw.exe\" -I C:\Users\jnick\code\screeps\tools\discord_watch.py"
 ```
 
-(add `--channel <name>` once the name is known). `schtasks /Delete /TN
+(the task runs with `--channel seasons` added at the end since 5 Dec 2026). `schtasks /Delete /TN
 "Screeps Discord watch" /F` removes it. The run log is
 `season12/discord/watch.log`.
 
