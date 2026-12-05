@@ -64,7 +64,14 @@ export class CtrlHauler extends JobRole {
         if (room.storage?.pos.isNearTo(cont)) return 0;
         const ctrls = mission.roleCreeps("ctrl").filter(c => c.c);
         if (!ctrls.length || _.any(ctrls, c => c.c.store.energy > 0)) return 0;
-        return 1;
+        // A second one while a banked room holds three times its bank and
+        // the container still stands empty: hauling to the controller is
+        // cheaper spawn time than more upgraders walking each load. E8N8's
+        // eight 16-part upgraders and three remotes held its one spawn at
+        // 83-88% and a remote trucker egg waited 407 ticks (tick 127950,
+        // 5 Dec 2026).
+        const banked = (mission.memory as { reserve?: number }).reserve !== undefined;
+        return banked && (room.storage?.store.energy || 0) >= 3 * bank ? 2 : 1;
     }
 
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
