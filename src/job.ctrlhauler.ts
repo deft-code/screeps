@@ -51,7 +51,13 @@ export class CtrlHauler extends JobRole {
     static want(mission: Mission): number {
         const room = mission.room;
         if (!room?.controller?.my) return 0;
-        if ((room.storage?.store.energy || 0) < kStorageEnergy) return 0;
+        // The mission's own bank (Hub's `reserve = n`) in place of a mature
+        // room's kStorageEnergy: E8N8 at RCL4 held 45k under a 10k reserve
+        // with a 10-WORK ctrl standing empty at a controller 20 tiles from
+        // the storage, six upgraders walking each load there, and the
+        // storage rising 20 a tick (tick 123726, 5 Dec 2026).
+        const bank = (mission.memory as { reserve?: number }).reserve ?? kStorageEnergy;
+        if ((room.storage?.store.energy || 0) < bank) return 0;
         const cont = CtrlHauler.container(room);
         if (!cont || cont.store.energy > 0) return 0;
         // The ctrl creep withdraws from an adjacent storage itself (job.ctrl.ts).
