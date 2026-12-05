@@ -144,6 +144,11 @@ export class JobCreep extends MyCreep {
         if (home === dest || !_.any(this.c.room.hostiles, h => !h.keeper)) return false;
         this.c.room.memory.armedSeen = Game.time;
         this.dlog("evacuating", dest);
+        // A harvester or reserver holds beyond whichever exit it leaves by
+        // (dashHold), the home one too: one that walked out E9N9's home exit
+        // stood on the border tile and was shot down to 356 from inside
+        // (tick 126885, 5 Dec 2026). Truckers and farmers walk on home.
+        if (anyExit) this.dashedAt = Game.time;
         if (this.exitDash()) return true;
         if (averseStep(this, kEvacAverse) === "flee") return true;
         const exit = anyExit ? this.evacExit(dest, home) : "home";
