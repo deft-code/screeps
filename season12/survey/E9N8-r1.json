@@ -1,0 +1,321 @@
+{
+ "world": "season",
+ "shard": "shardSeason",
+ "center": "E9N8",
+ "range": 1,
+ "at": "2026-12-05T05:51:54.150Z",
+ "rooms": {
+  "E8N9": {
+   "room": "E8N9",
+   "kind": "room",
+   "n": 11,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 3,
+    "container": 1,
+    "creep": 3
+   },
+   "sources": [
+    [
+     36,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 35
+   },
+   "controller": {
+    "x": 36,
+    "y": 42,
+    "level": 0,
+    "reserved": "deft-code"
+   },
+   "node": {
+    "x": 35,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "deft-code": 3
+   }
+  },
+  "E9N9": {
+   "room": "E9N9",
+   "kind": "room",
+   "n": 12,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 1,
+    "road": 7
+   },
+   "sources": [
+    [
+     10,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 18,
+    "y": 43
+   },
+   "controller": {
+    "x": 40,
+    "y": 17,
+    "level": 0
+   },
+   "node": {
+    "x": 4,
+    "y": 27,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N9": {
+   "room": "E10N9",
+   "kind": "highway",
+   "n": 4,
+   "counts": {
+    "keeperLair": 1,
+    "powerBank": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 38,
+    "y": 20,
+    "hits": 28400,
+    "active": false
+   },
+   "lairs": 1,
+   "powerBanks": [
+    {
+     "x": 43,
+     "y": 13,
+     "power": 6203,
+     "decayTime": 115769,
+     "hits": 2000000
+    }
+   ],
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E8N8": {
+   "room": "E8N8",
+   "kind": "room",
+   "n": 103,
+   "counts": {
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 66,
+    "container": 3,
+    "controller": 1,
+    "creep": 12,
+    "spawn": 1,
+    "extension": 10,
+    "tower": 1,
+    "rampart": 3,
+    "tombstone": 2
+   },
+   "sources": [
+    [
+     24,
+     19
+    ],
+    [
+     45,
+     23
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 22,
+    "y": 37
+   },
+   "controller": {
+    "x": 43,
+    "y": 16,
+    "level": 3,
+    "owner": "deft-code"
+   },
+   "node": {
+    "x": 35,
+    "y": 43,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "deft-code": 12
+   }
+  },
+  "E9N8": {
+   "room": "E9N8",
+   "kind": "room",
+   "n": 167,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 145,
+    "energy": 3,
+    "spawn": 1,
+    "extension": 10,
+    "tower": 1,
+    "rampart": 2
+   },
+   "sources": [
+    [
+     29,
+     22
+    ],
+    [
+     15,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 45,
+    "y": 3
+   },
+   "controller": {
+    "x": 19,
+    "y": 43,
+    "level": 0
+   },
+   "node": {
+    "x": 26,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N8": {
+   "room": "E10N8",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 14,
+    "y": 30,
+    "hits": 22800,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E8N7": {
+   "room": "E8N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     10,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 4,
+    "amount": 100000,
+    "x": 21,
+    "y": 9
+   },
+   "controller": {
+    "x": 8,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 15,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N7": {
+   "room": "E9N7",
+   "kind": "room",
+   "n": 50,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 44,
+    "energy": 1,
+    "constructionSite": 1
+   },
+   "sources": [
+    [
+     5,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 12
+   },
+   "controller": {
+    "x": 41,
+    "y": 38,
+    "level": 0
+   },
+   "node": {
+    "x": 14,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N7": {
+   "room": "E10N7",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 1
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  }
+ }
+}
