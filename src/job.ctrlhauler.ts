@@ -29,7 +29,7 @@ export class CtrlHauler extends JobRole {
     // (Meta_ctrl, at the ctrl link's level) counts as none once the ctrl
     // link stands: it decays unrepaired and the link feeds the spot, so
     // nothing is hauled to it. Until the link is built (a site, or a
-    // ctrlLinkFirst room still waiting for the source link to go) it is
+    // room whose source links took the slots first) it is
     // hauled to as before.
     static container(room: Room | null | undefined): StructureContainer | null {
         const spot = room?.meta.getSpot("ctrl");
