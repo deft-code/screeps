@@ -31,6 +31,9 @@ const kSrcBacklog = 1500;
 const kMaxHaulers = 3;
 // Capacity from which the srcers are full size (5 WORK), and that size.
 const kSrcerCap = 550;
+// Worker load (lifetimes of work, workerPlan) under which a coasting room
+// lays no worker.
+const kCoastWork = 0.1;
 // Upgraders of a room with no storage: one more per kYoungStock energy in
 // its containers and piles, kYoungUpgraders at most.
 const kYoungStock = 1500;
@@ -188,7 +191,13 @@ export class Hub extends Mission {
         // (workerPlan). One is replaced as it dies (nJobs); several are a
         // head count (paceNJobs), as the ctrls below.
         const plan = this.workerPlan(room);
-        const wegg = plan.n > 1 ? this.paceNJobs(Worker, plan.n) : this.nJobs(Worker, 1);
+        // A coasting room lays no worker while there is next to nothing to
+        // build or repair: an idle worker upgrades, which is what coasting
+        // is there to stop. E6N7's 32-part worker took 96 ticks of a
+        // saturated spawn a life and put 7 a tick into the controller
+        // (4 Dec 2026). The living one works on.
+        const idle = this.coasting(room) && plan.load < kCoastWork;
+        const wegg = plan.n > 1 ? this.paceNJobs(Worker, plan.n) : idle ? null : this.nJobs(Worker, 1);
         if (wegg && plan.boost) Memory.creeps[wegg.name].wboost = true;
         this.tendWorkers(room, plan);
         // One ctrl is replaced as it dies (nJobs); several are a head count
