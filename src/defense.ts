@@ -74,7 +74,7 @@ const kEscalate = 1.5;
 const kMaxGuards = 2;
 const kMaxDefenders = 4;
 // A wolf smaller than this is not worth its spawn time.
-const kMinWolf = 2;
+const kMinWolf = 4;
 // A remainder under this share of the need gets no creep of its own once
 // something else answers it: need 60 against a pool whose largest guard is
 // level 5 laid a level 5 and a level 1, and the level 1 met the Invader
@@ -84,6 +84,9 @@ const kSlack = 0.2;
 // long they wait for that once all have hatched.
 const kGatherRange = 8;
 const kGatherWait = 60;
+// Ticks from a batch's forming during which it waits for every member
+// before the ready ones may go in alone.
+const kGatherAll = 200;
 // Ticks from the first sighting during which an outmatched room gets nothing.
 const kOutmatchedHold = 1500;
 // ...and at least this long from the moment it is found outmatched (an
@@ -314,8 +317,19 @@ function gathering(mission: Mission, mem: DefenseMem, batch: BatchMem): boolean 
     const alive = batchMembers(mission, batch);
     const ready = alive.filter(c => !c.spawning);
     const need = needAt(mem.threat, batch.level) * (1 - kSlack);
+    // While a member is still an egg or in the spawn, and the batch is
+    // young, nobody goes in, whatever the ready ones add up to: the batch
+    // was sized as a whole. Two Invaders in E8N9 (110 dps) met a 400-hit
+    // wolf and one guard whose 90 dps answered the need on paper while the
+    // third member was hatching; the wolf died in 20 ticks and the batch
+    // failed (tick 118299, 5 Dec 2026).
+    const pending = batch.eggs.length > 0 || alive.length > ready.length;
+    if (pending && Game.time - batch.at <= kGatherAll) {
+        delete batch.full;
+        return true;
+    }
     if (_.sum(ready, creepDps) >= need) return false;
-    if (batch.eggs.length || alive.length > ready.length) {
+    if (pending) {
         delete batch.full;
         return true;
     }
