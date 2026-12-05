@@ -65,13 +65,19 @@ export class Ctrl extends JobCreep {
         // Wait for a full room, so a room still refilling never gets a
         // smaller ctrl than it could have had. No ctrl body costs more than
         // kFullEnough, so a bigger room need not fill past that.
-        if (this.spawnHold()) return [null, []];
+        // Not for a size the mission pins under what the pool holds now:
+        // a full room adds nothing to that body. E6N7's coast-sized ctrl
+        // (550) held for a full 2,300 pool that every remote egg emptied
+        // first, and stood in the queue 500 ticks with no ctrl alive (tick
+        // 126529, 5 Dec 2026).
+        const pinned = (this.mission as Mission & { ctrlCap?(room: Room): number | null }).ctrlCap?.(room);
+        const ready = pinned != null && room.energyAvailable >= pinned;
+        if (!ready && this.spawnHold()) return [null, []];
 
         // A mission may pin the size (Hub.ctrlCap; Thorhub keeps it small).
         // Otherwise full size while the room has no storage (all energy is
         // for the controller anyway); small at RCL8 or while the storage is
         // below the reserve.
-        const pinned = (this.mission as Mission & { ctrlCap?(room: Room): number | null }).ctrlCap?.(room);
         let cap = room.energyCapacityAvailable;
         if (pinned != null) {
             cap = pinned;
