@@ -15,6 +15,8 @@ const kEvacAverse: AverseSpec = Object.freeze({ keepers: false });
 // the way counts as lost, and the ticks an answer is kept.
 const kEvacReach = 4;
 const kEvacKeep = 3;
+// An exit tile this near is walked onto before anything else (exitDash).
+const kExitDash = 3;
 // A civilian holds outside a mission room it cannot see for this long after
 // an armed creep was last seen there (Memory.rooms[x].armedSeen).
 export const kBlindHold = 200;
@@ -139,6 +141,7 @@ export class JobCreep extends MyCreep {
         if (home === dest || !_.any(this.c.room.hostiles, h => !h.keeper)) return false;
         this.c.room.memory.armedSeen = Game.time;
         this.dlog("evacuating", dest);
+        if (this.exitDash()) return true;
         if (averseStep(this, kEvacAverse) === "flee") return true;
         const exit = anyExit ? this.evacExit(dest, home) : "home";
         if (!exit) {
@@ -160,6 +163,25 @@ export class JobCreep extends MyCreep {
         const ret = walkRoom(this, home, 20, { ...this.walkOpts(), averse: kEvacAverse });
         if (ret < 0) averseHold(this, kEvacAverse);
         return true;
+    }
+
+    // An exit tile within kExitDash is taken at once, ahead of any flee
+    // step: the flee search stays inside the room (averse.ts), and two
+    // harvesters in E9N8 ran along the south edge one tile from the exit
+    // with an Invader beside them until it killed both (tick 120823, 5 Dec
+    // 2026). Not into a keeper room or one somebody else holds. True
+    // while it walks there or stands on the tile (it crosses next tick,
+    // and holdOutside keeps it on the other side).
+    exitDash(): boolean {
+        const c = this.c;
+        const exit = c.pos.findClosestByRange(FIND_EXIT);
+        if (!exit || c.pos.getRangeTo(exit) > kExitDash) return false;
+        const dir = exit.x === 0 ? LEFT : exit.x === 49 ? RIGHT : exit.y === 0 ? TOP : BOTTOM;
+        const to = (Game.map.describeExits(c.pos.roomName) || {})[dir];
+        if (!to || defaultRewalker()._getRoomCost(to) >= Rewalker.routeCost.hostileReserved) return false;
+        this.dlog("evacuating by the exit beside it", exit);
+        if (c.pos.isEqualTo(exit)) return true;
+        return walkTo(this, exit, 0, this.walkOpts()) >= 0;
     }
 
     // The exit tile to leave `dest` by when the way home is lost: "home"
