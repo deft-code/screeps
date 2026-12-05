@@ -31,6 +31,10 @@ const kSrcBacklog = 1500;
 const kMaxHaulers = 3;
 // Capacity from which the srcers are full size (5 WORK), and that size.
 const kSrcerCap = 550;
+// Upgraders of a room with no storage: one more per kYoungStock energy in
+// its containers and piles, kYoungUpgraders at most.
+const kYoungStock = 1500;
+const kYoungUpgraders = 3;
 const kSrcerWorks = 5;
 // A single energy pile this big on the floor earns an upgrader to burn it
 // (below RCL8), storage or not.
@@ -403,7 +407,7 @@ export class Hub extends Mission {
     // Subclasses (Thorhub) override to lay none.
     nUpgraders(room: Room): number {
         if (this.coasting(room)) return 0;
-        const own = Math.max(Upgrader.want(room, this.memory.reserve), this.pileUpgraders(room));
+        const own = Math.max(Upgrader.want(room, this.memory.reserve), this.pileUpgraders(room), this.youngUpgraders(room));
         const asked = room.controller!.level < 8 && !!upgraderAsker(room.name);
         return asked ? Math.max(own, 1) : own;
     }
@@ -498,6 +502,21 @@ export class Hub extends Mission {
     // of the downgrade timer and a boost on it is wasted.
     ctrlBoost(room: Room): boolean {
         return !!room.controller && room.controller.level <= 7;
+    }
+
+    // A room with no storage yet (below RCL4) has nowhere to bank what its
+    // miners and farmers bring in beyond the pool: one upgrader, and one
+    // more per kYoungStock energy standing in its containers and piles, up
+    // to kYoungUpgraders. They hatch only from a full pool (Upgrader), so a
+    // room short of energy lays none. E8N8 at RCL3 mined 20 a tick into a
+    // full pool with a 5-WORK ctrl and one 2-WORK upgrader to spend it:
+    // 4.6 a tick on the controller (tick 109446, 4 Dec 2026).
+    youngUpgraders(room: Room): number {
+        if (room.storage || !room.controller || room.controller.level >= 8) return 0;
+        if (!room.findStructs(STRUCTURE_SPAWN).length) return 0;
+        const stock = _.sum(room.findStructs(STRUCTURE_CONTAINER) as StructureContainer[], c => c.store.energy)
+            + this.droppedEnergy(room);
+        return Math.min(kYoungUpgraders, 1 + Math.floor(stock / kYoungStock));
     }
 
     // One upgrader while some pile in the room holds kPileUpgrade energy.
