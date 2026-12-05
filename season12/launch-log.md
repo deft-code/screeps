@@ -100,6 +100,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 131496 | Invader in E9N8 by the south exit. harvester1 left by that exit as designed, but reserver4 held on E9N7 32,1, the one tile `stepOffEdge` stepped to, so the harvester flipped over the border beside the Invader and died. `stepOffEdge` now takes any free tile of the three inward |
 | 132465 | Two Invaders in E5N7 (first seen 131831) killed both harvesters inside the room in 75 ticks; the guards arrived after 167. E5N7's only other exit is the keeper room E5N6. An invader core (level 0) stands in E5N7 at 22,15. With Port's upgraders now sharing its spawn an E6N8 trucker egg waited 245 ticks: the Startup's fedexes set to 0 (Cave's storage 105k and rising) |
 | 132663 | `Startup E8N8 E6N7` wound down: Cave (RCL4, storage 107k) runs on `Hub E8N8` and its three remotes without Port's help |
+| 134265 | Cave RCL5 (RCL4 at 116739: 17,500 ticks for 405k). Port upgrades at ~34 a tick since its coast was lifted, storage ~446k and falling slowly |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
