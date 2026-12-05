@@ -72,7 +72,13 @@ export class CtrlHauler extends JobRole {
         // ticks old queues with the priority 0 eggs. Four upgraders, by
         // then at priority 0, and the remotes' eggs kept one waiting 418
         // ticks with no ctrlhauler alive (E6N7, tick 52007, 2 Dec 2026).
-        this.priority = Game.time - (this.memory.laid || Game.time) > 300 ? 0 : -1;
+        // With the mission's own bank (`reserve`) it queues at priority 0
+        // from the start: it is what feeds the room's biggest upgrader, and
+        // at -1 it stood behind an upgrader egg waiting for a full pool
+        // while E8N8's 10-WORK ctrl was empty for 330 ticks (tick 125406,
+        // 5 Dec 2026).
+        const banked = (this.mission.memory as { reserve?: number }).reserve !== undefined;
+        this.priority = banked || Game.time - (this.memory.laid || Game.time) > 300 ? 0 : -1;
         const room = this.mission.room;
         if (!room?.storage) return [null, []];
         return this.localSpawn(spawns, {
