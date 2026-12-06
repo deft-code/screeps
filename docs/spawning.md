@@ -60,7 +60,9 @@ covering any remainder (so the count is still `ceil(parts / move)`), non-MOVE
 `base` parts first and MOVE `base` parts last. `{move: 2, per: [CARRY],
 interleave: true}` gives `C C M C C M ...`: damage taken from the front strips
 CARRY and its MOVE together, so the creep keeps its speed as it loses weight.
-`trucker` (`Trucker.body`) and `hauler` (the `buildBody` case) use it.
+`trucker` (`Trucker.body`) and `hauler` (the `buildBody` case) use it. The
+trucker's CARRY count is also capped by `Remote.truckCarry`, the CARRY one
+trucker a lifetime needs for its remote's sources, 1.2x over.
 
 How the scaling plays out, since it is easy to misread:
 

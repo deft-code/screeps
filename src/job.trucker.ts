@@ -22,6 +22,8 @@ const rewalker = defaultRewalker();
 // home with what it has rather than waiting on a dribble. Also the least a
 // container must hold to be worth walking to over an emptier one.
 const kDryCont = 50;
+// The most CARRY a trucker is built with (48 parts with its MOVE).
+const kMaxCarry = 32;
 
 declare global {
     interface CreepMemory {
@@ -40,15 +42,18 @@ export class Trucker extends JobRole {
             : closeSpawns(spawns, this.mission.roomName) as StructureSpawn[];
         const spawn = _.find(pool, s => !s.spawning) || _.first(pool);
         if (!spawn) return [null, []];
-        return [spawn, Trucker.body(spawn.room.energyCapacityAvailable)];
+        const carry = typeof this.remote.truckCarry === "function" ? this.remote.truckCarry() : null;
+        return [spawn, Trucker.body(spawn.room.energyCapacityAvailable, carry ?? kMaxCarry)];
     }
 
     // 2 CARRY per MOVE (full speed on roads when loaded), sized to the spawn
-    // room's energy capacity, at most 50 parts, laid out CARRY, CARRY, MOVE,
-    // CARRY, CARRY, MOVE, ... so a trucker under fire loses weight and speed
-    // together instead of all its CARRY before any MOVE.
-    static body(ecap: number): BodyPartConstant[] {
-        return energyDef({ move: 2, per: [CARRY], energy: Math.min(ecap, 2500), max: 32, interleave: true } as any);
+    // room's energy capacity and to `carry` (Remote.truckCarry: what the
+    // remote's sources fill), at most kMaxCarry CARRY, laid out CARRY, CARRY,
+    // MOVE, CARRY, CARRY, MOVE, ... so a trucker under fire loses weight and
+    // speed together instead of all its CARRY before any MOVE.
+    static body(ecap: number, carry = kMaxCarry): BodyPartConstant[] {
+        const max = Math.max(2, Math.min(kMaxCarry, carry));
+        return energyDef({ move: 2, per: [CARRY], energy: Math.min(ecap, 2500), max, interleave: true } as any);
     }
 
     get cc(): CreepRepair {

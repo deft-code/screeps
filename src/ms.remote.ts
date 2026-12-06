@@ -24,6 +24,11 @@ const kTilesPerRoom = 70;
 const kTruckMinEnergy = 500;
 // Egg spacing while the room has fewer harvesters than sources (harvest).
 const kRelayPace = 300;
+// Spare carry a trucker is sized with over the energy its sources make in
+// its lifetime (truckCarry): the waits at the container, traffic and swamp
+// hops. One that still falls short is made up by truckPace, which lays the
+// next one sooner.
+const kTruckMargin = 1.2;
 
 interface RemoteMemory extends MissionMemory {
     // room -> names of the metas this mission planned there (metaremote.ts).
@@ -200,11 +205,38 @@ export class Remote extends Farm {
         if (!worked) return CREEP_LIFE_TIME;
         const avgCapacity = _.sum(sources, s => s.energyCapacity) / sources.length;
         const energy = 5 * worked * avgCapacity;
-        const oneWay = this.memory.legSteps || kTilesPerRoom * dist(this.getRoomName("home")!, this.roomName);
-        const roundTrip = 2 * oneWay + 10;
-        const haul = avgCarry * CREEP_LIFE_TIME / roundTrip;
+        const haul = avgCarry * CREEP_LIFE_TIME / this.truckRoundTrip();
         if (!haul || !energy) return CREEP_LIFE_TIME;
         return Math.min(CREEP_LIFE_TIME, CREEP_LIFE_TIME / (energy / haul));
+    }
+
+    // Ticks for a trucker's round trip: the planned leg both ways and 10 to
+    // load and unload.
+    truckRoundTrip(): number {
+        const oneWay = this.memory.legSteps || kTilesPerRoom * dist(this.getRoomName("home")!, this.roomName);
+        return 2 * oneWay + 10;
+    }
+
+    // The CARRY parts of the next trucker (Trucker.spawn): enough for one
+    // trucker a lifetime to carry what the planned sources make, with
+    // kTruckMargin spare. Every planned source counts, worked or not, so a
+    // gap between harvesters does not shrink the body. Null with the room
+    // out of sight or nothing planned: the full body. The body caps it, and
+    // truckPace lays more truckers where one at the cap is not enough.
+    // E6N8 (one source, a 45-tile leg): 24 CARRY against the 30 an RCL6
+    // room builds (Dec 2026).
+    truckCarry(): number | null {
+        const room = this.room;
+        if (!room) return null;
+        const sources = room.find(FIND_SOURCES);
+        const n = Math.min(this.rsrcMetas().length, sources.length);
+        if (!n) return null;
+        // A reserved source's 3000 at least: the reservation the mission keeps
+        // up doubles an unreserved source's 1500 within the trucker's life.
+        const avgCapacity = Math.max(SOURCE_ENERGY_CAPACITY, _.sum(sources, s => s.energyCapacity) / sources.length);
+        const energy = n * avgCapacity * CREEP_LIFE_TIME / ENERGY_REGEN_TIME;
+        const carry = energy * this.truckRoundTrip() / CREEP_LIFE_TIME / CARRY_CAPACITY;
+        return Math.ceil(carry * kTruckMargin);
     }
 
     // Plan and save the metas for this remote. Needs vision of the remote
