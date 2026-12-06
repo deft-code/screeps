@@ -15,6 +15,10 @@ const kEvacAverse: AverseSpec = Object.freeze({ keepers: false });
 // the way counts as lost, and the ticks an answer is kept.
 const kEvacReach = 4;
 const kEvacKeep = 3;
+// A load this small is dropped by an evacuating harvester (evacuate).
+const kShedLoad = 100;
+// A cut-off civilian runs for home once an armed creep is this near.
+const kCutRun = 15;
 // An exit tile this near is walked onto before anything else (exitDash).
 const kExitDash = 3;
 // Ticks a creep that dashed out holds on the far side at most.
@@ -165,6 +169,15 @@ export class JobCreep extends MyCreep {
         // stood on the border tile and was shot down to 356 from inside
         // (tick 126885, 5 Dec 2026). Truckers and farmers walk on home.
         if (anyExit) this.dashedAt = Game.time;
+        // A harvester runs empty: its 50 energy is a seventh heavy part,
+        // one tile every two ticks on a road in place of one a tick. One
+        // ran E5N7's road with an Invader a tile behind for 55 ticks and
+        // died a tile short of the exit (tick 142161, 5 Dec 2026).
+        if (anyExit && this.c.store.getUsedCapacity() > 0 && this.c.store.getUsedCapacity() <= kShedLoad) {
+            for (const res of Object.keys(this.c.store) as ResourceConstant[]) {
+                if (this.c.drop(res) === OK) break;
+            }
+        }
         if (this.exitDash()) return true;
         if (averseStep(this, kEvacAverse) === "flee") return true;
         const exit = anyExit ? this.evacExit(dest, home) : "home";
@@ -173,6 +186,17 @@ export class JobCreep extends MyCreep {
             // walk home past them. An Invader idle by E5N7's home exit
             // left a harvester ten tiles off alone for 50 ticks and killed
             // it in 8 when it made for that exit (tick 76504, 3 Dec 2026).
+            // Holding ends when one comes for it: from kCutRun it runs
+            // for home round them while it still has the lead, not from
+            // the tile beside it (the same harvester stood until the
+            // Invader was adjacent).
+            const near = this.pos.findClosestByRange(_.filter(this.c.room.hostiles, h => !h.keeper));
+            if (near && this.pos.getRangeTo(near) <= kCutRun) {
+                this.dlog("cut off, running from", near);
+                const run = walkRoom(this, home, 20, { ...this.walkOpts(), averse: kEvacAverse });
+                if (run < 0) averseHold(this, kEvacAverse);
+                return true;
+            }
             this.dlog("cut off, holding");
             averseHold(this, kEvacAverse);
             return true;
@@ -280,7 +304,7 @@ export class JobCreep extends MyCreep {
         const foes = c.room.hostiles.filter(h => !h.keeper);
         const moves = c.getActiveBodyparts(MOVE);
         if (!moves) return "home";
-        const loaded = c.store.getUsedCapacity() > 0;
+        const loaded = c.store.getUsedCapacity() > kShedLoad;
         const heavy = _.sum(c.body, p => p.type === MOVE || (p.type === CARRY && !loaded) ? 0 : 1);
         const pace = Math.max(1, Math.ceil(heavy / (2 * moves)));
         const rw = defaultRewalker();

@@ -103,6 +103,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 134265 | Cave RCL5 (RCL4 at 116739: 17,500 ticks for 405k). Port upgrades at ~34 a tick since its coast was lifted, storage ~446k and falling slowly |
 | 137444 | Cave's hub and ctrl links stand (the link order now builds those two first). At RCL5 its 11 ramparts and walls wanted 10.4M hits of repair, two 26-part workers, and an E9N8 reserver egg waited 303 ticks: `rampCap('E8N8', 100000)`, load 8.6 to 0.4 |
 | 138140 | Invader in E9N8 from the east. Two reservers and a harvester left by the south exit and filled the three tiles inward of E9N7 32,0; the second harvester had no tile and was shot down to 140 hits on the border before one freed up (the creep on it died of old age). Holders now move inward until four tiles from the edge (`clearEdge`). Also today: hub eggs at spawn priority 8, stale vulture eggs dropped |
+| 142161 | E5N7 again: the west-source harvester held until the Invader was beside it, then ran the road for 55 ticks one tile ahead and died a tile short of the east exit. An evacuating harvester now drops its 50 energy (one tile a tick on road in place of two) and, when cut off, runs for home once an armed creep is within 15. Also since 138140: remote eggs spawn ahead of upgraders (reserver eggs had waited 229-377 ticks), civilians hold short of a raided room on their route (a reserver died crossing E9N9) |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
