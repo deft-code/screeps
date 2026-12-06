@@ -129,7 +129,16 @@ export class Farm extends Mission {
         const room = this.room;
         if (!room || room.hostiles.length) return null;
         const have = [...this.roleCreeps("vulture"), ...this.roleHatches("vulture"), ...this.roleEggs("vulture")];
-        if (have.length) return null;
+        if (have.length) {
+            // An egg still waiting when the loot has decayed away is
+            // dropped: on a busy spawn one waited 400 ticks for a 6-pair
+            // body with 5 energy left to fetch (E8N9, 5 Dec 2026).
+            const eggs = this.roleEggs("vulture");
+            if (eggs.length && (this.lootEstimate()?.size ?? 1) < 1) {
+                this.purgeEggs(_.uniq(this.eggs.map(e => e.role)).filter(r => r !== "vulture"));
+            }
+            return null;
+        }
         const loot = this.lootEstimate();
         if (!loot || loot.size < 1) return null;
         const cap = Math.max(0, ..._.map(Game.spawns, s => s.room.energyCapacityAvailable));
