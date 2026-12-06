@@ -18,6 +18,8 @@ const kEvacKeep = 3;
 // An exit tile this near is walked onto before anything else (exitDash).
 const kExitDash = 3;
 // Ticks a creep that dashed out holds on the far side at most.
+// Holders move inward while this near a room edge (clearEdge).
+const kEdgeClear = 3;
 const kDashHold = 600;
 // A civilian holds outside a mission room it cannot see for this long after
 // an armed creep was last seen there (Memory.rooms[x].armedSeen).
@@ -118,7 +120,7 @@ export class JobCreep extends MyCreep {
             return false;
         }
         this.dlog("holding outside", dest, ": armed creep there");
-        this.stepOffEdge();
+        this.clearEdge();
         return true;
     }
 
@@ -193,7 +195,7 @@ export class JobCreep extends MyCreep {
             return false;
         }
         this.dlog("holding beyond the exit of", dest);
-        this.stepOffEdge();
+        this.clearEdge();
         return true;
     }
 
@@ -350,6 +352,46 @@ export class JobCreep extends MyCreep {
                 bestScore = score;
             }
         }
+        this.walkDir(best);
+        return true;
+    }
+
+    // Holding beside a border: off the exit tile, then on inward while
+    // within kEdgeClear of the edge, so the creeps that cross after it find
+    // a tile. Two reservers and a harvester filled the three tiles inward
+    // of E9N7 32,0 and the second harvester flipped over that border until
+    // an Invader killed it (tick 138100, 5 Dec 2026).
+    clearEdge(): boolean {
+        const { x, y } = this.pos;
+        const d = Math.min(x, 49 - x, y, 49 - y);
+        if (d === 0) return this.stepOffEdge();
+        if (d > kEdgeClear) return false;
+        const dirs: DirectionConstant[] =
+            x === d ? [RIGHT, TOP_RIGHT, BOTTOM_RIGHT]
+            : 49 - x === d ? [LEFT, TOP_LEFT, BOTTOM_LEFT]
+            : y === d ? [BOTTOM, BOTTOM_LEFT, BOTTOM_RIGHT]
+            : [TOP, TOP_LEFT, TOP_RIGHT];
+        const kDx = [0, 0, 1, 1, 1, 0, -1, -1, -1];
+        const kDy = [0, -1, -1, 0, 1, 1, 1, 0, -1];
+        const terrain = Game.map.getRoomTerrain(this.pos.roomName);
+        const room = this.c.room;
+        let best: DirectionConstant | null = null;
+        let bestScore = Infinity;
+        for (const dir of dirs) {
+            const tx = x + kDx[dir], ty = y + kDy[dir];
+            if (tx < 1 || tx > 48 || ty < 1 || ty > 48) continue;
+            const t = terrain.get(tx, ty);
+            if (t === TERRAIN_MASK_WALL) continue;
+            if (room.lookForAt(LOOK_CREEPS, tx, ty).length) continue;
+            if (_.any(room.lookForAt(LOOK_STRUCTURES, tx, ty), s => _.contains(OBSTACLE_OBJECT_TYPES, s.structureType))) continue;
+            const score = t === TERRAIN_MASK_SWAMP ? 1 : 0;
+            if (score < bestScore) {
+                best = dir;
+                bestScore = score;
+            }
+        }
+        if (best === null) return false;
+        this.noHopTick = Game.time;
         this.walkDir(best);
         return true;
     }
