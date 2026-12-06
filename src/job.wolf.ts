@@ -84,6 +84,11 @@ export class Wolf extends JobRole {
             this.priority = 7;
             return this.sizedSpawn(spawns, "close", kWolfDef, size);
         }
+        // An unsized one (a mission's wolf against an invader core) goes
+        // ahead of the Remote civilians (1-2): at the default 0 one waited
+        // 370 ticks behind them while the core stood in E5N7 (tick 150139,
+        // 6 Dec 2026).
+        this.priority = 3;
         return this.closeSpawn(spawns, { body: "wolf" });
     }
 
