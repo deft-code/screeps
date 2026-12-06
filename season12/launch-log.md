@@ -101,6 +101,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 132465 | Two Invaders in E5N7 (first seen 131831) killed both harvesters inside the room in 75 ticks; the guards arrived after 167. E5N7's only other exit is the keeper room E5N6. An invader core (level 0) stands in E5N7 at 22,15. With Port's upgraders now sharing its spawn an E6N8 trucker egg waited 245 ticks: the Startup's fedexes set to 0 (Cave's storage 105k and rising) |
 | 132663 | `Startup E8N8 E6N7` wound down: Cave (RCL4, storage 107k) runs on `Hub E8N8` and its three remotes without Port's help |
 | 134265 | Cave RCL5 (RCL4 at 116739: 17,500 ticks for 405k). Port upgrades at ~34 a tick since its coast was lifted, storage ~446k and falling slowly |
+| 137444 | Cave's hub and ctrl links stand (the link order now builds those two first). At RCL5 its 11 ramparts and walls wanted 10.4M hits of repair, two 26-part workers, and an E9N8 reserver egg waited 303 ticks: `rampCap('E8N8', 100000)`, load 8.6 to 0.4 |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
