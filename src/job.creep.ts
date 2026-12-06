@@ -22,6 +22,13 @@ const kCutRun = 20;
 // An exit tile this near is walked onto before anything else (exitDash).
 const kExitDash = 3;
 // Ticks a creep that dashed out holds on the far side at most.
+// An armed creep that is no keeper was seen in `room` lately (strat.init's
+// Memory.rooms[x].armedAt: 5 ticks in sight, the blind hold without).
+function armedRoom(room: string): boolean {
+    const at = Memory.rooms[room]?.armedAt;
+    return at !== undefined && Game.time - at <= (Game.rooms[room] ? 5 : kBlindHold);
+}
+
 // Holders move inward while this near a room edge (clearEdge).
 const kEdgeClear = 3;
 const kDashHold = 600;
@@ -159,11 +166,17 @@ export class JobCreep extends MyCreep {
     evacuate(anyExit = false): boolean {
         const dest = this.mission?.roomName;
         if (!dest) return false;
-        if (this.pos.roomName !== dest) return this.dashHold(dest);
         const home = this.homeName;
-        if (home === dest || !_.any(this.c.room.hostiles, h => !h.keeper)) return false;
-        this.c.room.memory.armedSeen = Game.time;
-        this.dlog("evacuating", dest);
+        const here = this.pos.roomName;
+        const armed = _.any(this.c.room.hostiles, h => !h.keeper);
+        // Any room away from home is left the same way, not the mission
+        // room alone: three civilians holding in E8N9 beyond E9N9's raid
+        // stood there when a second Invader came into E8N9, and all three
+        // died (tick 152651, 6 Dec 2026).
+        if (here !== dest && (!armed || here === home)) return this.dashHold(dest);
+        if (home === here || !armed) return false;
+        if (here === dest) this.c.room.memory.armedSeen = Game.time;
+        this.dlog("evacuating", here);
         // A harvester or reserver holds beyond whichever exit it leaves by
         // (dashHold), the home one too: one that walked out E9N9's home exit
         // stood on the border tile and was shot down to 356 from inside
@@ -180,7 +193,7 @@ export class JobCreep extends MyCreep {
         }
         if (this.exitDash()) return true;
         if (averseStep(this, kEvacAverse) === "flee") return true;
-        const exit = anyExit ? this.evacExit(dest, home) : "home";
+        const exit = anyExit ? this.evacExit(here, home) : "home";
         if (!exit) {
             // Cut off from every exit: stay away where it stands, not a
             // walk home past them. An Invader idle by E5N7's home exit
@@ -251,6 +264,7 @@ export class JobCreep extends MyCreep {
         const dir = exit.x === 0 ? LEFT : exit.x === 49 ? RIGHT : exit.y === 0 ? TOP : BOTTOM;
         const to = (Game.map.describeExits(c.pos.roomName) || {})[dir];
         if (!to || defaultRewalker()._getRoomCost(to) >= Rewalker.routeCost.hostileReserved) return false;
+        if (armedRoom(to)) return false;
         this.dlog("evacuating by the exit beside it", exit);
         this.dashedAt = Game.time;
         if (c.pos.isEqualTo(exit)) return true;
@@ -317,6 +331,8 @@ export class JobCreep extends MyCreep {
             const to = exits[kDir[e.dir]];
             if (!to) continue;
             const along = e.dir === "top" || e.dir === "bottom" ? c.pos.x : c.pos.y;
+            // Never out into another raid.
+            if (armedRoom(to)) continue;
             const tile = edgeTile(e.dir, Math.min(e.to, Math.max(e.from, along)), dest);
             const mine = c.pos.getRangeTo(tile);
             const first = _.all(foes, f => f.pos.getRangeTo(tile) > mine * pace);
