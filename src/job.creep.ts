@@ -18,7 +18,7 @@ const kEvacKeep = 3;
 // A load this small is dropped by an evacuating harvester (evacuate).
 const kShedLoad = 100;
 // A cut-off civilian runs for home once an armed creep is this near.
-const kCutRun = 15;
+const kCutRun = 20;
 // An exit tile this near is walked onto before anything else (exitDash).
 const kExitDash = 3;
 // Ticks a creep that dashed out holds on the far side at most.

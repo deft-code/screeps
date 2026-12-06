@@ -74,10 +74,16 @@ export class Harvester extends JobRole {
         const cost = (w: number) => w * BODYPART_COST[WORK] + BODYPART_COST[CARRY] + Math.ceil(w / 2) * BODYPART_COST[MOVE];
         let works = 6;
         while (works > 2 && cost(works) > ecap) works--;
+        // A home that affords it gives one MOVE per WORK (950 energy at 6
+        // WORK): empty, the harvester then walks open ground a tile a tick,
+        // an Invader's pace. On 3 MOVE E5N7's west-source harvester left
+        // with the raider 13 tiles off, made half a tile a tick and was
+        // run down 9 tiles short of the exit (tick 148440, 6 Dec 2026).
+        const fast = cost(works) + Math.floor(works / 2) * BODYPART_COST[MOVE] <= ecap;
         return [
             ..._.fill(Array(works), WORK),
             CARRY,
-            ..._.fill(Array(Math.ceil(works / 2)), MOVE),
+            ..._.fill(Array(fast ? works : Math.ceil(works / 2)), MOVE),
         ] as BodyPartConstant[];
     }
 
