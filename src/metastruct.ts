@@ -489,6 +489,8 @@ export interface MetaMem {
     points: MetaPoints
     structs: MetaStructs
     onramps?: number[]
+    // Meta_wall: the line runs north-south.
+    vertical?: boolean
     // Tile -> RCL from which the structure planned there is retired: no longer
     // built, repaired or drawn, and destroyed by MetaManager.retire().
     retire?: MetaRetire
@@ -2501,29 +2503,20 @@ class Meta_asrc extends MetaStructure {
         const roadp = ret.path[0];
         addMemStruct(mem, STRUCTURE_ROAD, kAllLvls, roadp.xy);
 
-        let linkp = roadp; // this will change if there are at least 2 nearby spots (very likely).
-        let linkDist = 100;
-
-        let adj = [] as RoomPosition[];
-        for (let dx = -1; dx <= 1; dx++) {
-            for (let dy = -1; dy <= 1; dy++) {
-                if (dx === 0 && dy === 0) continue;
-                const ep = new RoomPosition(self.x + dx, self.y + dy, self.roomName);
-                if (t.get(ep.x, ep.y) & TERRAIN_MASK_WALL) continue;
-                if (ep.isEqualTo(roadp)) continue;
-                adj.push(ep);
-                const dist = ep.getRangeTo(storep);
-                f.log("possible link", ep.xy, "at", dist);
-                if (dist < linkDist) {
-                    linkDist = dist;
-                    linkp = ep;
-                }
-            }
-        }
-        f.log("link", linkp);
-        addMemStruct(mem, STRUCTURE_LINK, Meta_asrc.linkLevel(calcRole(mem.name)), linkp.xy);
+        // The free tiles around the spot, the road aside: the link on the
+        // one nearest the storage (the road tile if there is no other),
+        // extensions on the rest that Meta_asrc.extnTile allows.
+        const adj = Meta_asrc.spotTiles(self, roadp, t);
+        const linkp = _.min(adj, ep => ep.getRangeTo(storep));
+        const link = adj.length ? linkp : roadp;
+        f.log("link", link);
+        addMemStruct(mem, STRUCTURE_LINK, Meta_asrc.linkLevel(calcRole(mem.name)), link.xy);
         for (const ep of adj) {
-            if (ep.isEqualTo(linkp)) continue;
+            if (ep.isEqualTo(link)) continue;
+            if (!Meta_asrc.extnTile(ep, f.pos, t)) {
+                f.log("no extension beside terrain wall at", ep.x, ep.y);
+                continue;
+            }
             addMemStruct(mem, STRUCTURE_EXTENSION, kSrcExtensionLevel, ep.xy);
         }
 
@@ -2531,6 +2524,39 @@ class Meta_asrc extends MetaStructure {
         meta.myspot = self.xy;
 
         return meta;
+    }
+
+    // The walkable tiles around the spot, the road tile aside.
+    static spotTiles(spot: RoomPosition, roadp: RoomPosition, t: RoomTerrain): RoomPosition[] {
+        const out: RoomPosition[] = [];
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const x = spot.x + dx;
+                const y = spot.y + dy;
+                if (x < 1 || x > 48 || y < 1 || y > 48) continue;
+                if (t.get(x, y) & TERRAIN_MASK_WALL) continue;
+                const ep = new RoomPosition(x, y, spot.roomName);
+                if (ep.isEqualTo(roadp)) continue;
+                out.push(ep);
+            }
+        }
+        return out;
+    }
+
+    // An extension may stand on a tile around the spot unless it is beside
+    // terrain wall (any of its 8 neighbours) and not beside the source: in a
+    // corridor those tiles are the way past (E5N8's bsrc, Dec 2026, planned
+    // its extensions across the corridor in front of the source).
+    static extnTile(ep: RoomPosition, src: RoomPosition, t: RoomTerrain): boolean {
+        if (ep.getRangeTo(src) <= 1) return true;
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                if (t.get(ep.x + dx, ep.y + dy) & TERRAIN_MASK_WALL) return false;
+            }
+        }
+        return true;
     }
 
     // Saved metas follow the current levels: extensions planned at RCL2
@@ -2968,102 +2994,86 @@ function newTrafficMem(xy: number): TrafficPlanMem {
     return { name: kTrafficName, xy, color: COLOR_WHITE, points: {}, structs: {}, sig: "" };
 }
 
-function nearWall(t: RoomTerrain, x: number, y: number): boolean {
-    if (t.get(x + 1, y) & TERRAIN_MASK_WALL) return true;
-    if (t.get(x - 1, y) & TERRAIN_MASK_WALL) return true;
-    if (t.get(x, y + 1) & TERRAIN_MASK_WALL) return true;
-    if (t.get(x, y - 1) & TERRAIN_MASK_WALL) return true;
-    return false;
-}
+// A rampart line through the flag: east and west of it along its row, or,
+// with the flag's secondary colour RED (or, as first written, its primary),
+// north and south along its column; the direction is saved in the plan, so
+// recolouring the flag replans it (a child flag is GREY/RED, and only the
+// primary counted until Dec 2026: E5N8's wall2 and wall3 planned as rows).
+// Each way the line runs until terrain wall or the room edge.
+//
+// Every tile of the line is a rampart with a road under it, as the bubble's
+// shell (Dec 2026; before, every other tile was a constructed wall, crossed
+// by a parallel road and an on-ramp from each rampart). The gate: the first
+// kWallGate steps of the walk from the flag back toward the storage site
+// (else the parent genesis flag, storageOrParent: a room planned before its
+// hub is saved, E5N8, planned no wall at all) are ramparts with roads too,
+// so a creep at the line is covered on its way through. The traffic entry
+// runs from the origin to the flag tile, the wall's one destination.
+const kWallLevel: PlanLevel = 3;
+const kWallRoadLevel: PlanLevel = 7;
+const kWallGate = 2;
 
-
-// A barrier line through the flag: east and west of it along its row, or,
-// with the flag coloured RED, north and south along its column. Each way it
-// runs until terrain wall or the room edge. The flag tile, every tile beside
-// terrain wall and every other tile in between are ramparts; the rest are
-// constructed walls. A road parallel to the line (both ways, from the first
-// step of the flag's path to the storage that is more than 2 tiles out) and
-// an on-ramp (road + rampart) from every rampart to it let our creeps cross.
-// Needs the saved storage site. With the storage right beside the flag
-// there is no room for the road, so only the line is planned.
 @registerMeta
 class Meta_wall extends MetaStructure {
-    static plan(f: Flag, man: MetaManager) {
-        const spos = man.getSite(STRUCTURE_STORAGE);
-        if (!spos) return null;
+    static plan(f: FlagExtra, man: MetaManager) {
+        const spos = storageOrParent(f, man);
+        if (!spos) {
+            f.log("wall: no storage site and no parent flag in the room");
+            return null;
+        }
 
         const mem = MetaStructure.makeMem(f);
-
         const t = new Room.Terrain(f.pos.roomName);
-
         const cm = man.getMatrix([f.self]);
 
-        const vertical = f.color === COLOR_RED;
+        const vertical = Meta_wall.vertical(f);
+        mem.vertical = vertical;
         // The tile `d` steps along the line from `from`.
         const along = (from: { x: number, y: number }, d: number): [number, number] =>
             vertical ? [from.x, from.y + d] : [from.x + d, from.y];
         const inRoom = (x: number, y: number) => x >= 1 && x <= 48 && y >= 1 && y <= 48;
+        const add = (xy: number) => {
+            addMemStruct(mem, STRUCTURE_RAMPART, kWallLevel, xy);
+            addMemStruct(mem, STRUCTURE_ROAD, kWallRoadLevel, xy);
+        };
 
-        addMemStruct(mem, STRUCTURE_RAMPART, 3, f.pos.xy);
+        add(f.pos.xy);
         cm.set(f.pos.x, f.pos.y, 100);
-        const ramps = [f.pos];
-
         for (const dir of [1, -1]) {
             for (let d = 1; d < 50; d++) {
                 const [x, y] = along(f.pos, dir * d);
                 if (!inRoom(x, y)) break;
                 if (t.get(x, y) & TERRAIN_MASK_WALL) break;
                 cm.set(x, y, 100);
-                if (nearWall(t, x, y) || d % 2 === 0) {
-                    addMemStruct(mem, STRUCTURE_RAMPART, 3, coordsToXY(x, y));
-                    ramps.push(new RoomPosition(x, y, f.pos.roomName));
-                } else {
-                    addMemStruct(mem, STRUCTURE_WALL, 3, coordsToXY(x, y));
-                }
+                add(coordsToXY(x, y));
             }
         }
 
-        const roadWeight = Math.floor(kPathRoad / 2);
-
-        // The road runs parallel to the line, through the first step toward
-        // the storage that clears the line by more than 2 tiles. With the
-        // storage that close there is no room for one: plan the line alone.
-        const roads: RoomPosition[] = [];
+        // The gate: the first steps from the flag toward the storage.
         const ret = man.path(cm, f.pos, [{ pos: spos, range: 1 }]);
-        const dpos = _.find(ret.path, p => p.getRangeTo(f) > 2);
-        if (!dpos) {
-            f.log("wall: storage too close for a parallel road, line only");
-            cleanMem(mem);
-            return new this(mem, man);
-        }
-        for (const dir of [1, -1]) {
-            for (let d = dir > 0 ? 0 : 1; d < 50; d++) {
-                const [x, y] = along(dpos, dir * d);
-                if (!inRoom(x, y)) break;
-                if (t.get(x, y) & TERRAIN_MASK_WALL) break;
-                addMemStruct(mem, STRUCTURE_ROAD, 3, coordsToXY(x, y));
-                roads.push(new RoomPosition(x, y, f.pos.roomName));
-                cm.set(x, y, roadWeight);
-            }
-        }
-        mem.onramps = [];
-        for (const rpos of ramps) {
-            const ret = man.path(cm, rpos, roads.map(p => { return { pos: p, range: 1 }; }));
-            for (const p of ret.path) {
-                mem.onramps.push(p.xy);
-                cm.set(p.x, p.y, roadWeight);
-                addMemStruct(mem, STRUCTURE_ROAD, 3, p.xy);
-                addMemStruct(mem, STRUCTURE_RAMPART, 3, p.xy);
-            }
-        }
+        const gate = ret.path.slice(0, kWallGate).filter(p => inRoom(p.x, p.y));
+        for (const p of gate) add(p.xy);
+        if (gate.length < kWallGate) f.log("wall: storage (or genesis flag) too close,", gate.length, "gate tiles");
 
         cleanMem(mem);
-
         return new this(mem, man);
     }
 
+    static vertical(f: Flag): boolean {
+        return f.color === COLOR_RED || f.secondaryColor === COLOR_RED;
+    }
+
+    // The flag's direction too (the primary colour is not in mem.color), and
+    // the layout: a plan from before Dec 2026 has no road under the flag's
+    // rampart, so it replans as ramparts only.
+    check(f: Flag): boolean {
+        return super.check(f) && !!this.mem.vertical === Meta_wall.vertical(f) &&
+            this.hasAny(STRUCTURE_ROAD, this.mem.xy);
+    }
+
     maxHits(stype: BuildableStructureConstant, xy: number, rcl: number): MAXHITS {
-        if (stype === STRUCTURE_RAMPART && _.contains(this.mem.onramps!, xy)) {
+        // A wall saved before Dec 2026 has on-ramps, kept lower until replanned.
+        if (stype === STRUCTURE_RAMPART && _.contains(this.mem.onramps || [], xy)) {
             return this.calcRampWallHits(stype, xy, rcl-3);
         }
 
