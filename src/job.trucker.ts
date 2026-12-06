@@ -80,6 +80,8 @@ export class Trucker extends JobRole {
         // run dry: go home (JobCreep.homeName) and unload until empty (JobCreep.unloadHome:
         // storage, terminal, else home containers).
         if (this.unloadLatch(c.store.getUsedCapacity() > c.store.getFreeCapacity() || this.dry())) {
+            // Not home through a room with an armed creep in it.
+            if (this.transitHold(this.homeName)) return "wait";
             return this.unloadHome(this.homeName) || this.dropHome();
         }
 

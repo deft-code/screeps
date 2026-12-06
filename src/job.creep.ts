@@ -394,6 +394,25 @@ export class JobCreep extends MyCreep {
         return true;
     }
 
+    // On the way to `dest`, the next room of the route has an armed creep
+    // that is no keeper (Memory.rooms[x].armedAt: 5 ticks in sight, the
+    // blind hold without) and this room has none: hold here, in from the
+    // edge. True while it holds. A loaded trucker walked home from E9N8
+    // into E9N9's raid and lost 1,890 hits and half its load (tick 152408,
+    // 6 Dec 2026).
+    transitHold(dest: string): boolean {
+        const here = this.pos.roomName;
+        if (here === dest) return false;
+        if (_.any(this.c.room.hostiles, h => !h.keeper)) return false;
+        const next = defaultRewalker().getRoute(here, dest)[1];
+        if (!next) return false;
+        const at = Memory.rooms[next]?.armedAt;
+        if (at === undefined || Game.time - at > (Game.rooms[next] ? 5 : kBlindHold)) return false;
+        this.dlog("holding short of", next, ": armed creep there");
+        this.clearEdge();
+        return true;
+    }
+
     // Holding beside a border: off the exit tile, then on inward while
     // within kEdgeClear of the edge, so the creeps that cross after it find
     // a tile. Two reservers and a harvester filled the three tiles inward
