@@ -54,6 +54,15 @@ export class Worker extends JobRole {
     pullsShare(): boolean { return true; }
     get shareable(): boolean { return this.canShare(); }
     spawn(spawns: StructureSpawn[]) {
+        // The room's only worker goes with the Remote harvesters (2), ahead
+        // of their truckers and reservers: with those at 1, a worker egg at
+        // the default 0 waited 450 ticks beside fresh 1-hit ramparts and
+        // nobody to repair them (E6N7, t142885, 5 Dec 2026). A second
+        // worker stays at 0. runSpawns sorts before it calls this, so the
+        // change counts from the next tick.
+        const room = this.mission?.room;
+        const alive = room ? _.any(room.find(FIND_MY_CREEPS), c => c.name !== this.name && /^worker\d+$/.test(c.name)) : true;
+        this.priority = alive ? 0 : 2;
         return this.localSpawn(spawns, {});
     }
 
