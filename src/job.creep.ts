@@ -103,6 +103,20 @@ export class JobCreep extends MyCreep {
     holdOutside(): boolean {
         const dest = this.mission?.roomName;
         if (!dest || this.pos.roomName === dest) return false;
+        // A room on the way that is not the mission room holds it too: a
+        // reserver bound for E9N8 walked into E9N9 during that room's raid
+        // and died there (tick 140000, 5 Dec 2026). Memory.rooms[x].armedAt
+        // is strat.init's last sight of an armed creep that is no keeper
+        // (as routewatch.gated reads it: 5 ticks in sight, 200 blind).
+        const next = defaultRewalker().getRoute(this.pos.roomName, dest)[1];
+        if (next && next !== dest && !_.any(this.c.room.hostiles, h => !h.keeper)) {
+            const at = Memory.rooms[next]?.armedAt;
+            if (at !== undefined && Game.time - at <= (Game.rooms[next] ? 5 : kBlindHold)) {
+                this.dlog("holding short of", next, ": armed creep there");
+                this.clearEdge();
+                return true;
+            }
+        }
         const room = Game.rooms[dest];
         // Blind, it holds too for kBlindHold ticks after the last sight of
         // one: the room went out of sight the tick the last civilian left
