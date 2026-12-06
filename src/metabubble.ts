@@ -21,6 +21,14 @@ import { fromXY } from "Rewalker";
 //  walls count (the upkeep keeps those standing; a wall built by hand
 //  counts once an etc meta adopts it).
 //
+//  A rampart another meta plans on a tile where nothing else is planned
+//  (a shield's line, another meta's gate) is a barrier the same way (Dec
+//  2026): the searches take it as impassable, so an entrance a shield
+//  seals gets no shell, nor does what lies behind it (E6N7's controller
+//  corner, reached from outside only through the south exit the shield
+//  closes). A rampart over a planned structure is not a barrier; the
+//  structure is shielded as before.
+//
 //  1. A structure within its reach of an exit tile, or of an inner tile (a
 //     walkable tile one step in from an exit, where the engine builds
 //     nothing but roads and containers), has no room for a shell in front
@@ -136,13 +144,20 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
     // Every structure another meta plans, at any level, roads and ramparts aside.
     // reach: each tile's reach, the largest of the structures planned on it.
     // walls: the planned constructed walls, impassable and not shielded.
+    // lone: the ramparts planned with nothing else on their tile, impassable
+    // to the shell searches (not to the gates' roads: we walk through them).
     const all = new Map<number, RoomPosition>();
     const reach = new Map<number, number>();
     const walls = new Map<number, RoomPosition>();
+    const ramparts = new Map<number, RoomPosition>();
     for (const meta of man.metas) {
         if (meta.name === mem.name) continue;
         _.forEach(meta.mem.structs, (lvls, stype) => {
-            if (stype === STRUCTURE_ROAD || stype === STRUCTURE_RAMPART) return;
+            if (stype === STRUCTURE_ROAD) return;
+            if (stype === STRUCTURE_RAMPART) {
+                _.forEach(lvls!, xys => _.forEach(xys!, xy => ramparts.set(xy, fromXY(xy, roomName))));
+                return;
+            }
             if (stype === STRUCTURE_WALL) {
                 _.forEach(lvls!, xys => _.forEach(xys!, xy => walls.set(xy, fromXY(xy, roomName))));
                 return;
@@ -160,6 +175,12 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
     // A tile planned as a wall by one meta and as something else by another
     // is shielded as the something else.
     for (const xy of all.keys()) walls.delete(xy);
+    // A rampart over a planned structure guards that structure; one alone on
+    // its tile is a line, a wall to anyone not ours.
+    const lone = new Map<number, RoomPosition>();
+    for (const [xy, pos] of ramparts) {
+        if (!all.has(xy) && !walls.has(xy)) lone.set(xy, pos);
+    }
     const left = new Map(all);
     const shell = new Set<number>();
     const terrain = Game.map.getRoomTerrain(roomName);
@@ -199,12 +220,13 @@ function* planner(f: FlagExtra, man: MetaManager, mem: MetaMem): Planner {
         }
         ownRampart(xy, pos);
     }
-    yield `edge: ${own} structures ramparted, ${left.size} to shield, ${walls.size} planned walls`;
+    yield `edge: ${own} structures ramparted, ${left.size} to shield, ${walls.size} planned walls, ${lone.size} lone ramparts`;
 
     // 3: the shell, entrance by entrance.
     const cm = new PathFinder.CostMatrix();
     for (const pos of all.values()) cm.set(pos.x, pos.y, 0xFF);
     for (const pos of walls.values()) cm.set(pos.x, pos.y, 0xFF);
+    for (const pos of lone.values()) cm.set(pos.x, pos.y, 0xFF);
     for (const e of exits) cm.set(e.x, e.y, 0xFF);
     const makeGoals = () => [...left].map(([xy, pos]) => ({ xy, pos, range: reach.get(xy)! }));
     let goals = makeGoals();
