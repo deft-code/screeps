@@ -41,6 +41,12 @@ export function reserveHoldPace(room: Room): number | null {
 // team.ts reserve() rule from teamFarm.
 @register
 export class Reserver extends JobRole {
+    // A Remote's civilians go ahead of the starved upgrader eggs (priority
+    // 0, job.upgrader.ts) that share their spawn: the remotes come first,
+    // the upgraders get the spawn time left over. Reserver eggs waited
+    // 229-377 ticks on both spawns at 90% busy (t138188, 5 Dec 2026). The
+    // harvester stays one ahead.
+    priority = 1;
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         // body key "reserver" in spawnold.buildBody: 1 MOVE per CLAIM, needs >= 650 energy available.
         // Offroad creep: spawns fine from whatever spawns are nearest the mission room.

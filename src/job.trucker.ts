@@ -33,6 +33,12 @@ declare global {
 }
 @register
 export class Trucker extends JobRole {
+    // A Remote's civilians go ahead of the starved upgrader eggs (priority
+    // 0, job.upgrader.ts) that share their spawn: the remotes come first,
+    // the upgraders get the spawn time left over. Reserver eggs waited
+    // 229-377 ticks on both spawns at 90% busy (t138188, 5 Dec 2026). The
+    // harvester stays one ahead.
+    priority = 1;
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         // A mission's designated spawn room (Farm/Remote args[3]) overrides
         // the nearest-first pool: those spawns and no others.
