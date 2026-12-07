@@ -693,6 +693,86 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          └─ Srcer   @registerAs("asrc"), @registerAs("bsrc")  priority 8, body 'srcer' (job.srcer.ts)
 ```
 
+## RaidPolice (`src/ms.raidpolice.ts`, `src/objecthack.ts`, `src/roomhack.ts`)
+
+`RaidPolice <home>` (6 Dec 2026) defends every live `Farm`, `GrowFarm`,
+`Remote` and `ClaimedRemote` homed at `<home>` (not the home room itself)
+with one guard force that moves between them. While it runs, those
+missions' `defend()` stands down (`Farm.policed`, `defense.standDown`:
+an event under way ends and its unhatched eggs go) and `Remote` lays no
+decoy scout; their micro, pup and invader-core wolf stay.
+
+**How raids come.** The public backend (`screeps/backend-local`
+`lib/cronjobs.js` `genInvaders`, a cron every 5 minutes of wall time) raids
+a room when its sources' `invaderHarvested` sum (the engine adds every
+harvest, `processor/intents/creeps/harvest.js`) reaches the room's
+`invaderGoal` and no Invader is in it, with a stronghold in the sector; the
+raid comes in at a random exit not into a room a player owns or reserves;
+then the counters go to 0 and a new goal is drawn, 100k x 0.7-1.3 (one time
+in 10 doubled or zeroed). A room under RCL4 or unowned gets the small
+bodies: one smallMelee (2 TOUGH, 5 MOVE, RANGED_ATTACK, WORK, ATTACK,
+1,000 hits) 90% of the time, else 2-5 of smallMelee/smallRanged (2 TOUGH,
+5 MOVE, 3 RANGED_ATTACK)/smallHealer (5 MOVE, 5 HEAL), each boosted (KO,
+UH, ZH, LO, GO) half the time. Measured on shardSeason (Dec 2026): two-source
+remotes raided every ~5.4k ticks, one-source every ~11k, goals 78k-116k.
+
+**Reading the counters.** Neither field is in the game API.
+`objecthack.invaderHarvested(sourceId)` and `roomhack.invaderGoal(room)`
+use `markethack`'s trick: a getter on `Object.prototype` under a private
+Symbol fires when the engine looks the Symbol up on one of its raw tables.
+`Source.prototype.energy` (every `defineGameObjectProperties` getter) does
+`runtimeData.roomObjects[this.id]`; `StructureNuker.prototype.launchNuke`
+does `runtimeData.rooms[this.room.name]` before any other check. Each
+module installs its getter once at load; a call arms it with the id or room
+name, triggers the engine on a fake object, and the getter reads that one
+field, keeps the number and throws, which stops the engine function (no
+intent is ever set). Nothing keeps the table or an object from it, not even
+for the tick: stored raw tables have caused long garbage collections. Both
+throw when the getter did not fire, when the id or room is not in the table
+(out of sight), or when the field is not a number.
+
+**Prediction.** Every 5 ticks each covered room in sight is read
+(`memory.watch[room]`: `h` the harvested sum, `t` the tick, `goal`,
+`rate` a 600-tick moving average of the harvest a tick seeded with the regen rate, `reset` the last
+tick the sum dropped, `err` why the read failed); a room out of sight keeps
+its last reading. ETA = (goal - h) / rate - (now - t), the rate never under
+a quarter of the sources' regen nor over it. The raid comes at the
+backend's next cron after that, up to ~110 ticks later at 2.7 s a tick.
+
+**Target** (`memory.target`, the mission's `roomName`): the current one
+while an armed non-keeper creep is in it (blind: `armedAt` within 200);
+else the covered room with one, nearest by route (Invaders and players'
+harassers alike); else, once the current one has been clear 20 ticks (at
+once when another room's raid is due within the walk there + 100), the
+room raided next, the current one kept while its own ETA is within 300 of
+that (rooms over 600 ticks past their ETA rank last: something we do not
+see holds them back). A room whose read throws has no prediction; with no
+predictions the police answer armed creeps only.
+
+**Creeps** (only for a need):
+- predicted raid in the target: lead = a guard's spawn time + 50 a room of
+  route from home + 25 + 100 spare. A scout (vision, and the decoy of
+  `Scout.shadow`) at ETA <= lead + 100, then guards for 60 dps (one boosted
+  smallMelee: 80 x 0.75) at ETA <= lead; nothing once the ETA is over 600
+  ticks past due;
+- armed creeps in the target: guards for `defense.needAt(threat, 1)` at
+  once (the last need seen while blind), and a scout when it has none
+  (vision, and the decoy Remote no longer lays while policed).
+
+Guards are `Guard` eggs with `memory.size` (sized spawn from home), the
+remainder's level, 3 at least and the home's largest at most, 4 guards at
+most. With the raid in sight and the ready guards short of the need while
+more are coming they leave and wait at the border (`memory.gather`,
+`JobCreep.gatherHold`); when 4 of the largest could not answer, nothing is
+laid and they wait outside for 1500 ticks or until the room is clear
+(`memory.hold`). Without a need
+the unhatched guard eggs go; living guards walk on to the next target and
+wait there. `defense.ts` never recruits a RaidPolice guard.
+
+`status()`: `target:<room> (why) guards:n dps:ready+pending [hold] [gathering]`
+and per covered room `harvested/goal rate eta [ARMED]` or why it has no
+prediction.
+
 ## Bait (`src/ms.bait.ts`, `src/baitquest.ts`)
 
 `Bait <room> <home> <power creep>` has a power creep with PWR_SHIELD

@@ -106,6 +106,8 @@ Mission knobs kept here: `Hub`: `ctrls` (fixed Ctrl head count in a room with se
                              threat?: { dps, heal, hits, count, npc, seen },        // the threat as last seen
                              batch?: { level, at, eggs: [name], ids: [creepId], seen?, arrived?, hits? } },  // the batch out: eggs by name, then creeps by id; arrival tick and the threat's hits then
                      doze?: [[xy, roomName], ...],                    // Bulldoze: tiles to clear, the first is the destination
+                     target?, why?, tneed?, hold?, gather?,           // RaidPolice: the room worked now and why, the last need in sight there, outmatched until, last gather tick (JobCreep.gatherHold)
+                     watch?: { <room>: { h?, t?, rate?, goal?, reset?, err? } },  // RaidPolice: invaderHarvested sum and tick read, harvest a tick, invaderGoal, last counter reset, why the read failed
                      player?, reserved?, claimed?, bad?,              // Nidoran: the target player and its rooms from intel; reserved rooms no route reaches
                      active?, since?, scanned? } }                    // Nidoran: the room the chaos creeps work, when picked, last intel scan
   "Remote W27S9 W26S8": { ..., metas?: { W27S9: ["rsrc_608", "rroad_W27S9_608"], W26S9: [...] },  // room -> metas the mission planned (rroads hold traffic entries)

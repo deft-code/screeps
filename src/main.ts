@@ -158,6 +158,7 @@ import 'ms.invadercorethree';
 import 'ms.invadercoreone';
 import 'ms.coreminer';
 import 'ms.bait';
+import 'ms.raidpolice';
 import 'labplan';
 import 'factoryplan';
 import "service.flag";

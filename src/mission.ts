@@ -46,6 +46,9 @@ export interface MissionMemory {
     doze?: [number, string][]
     // The Farm family: the remote defence state (defense.ts).
     def?: DefenseMem
+    // RaidPolice: last tick its guards were to wait outside the target
+    // (JobCreep.gatherHold, as def.gather does for the Farm family).
+    gather?: number
 }
 
 // Ensure missions is here on a clean memory first boot.

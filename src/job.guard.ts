@@ -17,8 +17,11 @@ import { kGuardDef } from "spawnold";
 // The Farm family (Farm, GrowFarm, Remote, ClaimedRemote) lays guards sized
 // to the threat through defense.ts (Dec 2026; before, one per max(1500 -
 // thostiles, 350) ticks at whatever size the pool afforded), and may take
-// over another mission's idle guard (recruit). SkFarm, Startup and PaveAll
-// still lay theirs at the pool's size.
+// over another mission's idle guard (recruit). RaidPolice (Dec 2026) lays
+// sized guards for all the remotes of a home and moves them by changing its
+// roomName (the target), which the arena follows; while it runs the Farm
+// family of that home lays none. SkFarm, Startup and PaveAll still lay
+// theirs at the pool's size.
 
 // role.guard.js idleRetreat(TOUGH, RANGED_ATTACK): go home once this many
 // hits are lost, unless more than half alive with one of those parts active.

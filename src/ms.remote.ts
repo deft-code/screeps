@@ -98,7 +98,8 @@ export class Remote extends Farm {
             // that, out of reach, leading it away from the civilians
             // (Scout.decoy). 50 energy, 3 spawn ticks.
             const armedAt = Memory.rooms[this.roomName]?.armedAt;
-            if (armedAt !== undefined && Game.time - armedAt < 200) this.nJobs(Scout, 1);
+            // A RaidPolice of the home room lays its own scout (policed).
+            if (armedAt !== undefined && Game.time - armedAt < 200 && !this.policed()) this.nJobs(Scout, 1);
             // All may lay an egg in the same tick.
             this.suppressMicro();
             this.suppressPup();

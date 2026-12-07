@@ -1,10 +1,10 @@
 import { Mission } from "mission";
-import { register, Priority } from "process";
+import { register, Priority, Service } from "process";
 import { Farmer } from "job.farmer";
 import { Scout } from "job.scout";
 import { Wolf } from "job.wolf";
 import { suppressMicro, suppressPup } from "suppress";
-import { defend, defenseStatus } from "defense";
+import { defend, defenseStatus, standDown } from "defense";
 // No mini is laid here since Dec 2026; the job stays loaded for the living
 // ones and for Once/Always Mini.
 import "job.mini";
@@ -104,7 +104,7 @@ export class Farm extends Mission {
         return super.status() +
             (this.homeReady() ? "" : " home-not-ready") +
             (this.spawnReady() ? "" : " spawn-not-ready") +
-            defenseStatus(this) +
+            (this.policed() ? " def:police" : defenseStatus(this)) +
             (loot && loot.energy > 0 ? ` loot:${loot.energy}/${loot.size}` : "");
     }
 
@@ -193,8 +193,23 @@ export class Farm extends Mission {
     // missions nearby; nothing while outmatched. Every tick, with sight of
     // the room or without. Replaced the mini/guard/wolf paces and
     // outhealed() (Dec 2026).
+    // Armed hostiles: defense.ts, unless a RaidPolice of the home room
+    // runs (ms.raidpolice.ts): its guards answer here instead, and a defence
+    // event under way stands down (its unhatched eggs go).
     defend() {
+        if (this.policed()) {
+            standDown(this);
+            return;
+        }
         defend(this);
+    }
+
+    // A live RaidPolice of this mission's home room covers it.
+    policed(): boolean {
+        const home = this.getRoomName("home");
+        if (!home || home === this.roomName) return false;
+        const police = Service.getType<Mission>(`RaidPolice ${home}`);
+        return !!police && !police.dead && !police.windingDown;
     }
 
     // team.ts suppressInvaderCore: while an invader core stands in the farm

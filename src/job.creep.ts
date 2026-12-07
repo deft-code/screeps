@@ -400,8 +400,9 @@ export class JobCreep extends MyCreep {
     // `gather`): out of the mission room, then to the border of the room
     // next to it, and there it waits. True while it does.
     gatherHold(): boolean {
-        const g = this.mission?.memory?.def?.gather;
-        if (g === undefined || Game.time - g > 1) return false;
+        const mem = this.mission?.memory;
+        const g = Math.max(mem?.def?.gather ?? -Infinity, mem?.gather ?? -Infinity);
+        if (Game.time - g > 1) return false;
         const dest = this.mission.roomName;
         const here = this.pos.roomName;
         if (here === dest) {

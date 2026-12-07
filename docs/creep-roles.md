@@ -161,7 +161,10 @@ pool that holds the whole body), and a guard or wolf of any mission may be taken
 Remote or ClaimedRemote fighting within 3 rooms while it is idle in its own room (in sight, no enemy
 creep or invader core, no armed creep for 50 ticks)
 (`Mission.donateCreep`; it stays with the new mission, and retreats to that mission's home).
-No mini is laid against armed hostiles any more.
+No mini is laid against armed hostiles any more. While a `RaidPolice <home>` runs, the Farm family
+of that home lays none: its guards (sized the same way, from the home room's spawns) serve every
+remote of the home, follow the mission's target room as it moves (the guard's arena is the
+mission's `roomName`), wait at the border while `memory.gather` is set, and are never recruited.
 
 Everything else with a `roleXxx` method is loaded but not spawned by any job.
 To bring one back, write a `Job*` class ([missions-and-jobs.md](missions-and-jobs.md)).

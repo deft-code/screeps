@@ -520,6 +520,8 @@ function recruitable(mission: Mission): Defender[] {
     const target = mission.roomName;
     const cands = defenders().filter(d => {
         if (!_.contains(kRecruitRoles, d.role) || d.mission === mission.name || d.room === target) return false;
+        // RaidPolice guards move between their own rooms; never taken.
+        if (d.mission.startsWith("RaidPolice ")) return false;
         const c = d.c;
         if (c.spawning || d.dps <= 0 || c.hits <= c.hitsMax / 2) return false;
         const armedAt = Memory.rooms[d.room]?.armedAt;
@@ -567,6 +569,17 @@ function endEvent(mission: Mission, mem: DefenseMem) {
         return;
     }
     mission.memory.def = { level: 1, failed: [], hold: mem.hold };
+}
+
+// A RaidPolice took the room over (Farm.defend): an event under way ends
+// here, its unhatched eggs purged. The creeps already out stay with the
+// mission and keep fighting what is in its room.
+export function standDown(mission: Mission) {
+    const mem = mission.memory?.def;
+    if (!mem) return;
+    purgeSizedEggs(mission);
+    delete mission.memory.def;
+    debug.log(mission.name, "defence stands down: RaidPolice covers", mission.roomName);
 }
 
 // For the Farm family's status(): " def:L2 need:110 have:80 [guard0 wolf1]",
