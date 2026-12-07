@@ -10,6 +10,10 @@ import { whoami } from "Rewalker";
 // Startup mission lays no more while the room is ours.
 @register
 export class Claimer extends JobRole {
+    // One cheap egg that a whole new room waits on: ahead of the Remote
+    // civilians (1-2). At the default 0 the claimer for E5N8 waited 527
+    // ticks behind them on Port's busy spawn (tick 171757, 7 Dec 2026).
+    priority = 3;
     spawn(spawns: StructureSpawn[]): [StructureSpawn | null, BodyPartConstant[]] {
         // body key "claimer" in spawnold.buildBody: [MOVE, CLAIM].
         return this.remoteSpawn(spawns, { body: "claimer" });
