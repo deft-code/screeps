@@ -1,0 +1,4383 @@
+{
+ "world": "season",
+ "shard": "shardSeason",
+ "center": "E8N8",
+ "range": 5,
+ "at": "2026-12-05T22:18:53.958Z",
+ "rooms": {
+  "E3N13": {
+   "room": "E3N13",
+   "kind": "room",
+   "n": 61,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 1,
+    "road": 51,
+    "constructionSite": 1,
+    "creep": 4
+   },
+   "sources": [
+    [
+     17,
+     25
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 21,
+    "y": 47
+   },
+   "controller": {
+    "x": 43,
+    "y": 5,
+    "level": 0,
+    "reserved": "Maxion"
+   },
+   "node": {
+    "x": 20,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 4
+   }
+  },
+  "E4N13": {
+   "room": "E4N13",
+   "kind": "room",
+   "n": 248,
+   "counts": {
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 157,
+    "container": 3,
+    "controller": 1,
+    "creep": 25,
+    "spawn": 1,
+    "extension": 17,
+    "tower": 1,
+    "rampart": 30,
+    "constructionSite": 9
+   },
+   "sources": [
+    [
+     35,
+     21
+    ],
+    [
+     44,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 24,
+    "y": 45
+   },
+   "controller": {
+    "x": 40,
+    "y": 22,
+    "level": 4,
+    "owner": "Maxion",
+    "safeMode": 130506
+   },
+   "node": {
+    "x": 5,
+    "y": 6,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 25
+   }
+  },
+  "E5N13": {
+   "room": "E5N13",
+   "kind": "room",
+   "n": 7,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "creep": 2
+   },
+   "sources": [
+    [
+     26,
+     21
+    ],
+    [
+     16,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 22,
+    "y": 7
+   },
+   "controller": {
+    "x": 30,
+    "y": 32,
+    "level": 0
+   },
+   "node": {
+    "x": 7,
+    "y": 9,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 2
+   }
+  },
+  "E6N13": {
+   "room": "E6N13",
+   "kind": "room",
+   "n": 17,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "energy": 2,
+    "ruin": 1,
+    "constructionSite": 5,
+    "creep": 4
+   },
+   "sources": [
+    [
+     45,
+     5
+    ],
+    [
+     29,
+     7
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 18,
+    "y": 33
+   },
+   "controller": {
+    "x": 40,
+    "y": 5,
+    "level": 0,
+    "reserved": "Odiodin"
+   },
+   "node": {
+    "x": 27,
+    "y": 35,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Odiodin": 4
+   }
+  },
+  "E7N13": {
+   "room": "E7N13",
+   "kind": "room",
+   "n": 55,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 2,
+    "road": 43,
+    "creep": 5
+   },
+   "sources": [
+    [
+     36,
+     35
+    ],
+    [
+     5,
+     43
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 4,
+    "amount": 100000,
+    "x": 5,
+    "y": 5
+   },
+   "controller": {
+    "x": 44,
+    "y": 43,
+    "level": 0,
+    "reserved": "Odiodin"
+   },
+   "node": {
+    "x": 29,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Odiodin": 5
+   }
+  },
+  "E8N13": {
+   "room": "E8N13",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "sources": [
+    [
+     44,
+     33
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 2,
+    "y": 33
+   },
+   "controller": {
+    "x": 5,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 17,
+    "y": 2,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Odiodin": 1
+   }
+  },
+  "E9N13": {
+   "room": "E9N13",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     23,
+     43
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 33,
+    "y": 31
+   },
+   "controller": {
+    "x": 11,
+    "y": 43,
+    "level": 0
+   },
+   "node": {
+    "x": 21,
+    "y": 33,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N13": {
+   "room": "E10N13",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 1
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E11N13": {
+   "room": "E11N13",
+   "kind": "room",
+   "n": 92,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 2,
+    "road": 77,
+    "energy": 2,
+    "creep": 5,
+    "tombstone": 1
+   },
+   "sources": [
+    [
+     23,
+     3
+    ],
+    [
+     37,
+     41
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 2,
+    "amount": 35000,
+    "x": 24,
+    "y": 24
+   },
+   "controller": {
+    "x": 44,
+    "y": 44,
+    "level": 0,
+    "reserved": "Xerxes_2"
+   },
+   "node": {
+    "x": 46,
+    "y": 21,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Xerxes_2": 5
+   }
+  },
+  "E12N13": {
+   "room": "E12N13",
+   "kind": "room",
+   "n": 64,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 2,
+    "road": 52,
+    "energy": 1,
+    "creep": 4
+   },
+   "sources": [
+    [
+     30,
+     15
+    ],
+    [
+     40,
+     35
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 1,
+    "amount": 15000,
+    "x": 39,
+    "y": 20
+   },
+   "controller": {
+    "x": 38,
+    "y": 40,
+    "level": 0,
+    "reserved": "Xerxes_2"
+   },
+   "node": {
+    "x": 11,
+    "y": 20,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Xerxes_2": 4
+   }
+  },
+  "E13N13": {
+   "room": "E13N13",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     34,
+     35
+    ],
+    [
+     32,
+     36
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 4,
+    "amount": 100000,
+    "x": 17,
+    "y": 38
+   },
+   "controller": {
+    "x": 11,
+    "y": 34,
+    "level": 0
+   },
+   "node": {
+    "x": 25,
+    "y": 38,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N12": {
+   "room": "E3N12",
+   "kind": "room",
+   "n": 32,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 1,
+    "road": 23,
+    "creep": 3
+   },
+   "sources": [
+    [
+     14,
+     21
+    ],
+    [
+     15,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "X",
+    "density": 3,
+    "amount": 70000,
+    "x": 30,
+    "y": 5
+   },
+   "controller": {
+    "x": 7,
+    "y": 11,
+    "level": 0
+   },
+   "node": {
+    "x": 19,
+    "y": 46,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 3
+   }
+  },
+  "E4N12": {
+   "room": "E4N12",
+   "kind": "room",
+   "n": 31,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 2,
+    "road": 17,
+    "creep": 7
+   },
+   "sources": [
+    [
+     18,
+     17
+    ],
+    [
+     13,
+     18
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 2,
+    "amount": 35000,
+    "x": 25,
+    "y": 8
+   },
+   "controller": {
+    "x": 27,
+    "y": 35,
+    "level": 0,
+    "reserved": "Maxion"
+   },
+   "node": {
+    "x": 24,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 7
+   }
+  },
+  "E5N12": {
+   "room": "E5N12",
+   "kind": "room",
+   "n": 6,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "sources": [
+    [
+     4,
+     22
+    ],
+    [
+     8,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 22,
+    "y": 8
+   },
+   "controller": {
+    "x": 12,
+    "y": 8,
+    "level": 0
+   },
+   "node": {
+    "x": 41,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 1
+   }
+  },
+  "E6N12": {
+   "room": "E6N12",
+   "kind": "room",
+   "n": 102,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 2,
+    "road": 87,
+    "energy": 2,
+    "creep": 6
+   },
+   "sources": [
+    [
+     7,
+     7
+    ],
+    [
+     17,
+     25
+    ]
+   ],
+   "mineral": {
+    "type": "X",
+    "density": 2,
+    "amount": 35000,
+    "x": 14,
+    "y": 46
+   },
+   "controller": {
+    "x": 42,
+    "y": 19,
+    "level": 0,
+    "reserved": "Odiodin"
+   },
+   "node": {
+    "x": 1,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Odiodin": 6
+   }
+  },
+  "E7N12": {
+   "room": "E7N12",
+   "kind": "room",
+   "n": 285,
+   "counts": {
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 3,
+    "road": 197,
+    "energy": 1,
+    "controller": 1,
+    "rampart": 12,
+    "spawn": 1,
+    "extension": 40,
+    "tower": 2,
+    "storage": 1,
+    "link": 3,
+    "terminal": 1,
+    "extractor": 1,
+    "creep": 17,
+    "tombstone": 1
+   },
+   "sources": [
+    [
+     22,
+     43
+    ],
+    [
+     26,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 8,
+    "y": 25
+   },
+   "controller": {
+    "x": 10,
+    "y": 5,
+    "level": 6,
+    "owner": "Odiodin"
+   },
+   "node": {
+    "x": 44,
+    "y": 19,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Odiodin": 17
+   }
+  },
+  "E8N12": {
+   "room": "E8N12",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     46,
+     25
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 4,
+    "amount": 100000,
+    "x": 36,
+    "y": 10
+   },
+   "controller": {
+    "x": 19,
+    "y": 18,
+    "level": 0
+   },
+   "node": {
+    "x": 44,
+    "y": 21,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N12": {
+   "room": "E9N12",
+   "kind": "room",
+   "n": 49,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 36,
+    "container": 2,
+    "energy": 1,
+    "creep": 5
+   },
+   "sources": [
+    [
+     15,
+     24
+    ],
+    [
+     36,
+     29
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 6,
+    "y": 20
+   },
+   "controller": {
+    "x": 13,
+    "y": 9,
+    "level": 0,
+    "reserved": "Xerxes_2"
+   },
+   "node": {
+    "x": 41,
+    "y": 37,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Xerxes_2": 5
+   }
+  },
+  "E10N12": {
+   "room": "E10N12",
+   "kind": "highway",
+   "n": 57,
+   "counts": {
+    "keeperLair": 1,
+    "road": 48,
+    "deposit": 1,
+    "terminalNode": 1,
+    "creep": 6
+   },
+   "node": {
+    "x": 1,
+    "y": 35,
+    "hits": 36600,
+    "active": false
+   },
+   "lairs": 1,
+   "deposits": [
+    {
+     "x": 19,
+     "y": 12,
+     "type": "metal",
+     "harvested": 1020,
+     "decayTime": 183570
+    }
+   ],
+   "creeps": {
+    "Source Keeper": 1,
+    "Xerxes_2": 5
+   }
+  },
+  "E11N12": {
+   "room": "E11N12",
+   "kind": "room",
+   "n": 157,
+   "counts": {
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 2,
+    "road": 97,
+    "energy": 1,
+    "controller": 1,
+    "spawn": 1,
+    "extension": 30,
+    "tower": 2,
+    "storage": 1,
+    "rampart": 4,
+    "link": 2,
+    "creep": 12
+   },
+   "sources": [
+    [
+     20,
+     18
+    ],
+    [
+     27,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 2,
+    "amount": 35000,
+    "x": 21,
+    "y": 45
+   },
+   "controller": {
+    "x": 37,
+    "y": 5,
+    "level": 5,
+    "owner": "Xerxes_2"
+   },
+   "node": {
+    "x": 48,
+    "y": 10,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Xerxes_2": 12
+   }
+  },
+  "E12N12": {
+   "room": "E12N12",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     34,
+     36
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 32,
+    "y": 2
+   },
+   "controller": {
+    "x": 36,
+    "y": 29,
+    "level": 0
+   },
+   "node": {
+    "x": 15,
+    "y": 45,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E13N12": {
+   "room": "E13N12",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     28,
+     9
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 39
+   },
+   "controller": {
+    "x": 41,
+    "y": 44,
+    "level": 0
+   },
+   "node": {
+    "x": 16,
+    "y": 18,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N11": {
+   "room": "E3N11",
+   "kind": "room",
+   "n": 30,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 24,
+    "container": 1,
+    "creep": 1
+   },
+   "sources": [
+    [
+     24,
+     32
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 13,
+    "y": 26
+   },
+   "controller": {
+    "x": 32,
+    "y": 9,
+    "level": 0
+   },
+   "node": {
+    "x": 23,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 1
+   }
+  },
+  "E4N11": {
+   "room": "E4N11",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     34,
+     13
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 18,
+    "y": 14
+   },
+   "controller": {
+    "x": 20,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 1,
+    "y": 24,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N11": {
+   "room": "E5N11",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "sources": [
+    [
+     24,
+     15
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 35,
+    "y": 33
+   },
+   "controller": {
+    "x": 14,
+    "y": 16,
+    "level": 0
+   },
+   "node": {
+    "x": 16,
+    "y": 36,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 1
+   }
+  },
+  "E6N11": {
+   "room": "E6N11",
+   "kind": "room",
+   "n": 55,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 2,
+    "road": 41,
+    "energy": 2,
+    "creep": 5
+   },
+   "sources": [
+    [
+     12,
+     3
+    ],
+    [
+     23,
+     41
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 3,
+    "amount": 70000,
+    "x": 42,
+    "y": 42
+   },
+   "controller": {
+    "x": 42,
+    "y": 36,
+    "level": 0,
+    "reserved": "Odiodin"
+   },
+   "node": {
+    "x": 21,
+    "y": 13,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Odiodin": 5
+   }
+  },
+  "E7N11": {
+   "room": "E7N11",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     8,
+     16
+    ],
+    [
+     19,
+     16
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 45,
+    "y": 37
+   },
+   "controller": {
+    "x": 15,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 31,
+    "y": 10,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N11": {
+   "room": "E8N11",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     34,
+     11
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 21,
+    "y": 22
+   },
+   "controller": {
+    "x": 40,
+    "y": 8,
+    "level": 0
+   },
+   "node": {
+    "x": 1,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N11": {
+   "room": "E9N11",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     38,
+     11
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 36,
+    "y": 19
+   },
+   "controller": {
+    "x": 21,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 22,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N11": {
+   "room": "E10N11",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 1
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E11N11": {
+   "room": "E11N11",
+   "kind": "room",
+   "n": 36,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 1,
+    "road": 29,
+    "creep": 2
+   },
+   "sources": [
+    [
+     46,
+     29
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 38,
+    "y": 8
+   },
+   "controller": {
+    "x": 10,
+    "y": 36,
+    "level": 0,
+    "reserved": "Xerxes_2"
+   },
+   "node": {
+    "x": 12,
+    "y": 18,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Xerxes_2": 2
+   }
+  },
+  "E12N11": {
+   "room": "E12N11",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     9,
+     10
+    ],
+    [
+     19,
+     39
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 41,
+    "y": 41
+   },
+   "controller": {
+    "x": 10,
+    "y": 13,
+    "level": 0
+   },
+   "node": {
+    "x": 20,
+    "y": 27,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E13N11": {
+   "room": "E13N11",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     34,
+     10
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 1,
+    "amount": 15000,
+    "x": 24,
+    "y": 16
+   },
+   "controller": {
+    "x": 44,
+    "y": 43,
+    "level": 0
+   },
+   "node": {
+    "x": 29,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N10": {
+   "room": "E3N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 24,
+    "y": 48,
+    "hits": 31200,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E4N10": {
+   "room": "E4N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 42,
+    "y": 13,
+    "hits": 52000,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E5N10": {
+   "room": "E5N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 19,
+    "y": 21,
+    "hits": 1600,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E6N10": {
+   "room": "E6N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 1
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E7N10": {
+   "room": "E7N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 24,
+    "y": 45,
+    "hits": 161800,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E8N10": {
+   "room": "E8N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 38,
+    "y": 14,
+    "hits": 186400,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E9N10": {
+   "room": "E9N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 33,
+    "y": 34,
+    "hits": 14800,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E10N10": {
+   "room": "E10N10",
+   "kind": "crossing",
+   "n": 3,
+   "counts": {
+    "terminalNode": 1,
+    "terminal": 1,
+    "deposit": 1
+   },
+   "node": {
+    "x": 41,
+    "y": 35,
+    "hits": 2000000,
+    "active": true
+   },
+   "deposits": [
+    {
+     "x": 5,
+     "y": 39,
+     "type": "metal",
+     "harvested": 0,
+     "decayTime": 182051
+    }
+   ]
+  },
+  "E11N10": {
+   "room": "E11N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 1
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E12N10": {
+   "room": "E12N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 1
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E13N10": {
+   "room": "E13N10",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 45,
+    "y": 47,
+    "hits": 159600,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E3N9": {
+   "room": "E3N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     45,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 42,
+    "y": 30
+   },
+   "controller": {
+    "x": 37,
+    "y": 44,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 32,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N9": {
+   "room": "E4N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     28,
+     39
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 7,
+    "y": 30
+   },
+   "controller": {
+    "x": 27,
+    "y": 41,
+    "level": 0
+   },
+   "node": {
+    "x": 39,
+    "y": 48,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N9": {
+   "room": "E5N9",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     28,
+     4
+    ],
+    [
+     40,
+     7
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 23,
+    "y": 5
+   },
+   "controller": {
+    "x": 12,
+    "y": 43,
+    "level": 0
+   },
+   "node": {
+    "x": 30,
+    "y": 38,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N9": {
+   "room": "E6N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     22,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 12,
+    "y": 33
+   },
+   "controller": {
+    "x": 23,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 1,
+    "y": 16,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N9": {
+   "room": "E7N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     35,
+     28
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 37,
+    "y": 23
+   },
+   "controller": {
+    "x": 41,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 25,
+    "y": 24,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N9": {
+   "room": "E8N9",
+   "kind": "room",
+   "n": 33,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 22,
+    "container": 1,
+    "creep": 4,
+    "tombstone": 2
+   },
+   "sources": [
+    [
+     36,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 35
+   },
+   "controller": {
+    "x": 36,
+    "y": 42,
+    "level": 0,
+    "reserved": "deft-code"
+   },
+   "node": {
+    "x": 35,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Maxion": 1,
+    "deft-code": 3
+   }
+  },
+  "E9N9": {
+   "room": "E9N9",
+   "kind": "room",
+   "n": 32,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 23,
+    "container": 1,
+    "creep": 4
+   },
+   "sources": [
+    [
+     10,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 18,
+    "y": 43
+   },
+   "controller": {
+    "x": 40,
+    "y": 17,
+    "level": 0,
+    "reserved": "deft-code"
+   },
+   "node": {
+    "x": 4,
+    "y": 27,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Davaned": 1,
+    "deft-code": 3
+   }
+  },
+  "E10N9": {
+   "room": "E10N9",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 1
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E11N9": {
+   "room": "E11N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     40,
+     17
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 4,
+    "amount": 100000,
+    "x": 14,
+    "y": 15
+   },
+   "controller": {
+    "x": 19,
+    "y": 38,
+    "level": 0
+   },
+   "node": {
+    "x": 44,
+    "y": 39,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E12N9": {
+   "room": "E12N9",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     9,
+     6
+    ],
+    [
+     9,
+     31
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 45,
+    "y": 33
+   },
+   "controller": {
+    "x": 21,
+    "y": 30,
+    "level": 0
+   },
+   "node": {
+    "x": 24,
+    "y": 48,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E13N9": {
+   "room": "E13N9",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     29,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 18,
+    "y": 27
+   },
+   "controller": {
+    "x": 16,
+    "y": 40,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 19,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N8": {
+   "room": "E3N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     12,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 35,
+    "y": 13
+   },
+   "controller": {
+    "x": 37,
+    "y": 22,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 20,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N8": {
+   "room": "E4N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     42,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 4,
+    "y": 31
+   },
+   "controller": {
+    "x": 36,
+    "y": 7,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 32,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N8": {
+   "room": "E5N8",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     14,
+     23
+    ],
+    [
+     25,
+     40
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 35,
+    "y": 33
+   },
+   "controller": {
+    "x": 7,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 23,
+    "y": 6,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N8": {
+   "room": "E6N8",
+   "kind": "room",
+   "n": 15,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 9,
+    "container": 1,
+    "creep": 1
+   },
+   "sources": [
+    [
+     24,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 36,
+    "y": 38
+   },
+   "controller": {
+    "x": 41,
+    "y": 15,
+    "level": 0,
+    "reserved": "deft-code"
+   },
+   "node": {
+    "x": 32,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "deft-code": 1
+   }
+  },
+  "E7N8": {
+   "room": "E7N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     27,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 4,
+    "amount": 100000,
+    "x": 47,
+    "y": 11
+   },
+   "controller": {
+    "x": 7,
+    "y": 11,
+    "level": 0
+   },
+   "node": {
+    "x": 3,
+    "y": 23,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N8": {
+   "room": "E8N8",
+   "kind": "room",
+   "n": 115,
+   "counts": {
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 66,
+    "container": 3,
+    "controller": 1,
+    "spawn": 1,
+    "extension": 20,
+    "tower": 1,
+    "rampart": 4,
+    "storage": 1,
+    "creep": 14
+   },
+   "sources": [
+    [
+     24,
+     19
+    ],
+    [
+     45,
+     23
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 22,
+    "y": 37
+   },
+   "controller": {
+    "x": 43,
+    "y": 16,
+    "level": 4,
+    "owner": "deft-code"
+   },
+   "node": {
+    "x": 35,
+    "y": 43,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "deft-code": 14
+   }
+  },
+  "E9N8": {
+   "room": "E9N8",
+   "kind": "room",
+   "n": 205,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 180,
+    "container": 2,
+    "spawn": 1,
+    "extension": 10,
+    "tower": 1,
+    "creep": 6
+   },
+   "sources": [
+    [
+     29,
+     22
+    ],
+    [
+     15,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 45,
+    "y": 3
+   },
+   "controller": {
+    "x": 19,
+    "y": 43,
+    "level": 0,
+    "reserved": "deft-code"
+   },
+   "node": {
+    "x": 26,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "deft-code": 6
+   }
+  },
+  "E10N8": {
+   "room": "E10N8",
+   "kind": "highway",
+   "n": 2,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1
+   },
+   "lairs": 1
+  },
+  "E11N8": {
+   "room": "E11N8",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     43,
+     15
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 22,
+    "y": 5
+   },
+   "controller": {
+    "x": 27,
+    "y": 28,
+    "level": 0
+   },
+   "node": {
+    "x": 10,
+    "y": 36,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E12N8": {
+   "room": "E12N8",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "sources": [
+    [
+     16,
+     10
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 2,
+    "amount": 35000,
+    "x": 10,
+    "y": 3
+   },
+   "controller": {
+    "x": 19,
+    "y": 27,
+    "level": 0
+   },
+   "node": {
+    "x": 40,
+    "y": 21,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "Davaned": 1
+   }
+  },
+  "E13N8": {
+   "room": "E13N8",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     21,
+     15
+    ],
+    [
+     39,
+     26
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 2,
+    "y": 3
+   },
+   "controller": {
+    "x": 10,
+    "y": 11,
+    "level": 0
+   },
+   "node": {
+    "x": 16,
+    "y": 42,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N7": {
+   "room": "E3N7",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     34,
+     10
+    ],
+    [
+     41,
+     17
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 1,
+    "amount": 15000,
+    "x": 8,
+    "y": 36
+   },
+   "controller": {
+    "x": 10,
+    "y": 12,
+    "level": 0
+   },
+   "node": {
+    "x": 43,
+    "y": 11,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N7": {
+   "room": "E4N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     4,
+     41
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 10,
+    "y": 25
+   },
+   "controller": {
+    "x": 25,
+    "y": 12,
+    "level": 0
+   },
+   "node": {
+    "x": 24,
+    "y": 35,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N7": {
+   "room": "E5N7",
+   "kind": "room",
+   "n": 69,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 45,
+    "container": 2,
+    "energy": 1,
+    "ruin": 11,
+    "creep": 4,
+    "tombstone": 1
+   },
+   "sources": [
+    [
+     18,
+     11
+    ],
+    [
+     42,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 4,
+    "amount": 100000,
+    "x": 30,
+    "y": 24
+   },
+   "controller": {
+    "x": 20,
+    "y": 20,
+    "level": 0,
+    "reserved": "deft-code"
+   },
+   "node": {
+    "x": 35,
+    "y": 19,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "deft-code": 4
+   }
+  },
+  "E6N7": {
+   "room": "E6N7",
+   "kind": "room",
+   "n": 221,
+   "counts": {
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 137,
+    "container": 4,
+    "controller": 1,
+    "spawn": 1,
+    "extension": 40,
+    "tower": 2,
+    "rampart": 7,
+    "storage": 1,
+    "link": 3,
+    "terminal": 1,
+    "lab": 3,
+    "extractor": 1,
+    "creep": 15,
+    "tombstone": 1
+   },
+   "sources": [
+    [
+     31,
+     35
+    ],
+    [
+     17,
+     38
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 0,
+    "x": 26,
+    "y": 27
+   },
+   "controller": {
+    "x": 38,
+    "y": 23,
+    "level": 6,
+    "owner": "deft-code",
+    "safeMode": 20013
+   },
+   "node": {
+    "x": 19,
+    "y": 15,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "deft-code": 15
+   }
+  },
+  "E7N7": {
+   "room": "E7N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     23,
+     5
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 41,
+    "y": 15
+   },
+   "controller": {
+    "x": 13,
+    "y": 20,
+    "level": 0
+   },
+   "node": {
+    "x": 48,
+    "y": 31,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N7": {
+   "room": "E8N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     10,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 4,
+    "amount": 100000,
+    "x": 21,
+    "y": 9
+   },
+   "controller": {
+    "x": 8,
+    "y": 42,
+    "level": 0
+   },
+   "node": {
+    "x": 15,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N7": {
+   "room": "E9N7",
+   "kind": "room",
+   "n": 49,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 44,
+    "constructionSite": 1
+   },
+   "sources": [
+    [
+     5,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 1,
+    "amount": 15000,
+    "x": 29,
+    "y": 12
+   },
+   "controller": {
+    "x": 41,
+    "y": 38,
+    "level": 0
+   },
+   "node": {
+    "x": 14,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N7": {
+   "room": "E10N7",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 41,
+    "y": 35,
+    "hits": 30000,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E11N7": {
+   "room": "E11N7",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     14,
+     34
+    ],
+    [
+     28,
+     37
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 46,
+    "y": 46
+   },
+   "controller": {
+    "x": 15,
+    "y": 8,
+    "level": 0
+   },
+   "node": {
+    "x": 13,
+    "y": 28,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E12N7": {
+   "room": "E12N7",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     39,
+     41
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 3,
+    "y": 22
+   },
+   "controller": {
+    "x": 44,
+    "y": 6,
+    "level": 0
+   },
+   "node": {
+    "x": 48,
+    "y": 17,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E13N7": {
+   "room": "E13N7",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     29,
+     20
+    ],
+    [
+     10,
+     39
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 2,
+    "amount": 35000,
+    "x": 44,
+    "y": 46
+   },
+   "controller": {
+    "x": 32,
+    "y": 28,
+    "level": 0
+   },
+   "node": {
+    "x": 14,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N6": {
+   "room": "E3N6",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     5,
+     35
+    ],
+    [
+     6,
+     35
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 7,
+    "y": 45
+   },
+   "controller": {
+    "x": 21,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 6,
+    "y": 41,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N6": {
+   "room": "E4N6",
+   "kind": "sk",
+   "n": 14,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1,
+    "creep": 4
+   },
+   "sources": [
+    [
+     33,
+     5
+    ],
+    [
+     8,
+     42
+    ],
+    [
+     38,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 4,
+    "amount": 100000,
+    "x": 14,
+    "y": 12
+   },
+   "node": {
+    "x": 39,
+    "y": 34,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4,
+   "creeps": {
+    "Source Keeper": 4
+   }
+  },
+  "E5N6": {
+   "room": "E5N6",
+   "kind": "sk",
+   "n": 31,
+   "counts": {
+    "keeperLair": 4,
+    "source": 3,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1,
+    "road": 6,
+    "container": 2,
+    "invaderCore": 1,
+    "rampart": 9,
+    "tower": 2,
+    "creep": 1
+   },
+   "sources": [
+    [
+     3,
+     12
+    ],
+    [
+     43,
+     36
+    ],
+    [
+     13,
+     46
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 33,
+    "y": 5
+   },
+   "node": {
+    "x": 13,
+    "y": 42,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4,
+   "invaderCore": {
+    "x": 4,
+    "y": 26,
+    "level": 2,
+    "deployTime": null,
+    "decayTime": [
+     91730,
+     161946
+    ]
+   },
+   "creeps": {
+    "Invader": 1
+   }
+  },
+  "E6N6": {
+   "room": "E6N6",
+   "kind": "sk",
+   "n": 14,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1,
+    "creep": 4
+   },
+   "sources": [
+    [
+     33,
+     4
+    ],
+    [
+     15,
+     7
+    ],
+    [
+     39,
+     33
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 13,
+    "y": 42
+   },
+   "node": {
+    "x": 3,
+    "y": 17,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4,
+   "creeps": {
+    "Source Keeper": 4
+   }
+  },
+  "E7N6": {
+   "room": "E7N6",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     21,
+     16
+    ],
+    [
+     3,
+     29
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 16,
+    "y": 47
+   },
+   "controller": {
+    "x": 33,
+    "y": 14,
+    "level": 0
+   },
+   "node": {
+    "x": 33,
+    "y": 7,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N6": {
+   "room": "E8N6",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     5,
+     37
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 3,
+    "amount": 70000,
+    "x": 39,
+    "y": 13
+   },
+   "controller": {
+    "x": 9,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 39,
+    "y": 38,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N6": {
+   "room": "E9N6",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     12,
+     5
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 17,
+    "y": 11
+   },
+   "controller": {
+    "x": 41,
+    "y": 20,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 18,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N6": {
+   "room": "E10N6",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "terminalNode": 1,
+    "creep": 1
+   },
+   "node": {
+    "x": 9,
+    "y": 2,
+    "hits": 57800,
+    "active": false
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E11N6": {
+   "room": "E11N6",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     31,
+     41
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 2,
+    "amount": 35000,
+    "x": 29,
+    "y": 3
+   },
+   "controller": {
+    "x": 23,
+    "y": 24,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 19,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E12N6": {
+   "room": "E12N6",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     43,
+     15
+    ],
+    [
+     16,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 2,
+    "amount": 35000,
+    "x": 29,
+    "y": 40
+   },
+   "controller": {
+    "x": 18,
+    "y": 9,
+    "level": 0
+   },
+   "node": {
+    "x": 30,
+    "y": 24,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E13N6": {
+   "room": "E13N6",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     25,
+     39
+    ],
+    [
+     38,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 2,
+    "amount": 35000,
+    "x": 18,
+    "y": 21
+   },
+   "controller": {
+    "x": 31,
+    "y": 13,
+    "level": 0
+   },
+   "node": {
+    "x": 15,
+    "y": 23,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N5": {
+   "room": "E3N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     45,
+     5
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 3,
+    "amount": 70000,
+    "x": 42,
+    "y": 37
+   },
+   "controller": {
+    "x": 17,
+    "y": 30,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 48,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N5": {
+   "room": "E4N5",
+   "kind": "sk",
+   "n": 14,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1,
+    "creep": 4
+   },
+   "sources": [
+    [
+     14,
+     7
+    ],
+    [
+     38,
+     14
+    ],
+    [
+     6,
+     45
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 4,
+    "amount": 100000,
+    "x": 35,
+    "y": 40
+   },
+   "node": {
+    "x": 27,
+    "y": 35,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4,
+   "creeps": {
+    "Source Keeper": 4
+   }
+  },
+  "E5N5": {
+   "room": "E5N5",
+   "kind": "core",
+   "n": 6,
+   "counts": {
+    "source": 3,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     41,
+     13
+    ],
+    [
+     11,
+     32
+    ],
+    [
+     45,
+     34
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 2,
+    "amount": 35000,
+    "x": 8,
+    "y": 10
+   },
+   "node": {
+    "x": 27,
+    "y": 12,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N5": {
+   "room": "E6N5",
+   "kind": "sk",
+   "n": 14,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1,
+    "tombstone": 4
+   },
+   "sources": [
+    [
+     10,
+     14
+    ],
+    [
+     43,
+     16
+    ],
+    [
+     42,
+     43
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 3,
+    "amount": 70000,
+    "x": 7,
+    "y": 46
+   },
+   "node": {
+    "x": 26,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E7N5": {
+   "room": "E7N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     20,
+     26
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 1,
+    "amount": 15000,
+    "x": 30,
+    "y": 19
+   },
+   "controller": {
+    "x": 37,
+    "y": 38,
+    "level": 0
+   },
+   "node": {
+    "x": 31,
+    "y": 27,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N5": {
+   "room": "E8N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     46,
+     36
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 14,
+    "y": 19
+   },
+   "controller": {
+    "x": 37,
+    "y": 18,
+    "level": 0
+   },
+   "node": {
+    "x": 38,
+    "y": 31,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N5": {
+   "room": "E9N5",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     39,
+     6
+    ],
+    [
+     34,
+     24
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 10,
+    "y": 28
+   },
+   "controller": {
+    "x": 13,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 3,
+    "y": 6,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N5": {
+   "room": "E10N5",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "tombstone": 1
+   },
+   "lairs": 1
+  },
+  "E11N5": {
+   "room": "E11N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     13,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 45,
+    "y": 23
+   },
+   "controller": {
+    "x": 38,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 48,
+    "y": 41,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E12N5": {
+   "room": "E12N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     27,
+     24
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 10,
+    "y": 46
+   },
+   "controller": {
+    "x": 5,
+    "y": 22,
+    "level": 0
+   },
+   "node": {
+    "x": 26,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E13N5": {
+   "room": "E13N5",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     20,
+     22
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 47,
+    "y": 2
+   },
+   "controller": {
+    "x": 35,
+    "y": 15,
+    "level": 0
+   },
+   "node": {
+    "x": 34,
+    "y": 41,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E3N4": {
+   "room": "E3N4",
+   "kind": "room",
+   "n": 33,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 28,
+    "container": 1
+   },
+   "sources": [
+    [
+     29,
+     20
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 40,
+    "y": 43
+   },
+   "controller": {
+    "x": 23,
+    "y": 8,
+    "level": 0
+   },
+   "node": {
+    "x": 47,
+    "y": 8,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N4": {
+   "room": "E4N4",
+   "kind": "sk",
+   "n": 14,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1,
+    "creep": 4
+   },
+   "sources": [
+    [
+     14,
+     6
+    ],
+    [
+     16,
+     32
+    ],
+    [
+     41,
+     37
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 43,
+    "y": 8
+   },
+   "node": {
+    "x": 40,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4,
+   "creeps": {
+    "Source Keeper": 4
+   }
+  },
+  "E5N4": {
+   "room": "E5N4",
+   "kind": "sk",
+   "n": 14,
+   "counts": {
+    "source": 3,
+    "keeperLair": 4,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1,
+    "creep": 4
+   },
+   "sources": [
+    [
+     7,
+     4
+    ],
+    [
+     46,
+     8
+    ],
+    [
+     3,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 44,
+    "y": 40
+   },
+   "node": {
+    "x": 4,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4,
+   "creeps": {
+    "Source Keeper": 4
+   }
+  },
+  "E6N4": {
+   "room": "E6N4",
+   "kind": "sk",
+   "n": 10,
+   "counts": {
+    "keeperLair": 4,
+    "source": 3,
+    "mineral": 1,
+    "extractor": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     39,
+     3
+    ],
+    [
+     36,
+     41
+    ],
+    [
+     17,
+     43
+    ]
+   ],
+   "mineral": {
+    "type": "X",
+    "density": 2,
+    "amount": 35000,
+    "x": 14,
+    "y": 17
+   },
+   "node": {
+    "x": 41,
+    "y": 10,
+    "hits": 2000000,
+    "active": true
+   },
+   "lairs": 4
+  },
+  "E7N4": {
+   "room": "E7N4",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     39,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 3,
+    "amount": 70000,
+    "x": 17,
+    "y": 4
+   },
+   "controller": {
+    "x": 38,
+    "y": 14,
+    "level": 0
+   },
+   "node": {
+    "x": 3,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N4": {
+   "room": "E8N4",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     6,
+     5
+    ],
+    [
+     27,
+     27
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 1,
+    "amount": 15000,
+    "x": 3,
+    "y": 13
+   },
+   "controller": {
+    "x": 39,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 35,
+    "y": 4,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N4": {
+   "room": "E9N4",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     40,
+     33
+    ]
+   ],
+   "mineral": {
+    "type": "U",
+    "density": 2,
+    "amount": 35000,
+    "x": 22,
+    "y": 38
+   },
+   "controller": {
+    "x": 44,
+    "y": 44,
+    "level": 0
+   },
+   "node": {
+    "x": 15,
+    "y": 14,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N4": {
+   "room": "E10N4",
+   "kind": "highway",
+   "n": 4,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 2
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1,
+    "brainslug": 1
+   }
+  },
+  "E11N4": {
+   "room": "E11N4",
+   "kind": "room",
+   "n": 12,
+   "counts": {
+    "controller": 1,
+    "source": 2,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 1,
+    "energy": 1,
+    "creep": 4,
+    "constructionSite": 1
+   },
+   "sources": [
+    [
+     18,
+     18
+    ],
+    [
+     25,
+     27
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 1,
+    "amount": 15000,
+    "x": 30,
+    "y": 9
+   },
+   "controller": {
+    "x": 12,
+    "y": 6,
+    "level": 0
+   },
+   "node": {
+    "x": 48,
+    "y": 48,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "brainslug": 4
+   }
+  },
+  "E12N4": {
+   "room": "E12N4",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     42,
+     37
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 15,
+    "y": 8
+   },
+   "controller": {
+    "x": 39,
+    "y": 25,
+    "level": 0
+   },
+   "node": {
+    "x": 36,
+    "y": 37,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E13N4": {
+   "room": "E13N4",
+   "kind": "room",
+   "n": 56,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 2,
+    "road": 39,
+    "energy": 1,
+    "ruin": 6,
+    "creep": 3
+   },
+   "sources": [
+    [
+     11,
+     17
+    ],
+    [
+     40,
+     38
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 27,
+    "y": 6
+   },
+   "controller": {
+    "x": 36,
+    "y": 31,
+    "level": 0,
+    "reserved": "left-pad"
+   },
+   "node": {
+    "x": 48,
+    "y": 23,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "left-pad": 3
+   }
+  },
+  "E3N3": {
+   "room": "E3N3",
+   "kind": "room",
+   "n": 29,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 22,
+    "container": 2
+   },
+   "sources": [
+    [
+     6,
+     8
+    ],
+    [
+     23,
+     20
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 12,
+    "y": 41
+   },
+   "controller": {
+    "x": 8,
+    "y": 22,
+    "level": 0
+   },
+   "node": {
+    "x": 40,
+    "y": 44,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E4N3": {
+   "room": "E4N3",
+   "kind": "room",
+   "n": 5,
+   "counts": {
+    "source": 2,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     24,
+     21
+    ],
+    [
+     17,
+     32
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 3,
+    "amount": 70000,
+    "x": 11,
+    "y": 35
+   },
+   "controller": {
+    "x": 26,
+    "y": 37,
+    "level": 0
+   },
+   "node": {
+    "x": 19,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E5N3": {
+   "room": "E5N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     30,
+     31
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 4,
+    "amount": 100000,
+    "x": 20,
+    "y": 18
+   },
+   "controller": {
+    "x": 9,
+    "y": 34,
+    "level": 0
+   },
+   "node": {
+    "x": 45,
+    "y": 28,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E6N3": {
+   "room": "E6N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     38,
+     21
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 3,
+    "amount": 70000,
+    "x": 9,
+    "y": 11
+   },
+   "controller": {
+    "x": 23,
+    "y": 9,
+    "level": 0
+   },
+   "node": {
+    "x": 16,
+    "y": 37,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E7N3": {
+   "room": "E7N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     29,
+     9
+    ]
+   ],
+   "mineral": {
+    "type": "L",
+    "density": 1,
+    "amount": 15000,
+    "x": 13,
+    "y": 32
+   },
+   "controller": {
+    "x": 6,
+    "y": 20,
+    "level": 0
+   },
+   "node": {
+    "x": 5,
+    "y": 29,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E8N3": {
+   "room": "E8N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     36,
+     33
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 2,
+    "amount": 35000,
+    "x": 18,
+    "y": 43
+   },
+   "controller": {
+    "x": 36,
+    "y": 23,
+    "level": 0
+   },
+   "node": {
+    "x": 2,
+    "y": 1,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E9N3": {
+   "room": "E9N3",
+   "kind": "room",
+   "n": 4,
+   "counts": {
+    "controller": 1,
+    "source": 1,
+    "mineral": 1,
+    "terminalNode": 1
+   },
+   "sources": [
+    [
+     41,
+     44
+    ]
+   ],
+   "mineral": {
+    "type": "K",
+    "density": 2,
+    "amount": 35000,
+    "x": 10,
+    "y": 19
+   },
+   "controller": {
+    "x": 28,
+    "y": 21,
+    "level": 0
+   },
+   "node": {
+    "x": 17,
+    "y": 26,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E10N3": {
+   "room": "E10N3",
+   "kind": "highway",
+   "n": 3,
+   "counts": {
+    "keeperLair": 1,
+    "ruin": 1,
+    "creep": 1
+   },
+   "lairs": 1,
+   "creeps": {
+    "Source Keeper": 1
+   }
+  },
+  "E11N3": {
+   "room": "E11N3",
+   "kind": "room",
+   "n": 15,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 6,
+    "container": 1,
+    "energy": 1,
+    "constructionSite": 1,
+    "creep": 2
+   },
+   "sources": [
+    [
+     13,
+     42
+    ]
+   ],
+   "mineral": {
+    "type": "H",
+    "density": 3,
+    "amount": 70000,
+    "x": 37,
+    "y": 42
+   },
+   "controller": {
+    "x": 28,
+    "y": 42,
+    "level": 0,
+    "reserved": "brainslug"
+   },
+   "node": {
+    "x": 30,
+    "y": 21,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "brainslug": 2
+   }
+  },
+  "E12N3": {
+   "room": "E12N3",
+   "kind": "room",
+   "n": 6,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "container": 1,
+    "energy": 1
+   },
+   "sources": [
+    [
+     45,
+     6
+    ]
+   ],
+   "mineral": {
+    "type": "Z",
+    "density": 2,
+    "amount": 35000,
+    "x": 38,
+    "y": 9
+   },
+   "controller": {
+    "x": 43,
+    "y": 10,
+    "level": 0
+   },
+   "node": {
+    "x": 43,
+    "y": 47,
+    "hits": 2000000,
+    "active": true
+   }
+  },
+  "E13N3": {
+   "room": "E13N3",
+   "kind": "room",
+   "n": 71,
+   "counts": {
+    "source": 1,
+    "controller": 1,
+    "mineral": 1,
+    "terminalNode": 1,
+    "road": 60,
+    "container": 1,
+    "creep": 6
+   },
+   "sources": [
+    [
+     41,
+     30
+    ]
+   ],
+   "mineral": {
+    "type": "O",
+    "density": 2,
+    "amount": 35000,
+    "x": 19,
+    "y": 39
+   },
+   "controller": {
+    "x": 44,
+    "y": 41,
+    "level": 0,
+    "reserved": "left-pad"
+   },
+   "node": {
+    "x": 44,
+    "y": 45,
+    "hits": 2000000,
+    "active": true
+   },
+   "creeps": {
+    "left-pad": 6
+   }
+  }
+ }
+}

@@ -60,6 +60,32 @@ Where each mineral is nearest E6N7:
 Two sources: E5N7, E5N8, E7N6, E8N8, E9N8, E5N9, E2N8, E1N7, E2N7, E3N7
 and more; keeper rooms have three each.
 
+## Players to watch
+
+As of 5 Dec 2026, from the `#seasons` Discord channel
+(`season12/discord/`) and the user's watching of replays:
+
+- **DroidFreak**: rooms E2N24, E2N18, E8N24 (11 to 17 rooms north of
+  E6N7). Attacked Slacker's room from about 10 rooms away and wiped it on
+  5 Dec, so distance does not protect us; watch for him moving closer.
+- **Slacker**: wiped by DroidFreak, rebuilding in W2N29. Had tried spawn
+  stomping (crowding another player's spawn) before that.
+- **Xerxes II** (in game `Xerces_2`): rooms E11N12, E13N15, E13N18.
+  E11N12 is the nearest player base we know of, 5 rooms east and 5 north
+  of E6N7, just across the E10 highway. Known to be more aggressive than
+  DroidFreak. GitHub `Xerxes-2` (he linked his Screeps client
+  `Xerxes-2/lazycreep` there on 5 Dec); said the same day he will open
+  his bot, which is not public yet. Iterates on defaul.to's fast server.
+  Lives in Australia (confirmed 6 Dec), so he is at the keyboard in his
+  daytime and evening, about UTC+10/+11. Said on 5 Dec that mining a deposit
+  costs him too much effort.
+- **kwaa**: new to Screeps, yet 6th by GCL on 6 Dec and harassing other
+  players. Runs a bot built on part of Xerxes II's code (Xerxes II said
+  so on 6 Dec), and the two are friends: expect the same tactics, maybe
+  cooperation. Rooms not yet known.
+- **Kalgen**: near GCL4 on 5 Dec, the fastest pace mentioned in the
+  channel.
+
 ## E6N7
 
 Controller 38,23. Sources 31,35 and 17,38. Mineral H (density 2) at 26,27.
