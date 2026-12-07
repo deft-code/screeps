@@ -214,8 +214,15 @@ export class CreepMove extends CreepRole {
     return this.moveTarget(obj, opts as MoveOpts & { range: number })
   }
 
+  // A controller is walked to within 3 (upgrade range), never range 1: a
+  // controller walled in (Meta_ctrlwall; our own wall sites are obstacles
+  // to the Rewalker) has no tile beside it, and the failed walk's
+  // unrestricted fallback took pioneer0 from E6N7 into keeper room E5N6
+  // to die (7 Dec 2026). Pioneers, farmers and the 2017 roles head for a
+  // room by its controller this way.
   taskMoveRoom(obj: (RoomObject & _HasId) | null) {
     obj = this.checkId('move room', obj)
+    if (obj instanceof StructureController) return this.moveRoom(obj, { range: 3 })
     return this.moveRoom(obj)
   }
 
