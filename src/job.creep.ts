@@ -205,8 +205,15 @@ export class JobCreep extends MyCreep {
             // Invader was adjacent).
             const near = this.pos.findClosestByRange(_.filter(this.c.room.hostiles, h => !h.keeper));
             if (near && this.pos.getRangeTo(near) <= kCutRun) {
-                this.dlog("cut off, running from", near);
-                const run = walkRoom(this, home, 20, { ...this.walkOpts(), averse: kEvacAverse });
+                // For the exit it has the most lead to, home's or not: a
+                // harvester at E9N8's south source ran for the way home,
+                // north, into the Invader coming down it, with the south
+                // exit 18 tiles behind it (tick 166255, 6 Dec 2026).
+                const tile = this.evacBest(here);
+                this.dlog("cut off, running from", near, "to", tile);
+                const run = tile
+                    ? (this.pos.isEqualTo(tile) ? OK : walkTo(this, tile, 0, { ...this.walkOpts(), averse: kEvacAverse }))
+                    : walkRoom(this, home, 20, { ...this.walkOpts(), averse: kEvacAverse });
                 if (run < 0) averseHold(this, kEvacAverse);
                 return true;
             }
@@ -311,6 +318,37 @@ export class JobCreep extends MyCreep {
             if (_.any(foes, f => f.pos.getRangeTo(step) <= ticks + kEvacReach)) return false;
         }
         return true;
+    }
+
+    // The exit tile of `room` this creep has the most lead to over the armed
+    // creeps there (their range to the tile less its own, at its pace), or
+    // null with no usable exit. Keeper rooms, rooms someone else holds and
+    // rooms with a raid of their own are left out. No clearance test: this
+    // is for a creep that has none (evacuate's cut-off run).
+    evacBest(room: string): RoomPosition | null {
+        const c = this.c;
+        const foes = c.room.hostiles.filter(h => !h.keeper);
+        const moves = c.getActiveBodyparts(MOVE) || 1;
+        const heavy = _.sum(c.body, p => p.type === MOVE || p.type === CARRY ? 0 : 1);
+        const pace = Math.max(1, Math.ceil(heavy / moves));
+        const exits = Game.map.describeExits(room) || {};
+        const kDir = { top: TOP, right: RIGHT, bottom: BOTTOM, left: LEFT };
+        const rw = defaultRewalker();
+        let best: RoomPosition | null = null;
+        let bestLead = -Infinity;
+        for (const e of roomEntrances(room)) {
+            const to = exits[kDir[e.dir]];
+            if (!to || armedRoom(to)) continue;
+            if (rw._getRoomCost(to) >= Rewalker.routeCost.hostileReserved) continue;
+            const along = e.dir === "top" || e.dir === "bottom" ? c.pos.x : c.pos.y;
+            const tile = edgeTile(e.dir, Math.min(e.to, Math.max(e.from, along)), room);
+            const lead = (_.min(foes.map(f => f.pos.getRangeTo(tile))) ?? 50) - c.pos.getRangeTo(tile) * pace;
+            if (lead > bestLead) {
+                best = tile;
+                bestLead = lead;
+            }
+        }
+        return best;
     }
 
     evacExitNow(dest: string, home: string): RoomPosition | "home" | null {
