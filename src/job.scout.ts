@@ -5,11 +5,16 @@ import type { CreepMove } from "creep.move";
 
 const rewalker = defaultRewalker();
 
-// Distance a scout keeps from hostiles in its target room: close enough to
-// keep them in sight, out of reach. Ranged attackers hit at 3, so 5 leaves a
-// margin; melee-only hostiles are kited at 3.
-const kShadowRanged = 5;
-const kShadowMelee = 3;
+// Distance a scout keeps from hostiles in its target room: out of reach and
+// as near as that allows, so it is the creep an NPC Invader chases (the
+// engine's Invaders go for the hostile creep closest by path). Ranged
+// attacks reach 3, melee 1; positions are read before the moves, so a
+// raider one tile out cannot hit the tick it closes in.
+const kShadowRanged = 4;
+const kShadowMelee = 2;
+// Our civilians are fled from at this range too, so the raider following
+// the scout is led away from them.
+const kDecoyLead = 8;
 
 function shadowRange(h: Creep): number {
     return h.getActiveBodyparts(RANGED_ATTACK) ? kShadowRanged : kShadowMelee;
@@ -73,18 +78,27 @@ export class Scout extends JobCreep {
     // Flee when any is inside its range, otherwise close on the one with the
     // least slack (distance - range), holding once that slack is 0. null when
     // the room has no hostiles.
+    //
+    // As a decoy (a Remote lays one during a raid): the raider nearest any
+    // of our unarmed creeps in the room is the one closed on, and the
+    // flight runs away from those creeps too (kDecoyLead), so the raider
+    // that follows the scout follows it away from them.
     shadow(): Task2Ret | null {
         const c = this.c as CreepMove;
         const hostiles = c.room.hostiles.filter(h => !h.keeper);
         if (!hostiles.length) return null;
+        const civs = c.room.find(FIND_MY_CREEPS, {
+            filter: m => m.name !== c.name && !m.getActiveBodyparts(ATTACK) && !m.getActiveBodyparts(RANGED_ATTACK),
+        });
         const slack = (h: Creep) => this.pos.getRangeTo(h) - shadowRange(h);
-        const target = _.min(hostiles, slack);
-        const s = slack(target);
-        if (s < 0) {
-            c.idleFlee(hostiles, shadowRange);
+        if (_.any(hostiles, h => slack(h) < 0)) {
+            const civSet = new Set(civs.map(m => m.id));
+            c.idleFlee([...hostiles, ...civs], h => civSet.has(h.id) ? kDecoyLead : shadowRange(h));
             return "wait";
         }
-        if (s > 0) this.moveTarget(target, shadowRange(target));
+        const threat = (h: Creep) => civs.length ? _.min(civs.map(m => m.pos.getRangeTo(h))) : this.pos.getRangeTo(h);
+        const target = _.min(hostiles, threat);
+        if (slack(target) > 0) this.moveTarget(target, shadowRange(target));
         return "wait";
     }
 }

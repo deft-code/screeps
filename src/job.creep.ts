@@ -186,9 +186,18 @@ export class JobCreep extends MyCreep {
         // one tile every two ticks on a road in place of one a tick. One
         // ran E5N7's road with an Invader a tile behind for 55 ticks and
         // died a tile short of the exit (tick 142161, 5 Dec 2026).
+        // Into the container beside it when there is one with room, else
+        // on the ground.
         if (anyExit && this.c.store.getUsedCapacity() > 0 && this.c.store.getUsedCapacity() <= kShedLoad) {
-            for (const res of Object.keys(this.c.store) as ResourceConstant[]) {
-                if (this.c.drop(res) === OK) break;
+            const cont = _.find(this.pos.findInRange(FIND_STRUCTURES, 1),
+                s => s.structureType === STRUCTURE_CONTAINER && (s as StructureContainer).store.getFreeCapacity(RESOURCE_ENERGY) > 0) as StructureContainer | undefined;
+            const amount = this.c.store.energy;
+            if (cont && amount) {
+                this.c.transfer(cont, RESOURCE_ENERGY, Math.min(amount, cont.store.getFreeCapacity(RESOURCE_ENERGY)));
+            } else {
+                for (const res of Object.keys(this.c.store) as ResourceConstant[]) {
+                    if (this.c.drop(res) === OK) break;
+                }
             }
         }
         if (this.exitDash()) return true;

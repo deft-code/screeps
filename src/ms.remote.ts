@@ -92,6 +92,13 @@ export class Remote extends Farm {
             // No visibility: a scout parks in the room until a reserver arrives.
             this.nJobs(Scout, 1);
         } else {
+            // During a raid (an armed creep that is no keeper seen within
+            // 200 ticks) one scout stands in the room as a decoy: an NPC
+            // Invader chases the nearest creep, and the scout keeps itself
+            // that, out of reach, leading it away from the civilians
+            // (Scout.decoy). 50 energy, 3 spawn ticks.
+            const armedAt = Memory.rooms[this.roomName]?.armedAt;
+            if (armedAt !== undefined && Game.time - armedAt < 200) this.nJobs(Scout, 1);
             // All may lay an egg in the same tick.
             this.suppressMicro();
             this.suppressPup();
