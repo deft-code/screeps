@@ -166,6 +166,44 @@ below.
   a handful of units is nothing), and a second and third terminal are
   worth having for the deal rate alone. Our nearest crossings are E10N10
   (4 rooms east, 3 north) and E10N0.
+- **The season's traders, read 7 Dec 2026 (t181897, `season12()`):** one
+  NPC buy order in each of 64 highway-crossing rooms, one commodity each,
+  no sell orders. Our sector's corners want top-tier goods: E10N10
+  organoid, E0N10 organism, E0N0 machine, E10N0 spirit. Base-level
+  commodities sit further out (wire E0S0 and W0N30, cell E0S10 and W10N30,
+  condensate E10S10 and W10S0, alloy E20N20; composite E0N30, crystal
+  E20N0 and E10N30, liquid W20S10). Every one was `NO PATH` from Port's
+  terminal that tick, so the node chain to any trader still has to be
+  built or found. Credits 0.
+- **The orders rotate.** Read again at t187606, 5,700 ticks later, most
+  crossings wanted something else: E10N10 extract (was organoid), E0N10
+  composite (organism), E0N0 crystal (machine), E10N0 alloy (spirit), E0S0
+  concentrate (wire), E0S10 liquid (cell), E10S10 machine (condensate).
+  Still one buy order a crossing. So the factory cannot be planned once
+  around the nearest traders: what sells is what some reachable trader
+  wants that day, and a stock of several products waiting for its buyer
+  beats one product made to order. Each trader swaps on its own timer,
+  not at one global time: hourly reads on 8 Dec 2026 saw 2, 6, then 12 of
+  40 traders change per hour (E0N10 composite to emanation between t189005
+  and t190052, E10N10 and E0N0 unchanged since t187617), which fits
+  defaul.to's 3,000-6,000 ticks an order; `NpcSell` already picks the best order the
+  network reaches each tick, so it copes as long as the stock is varied.
+- **Terms per commodity, fixed (t187700, 7 Dec).** Read from the book:
+  `price` is per unit as everywhere in the market API, and one commodity
+  carries the same price and lot at every trader (microchip 230,485 x 3 at
+  both W20S30 and E0S30). Samples: alloy 419 x 1,500 (629k a lot),
+  composite 284 x 1,500 (426k), concentrate 6,905 x 68 (470k), microchip
+  230,485 x 3 (691k), spirit 225,878 x 3 (678k). So a filled order is worth
+  roughly half a million credits whatever its level: the cheap products
+  (alloy, level 0 from metal; composite, level 1 from bars) earn as many
+  credits a lot as a level-4 one. Score is not credits, though (rules.md:
+  points per unit, more for higher levels, the table unknown until the
+  first sales), so whether the short chains also score as well is open. From defaul.to's log in #seasons
+  (16:40, 7 Dec, unverified by us beyond the samples above): an order
+  lasts 3,000-6,000 ticks before its trader switches to another commodity
+  at random, a trader has asked for 18 of the 27 commodities since 2 Dec,
+  E0N0 is a trader (phlegm, device, machine in turn), and none of 1,869
+  orders had been filled by anyone.
 
 ## CPU: a flat 100
 
