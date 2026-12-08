@@ -2,6 +2,7 @@ import { injecter } from "roomobj";
 import { TaskRet } from "Tasker";
 import { Link, Mode, hubNeed, storageBalance } from "struct.link";
 import { CreepCarry } from "creep.carry";
+import { focusFill } from "focus";
 
 // The hub creep stands on the hub spot and shuttles between the storage,
 // terminal, hub link and the spawn or tower beside it. roleHub is a ladder
@@ -115,7 +116,9 @@ export class CreepHub extends CreepCarry {
         }
 
         let [batt, sink, activeBalance] = storageBalance(store, term);
-        const fill = this.memory.fillTerminal;
+        // A supporter of Balance's concentration (focus.ts) stages its
+        // surplus in the terminal for the sends.
+        const fill = this.memory.fillTerminal ?? focusFill(this.room.name);
         if (fill && store && term && term.store.energy < fill && store.store.energy) {
             [batt, sink, activeBalance] = [store, term, true];
         }

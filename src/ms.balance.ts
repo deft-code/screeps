@@ -4,6 +4,9 @@ import { kStandardPlan, planOf, planResources, ruledResources, ruleForPlan } fro
 import { padStock } from "optboost";
 import { terminalBusy, useTerminal } from "marketcfg";
 import { terminalConnected } from "season12";
+import { FocusMem, kBankUpgraders, kSupportBank } from "focus";
+import { kEnergyPer } from "job.upgrader";
+import { kHomeFloor } from "ms.xfer";
 
 // Smallest energy gap between the fullest and emptiest terminal that is
 // worth a send; half the gap goes.
@@ -62,6 +65,18 @@ const kShareMinFrac = 0.1;
 // Energy a giving terminal keeps for itself: its fees, the trader's.
 const kShareKeepEnergy = 20000;
 
+// Concentration (focusPass, Dec 2026; focus.ts). A supporter sends the
+// focus energy once its surplus is this much (one send is ten ticks of its
+// terminal).
+const kFocusMinSend = 5000;
+// Energy a supporter's terminal keeps for its own fees and sales.
+const kFocusTermKeep = 10000;
+// Most surplus a supporter's hub creep stages in the terminal at a time.
+const kFocusFillMax = 50000;
+// What a room that is the home of a Startup, Xfer or XferStartup keeps on
+// top of Xfer's kHomeFloor (under which the fedexes stop) as a supporter.
+const kFocusHomeCushion = 25000;
+
 declare global {
     interface Memory {
         balance?: {
@@ -76,6 +91,10 @@ declare global {
             thorium?: string
             // The single mineral room of before 27 Oct 2026; deleted on sight.
             minerals?: string
+            // Energy concentration (focus.ts): the focus room and its
+            // supporters, rewritten each run; `concentrate` false turns it off.
+            focus?: FocusMem
+            concentrate?: boolean
         }
     }
 }
@@ -188,10 +207,10 @@ export class Balance extends Service {
     }
 
     // Largest amount, at most `amount`, that `term` can send to `dest` with
-    // the transfer fee paid from the same energy; the fee falls with the
-    // amount, so a few passes settle it.
-    affordable(term: StructureTerminal, amount: number, dest: string): number {
-        const energy = term.store.energy;
+    // the transfer fee paid from the same energy, `energy` of it at most
+    // (all the terminal holds by default); the fee falls with the amount,
+    // so a few passes settle it.
+    affordable(term: StructureTerminal, amount: number, dest: string, energy = term.store.energy): number {
         const cost = (n: number) => Game.market.calcTransactionCost(n, term.room.name, dest);
         for (let i = 0; i < 8 && amount >= TERMINAL_MIN_SEND && amount + cost(amount) > energy; i++) {
             amount = Math.min(amount, energy - cost(amount));
@@ -368,9 +387,132 @@ export class Balance extends Service {
                     : this.feedLabRoom(term, labTerms));
             if (went) sent.add(term.id);
         }
-        this.levelEnergy(terms, sent);
+        if (!this.focusPass(terms, sent)) this.levelEnergy(terms, sent);
         this.sharePass(sent);
         return "low";
+    }
+
+    // ---- concentration (Dec 2026, focus.ts)
+
+    // `concentrate = false` (console, persisted) turns the concentration
+    // off: the energy levelling runs as before and every Hub follows its
+    // own `coast`. null or true turns it back on.
+    get concentrate(): boolean | null {
+        return this.memory.concentrate !== false;
+    }
+
+    set concentrate(on: boolean | null) {
+        if (on === false) this.memory.concentrate = false;
+        else delete this.memory.concentrate;
+    }
+
+    // The focus among the listed terminals: the RCL6 room with the least
+    // controller progress left, else the RCL7 room with the least.
+    static pickFocus(terms: StructureTerminal[]): StructureTerminal | null {
+        for (const level of [6, 7]) {
+            const at = terms.filter(t => t.room.controller?.my && t.room.controller.level === level);
+            if (at.length) return _.min(at, t => t.room.controller!.progressTotal - t.room.controller!.progress);
+        }
+        return null;
+    }
+
+    // Energy a room holds in its storage and terminal (a supporter's stock).
+    static energy(room: Room): number {
+        return Balance.stock(room, RESOURCE_ENERGY);
+    }
+
+    // Storage energy per upgrader of the room's Hub: its `reserve`, else
+    // the stock kEnergyPer.
+    static perUpgrader(roomName: string): number {
+        const mem = Memory.missions[`Hub ${roomName}`] as { reserve?: number } | undefined;
+        return mem?.reserve || kEnergyPer;
+    }
+
+    // Energy a supporter keeps: its Hub's per-upgrader energy (its reserve),
+    // and Xfer's kHomeFloor plus a cushion while a Startup, Xfer or
+    // XferStartup takes its fedexes from it (they stop under the floor).
+    // A Startup with no home argument is homed at its nearest spawn room
+    // (Startup.homeName), which only the live service knows.
+    static supportKeep(roomName: string): number {
+        const homes = (Memory.scheduler?.services || []).some(s => {
+            const m = /^(Startup|Xfer|XferStartup) \S+(?: (\S+))?/.exec(s);
+            if (!m) return false;
+            const home = m[2] ?? (m[1] === "Startup" ? Service.getType<Service & { homeName?: string | null }>(s)?.homeName : null);
+            return home === roomName;
+        });
+        return Math.max(Balance.perUpgrader(roomName), homes ? kHomeFloor + kFocusHomeCushion : 0);
+    }
+
+    // The concentration: pick the focus, decide whether it is full and what
+    // each supporter (every other listed terminal the network joins to it)
+    // keeps, whether it coasts and what its terminal is filled to; then each
+    // supporter off cooldown that did not send this tick sends the focus its
+    // surplus, never past the focus's full mark. Writes Memory.balance.focus
+    // (focus.ts reads it for the Hubs); false, with the record dropped, when
+    // there is no focus or nobody to support it (the levelling runs then).
+    focusPass(terms: StructureTerminal[], sent: Set<string>): boolean {
+        const focus = this.concentrate ? Balance.pickFocus(terms) : null;
+        const supporters = focus ? terms.filter(t => t.id !== focus.id && terminalConnected(t.room.name, focus.room.name)) : [];
+        if (!focus || !supporters.length) {
+            delete this.memory.focus;
+            return false;
+        }
+        const name = focus.room.name;
+        const per = Balance.perUpgrader(name);
+        const full = per * kBankUpgraders;
+        const resume = full - per;
+        // The storage alone: what the Hub counts its upgraders from
+        // (Upgrader.want); the terminal's share is passing through.
+        let stock = focus.room.storage?.store.energy || 0;
+        const prev = this.memory.focus;
+        let paused = prev?.room === name ? prev.paused : false;
+        if (stock >= full) paused = true;
+        else if (stock < resume) paused = false;
+
+        const support: FocusMem["support"] = {};
+        for (const term of supporters) {
+            const room = term.room;
+            const keep = Balance.supportKeep(room.name);
+            const surplus = Balance.energy(room) - keep;
+            // An RCL8 supporter keeps its own `coast` (null): its
+            // controller takes 15 a tick whatever it holds.
+            const coast = (room.controller?.level || 0) >= 8 ? null : !paused || surplus < kSupportBank;
+            const fill = !paused && surplus >= kFocusMinSend ? kFocusTermKeep + Math.min(surplus, kFocusFillMax) : 0;
+            support[room.name] = { keep, surplus, coast, fill };
+            if (paused || surplus < kFocusMinSend || terminalBusy(term) || sent.has(term.id)) continue;
+            const want = Math.min(surplus, full - stock, focus.store.getFreeCapacity(RESOURCE_ENERGY) || 0);
+            if (want < kFocusMinSend) continue;
+            const n = this.affordable(term, want, name, term.store.energy - kFocusTermKeep);
+            if (n < kFocusMinSend) continue;
+            const err = term.send(RESOURCE_ENERGY, n, name, this.name);
+            if (err !== OK) {
+                debug.log(this.name, "send failed", err, n, room.name, "->", name, "(focus)");
+                continue;
+            }
+            debug.log(this.name, "sent", n, room.name, "->", name, `(focus: ${stock}/${full}, ${room.name} keeps ${keep})`);
+            sent.add(term.id);
+            useTerminal(term);
+            stock += n;
+            support[room.name].surplus -= n + Game.market.calcTransactionCost(n, room.name, name);
+        }
+        if (prev?.room !== name || prev.paused !== paused) {
+            debug.log(this.name, "focus", name, paused ? "full" : "taking energy", `${stock}/${full}`, "supporters", Object.keys(support).join(","));
+        }
+        this.memory.focus = { at: Game.time, room: name, stock, full, resume, paused, support };
+        return true;
+    }
+
+    // Console: the concentration, one line per room.
+    focus(): string {
+        const f = this.memory.focus;
+        if (!this.concentrate) return "concentration off (concentrate = false)";
+        if (!f) return "no focus (needs an RCL6 or RCL7 room and a supporter among the listed terminals)";
+        const lines = [`t${f.at} focus ${f.room} ${f.paused ? "FULL" : "taking"} energy ${f.stock}/${f.full} (takes again under ${f.resume})`];
+        for (const name in f.support) {
+            const s = f.support[name];
+            lines.push(`  ${name} keeps ${s.keep} surplus ${s.surplus} ${s.coast === null ? "own coast (RCL8)" : s.coast ? "coasting" : "upgrading itself"}${s.fill ? ` fill terminal to ${s.fill}` : ""}`);
+        }
+        return lines.join("\n");
     }
 
     // ---- the share pass (Nov 2026)
@@ -519,7 +661,9 @@ export class Balance extends Service {
             return `${name}:${decl.preset || "own"}`;
         });
         const last = _.last(this.memory.shared || []);
-        return super.status() + " terminals " + (levels.join(",") || "none") + ` thorium:${this.thoriumRoom} floor:${kBaseFloor}` +
+        const f = this.memory.focus;
+        const focus = !this.concentrate ? " focus:off" : f ? ` focus:${f.room}${f.paused ? "(full)" : ""} ${f.stock}/${f.full} support:${_.keys(f.support).join(",")}` : "";
+        return super.status() + " terminals " + (levels.join(",") || "none") + ` thorium:${this.thoriumRoom} floor:${kBaseFloor}` + focus +
             (shares.length ? ` share:${shares.join(",")}${last ? ` last:[${last}]` : ""}` : "");
     }
 }

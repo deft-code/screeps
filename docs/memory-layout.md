@@ -44,7 +44,7 @@ for a room with no plan too), units produced by product, and what the last
 
 ### `Memory.balance` (`ms.balance.ts`)
 
-`{ rooms: string[], thorium?: string, share?: { [room]: { preset?: "startup" | "standard", want?: { [res]: n }, give?: "all" | { except: res[] } | res[] } }, shared?: string[] }`:
+`{ rooms: string[], thorium?: string, share?: { [room]: { preset?: "startup" | "standard", want?: { [res]: n }, give?: "all" | { except: res[] } | res[] } }, shared?: string[], focus?: { at, room, stock, full, resume, paused, support: { [room]: { keep, surplus, coast: boolean | null, fill } } }, concentrate?: false }`:
 the rooms whose terminals the
 `Balance` service balances energy and minerals across (edited by
 `addRoom`/`removeRoom` on the service) and the room every terminal sends its
@@ -52,7 +52,7 @@ thorium to (`setThoriumRoom`; W25S7 when unset). The pre-27 Oct 2026
 `minerals` key (the single mineral room) is deleted on sight. `share`: the
 rooms opted in to the share pass and their declarations (13 Nov 2026;
 `share`/`unshare` on the service, Startup for its room and home); `shared`:
-the last 20 share sends, `"<tick> <from>-><to> ~<n> <res>"`.
+the last 20 share sends, `"<tick> <from>-><to> ~<n> <res>"`. `focus`: the energy concentration as `focusPass` last decided it (7 Dec 2026, `focus.ts`; rewritten every run, ignored by the Hubs once 50 ticks old); `concentrate: false` turns it off.
 
 ### `Memory.selloff` (`ms.selloff.ts`)
 

@@ -66,6 +66,54 @@ terminal (on cooldown or not) when the gap is 5k+, as before. Until 27 Oct
 2026 it waited for every terminal to be off cooldown, which the mineral
 traffic would now starve.
 
+## Energy concentration (7 Dec 2026)
+
+`focus.ts`, `Balance.focusPass`. Spreading energy over every room gets
+every room to its next RCL late; concentrating it gets one there early (an
+RCL7 room's factory, Season 12's score), and the total upgraded, which is
+GCL, is the same as long as the room receiving it can pour it into its
+controller. The risk is the opposite: supporters coasting while the focus
+banks what it cannot spend, so GCL falls. The rules below are built
+around that.
+
+- **Focus.** Among the listed terminals: the RCL6 room with the least
+  controller progress left, else the RCL7 room with the least. Never an
+  RCL8 room (15 a tick). No focus, or no other listed terminal the node
+  network joins to it, and the concentration is off for the tick
+  (`Memory.balance.focus` dropped, the levelling runs).
+- **Supporters.** Every other listed terminal joined to the focus
+  (`terminalConnected`). Each keeps its Hub's `reserve` (else kEnergyPer,
+  100k) in storage + terminal, and at least Xfer's kHomeFloor (50k) +
+  25k while a Startup, Xfer or XferStartup takes fedexes from its storage
+  (a Startup with no home argument asked for its `homeName`). Over that is
+  its surplus: from 5k up its hub creep fills the terminal to 10k + the
+  surplus (50k at most; `focusFill`, the same rung as the creep's
+  `fillTerminal`) and the terminal sends the focus the surplus, keeping 10k
+  for its own fees and sales, the transfer fee paid out of the rest, never
+  past the focus's full mark.
+- **Full.** The focus is full once its storage holds its Hub's
+  per-upgrader energy x kBankUpgraders (5): the most upgraders the Hub runs
+  on a `reserve`, so more energy pours no faster. The storage alone, as
+  `Upgrader.want` counts. Full, it takes nothing until its storage is one
+  upgrader's worth under the mark (hysteresis).
+- **Coasting.** The focus never coasts, whatever its own `coast` says. A
+  supporter below RCL8 coasts while the focus takes energy, and while the
+  focus is full until its own surplus reaches kSupportBank (100k): then it
+  upgrades its own controller with what it banked (a short pause costs
+  nothing, a long one would cost GCL). An RCL8 supporter keeps its own
+  `coast`. The Hub reads this through `focusCoast` over its `coast`; a
+  record older than 50 ticks (Balance not running) is ignored, and every
+  Hub is back on its own `coast`.
+- `concentrate = false` (persisted) turns it off; `focus()` prints the
+  focus, its storage against the full mark and each supporter's keep,
+  surplus, coasting and fill; `status()` and each Hub's `status()` show the
+  role.
+
+Watch GCL (`Game.gcl.progress`) per hour against the hours before: a fall
+means the focus is full with supporters coasting (it should not last past
+kSupportBank of their surplus), or the focus's spawn cannot lay its
+upgraders.
+
 ## The share pass (13 Nov 2026)
 
 Last in `run()`, over a second, independent set of terminals: the rooms

@@ -17,6 +17,7 @@ import { suppressMicro, suppressPup } from "suppress";
 import { RCL2Energy } from "constants";
 import { defaultRewalker, toXY } from "Rewalker";
 import * as debug from "debug";
+import { focusCoast, focusRole, kBankUpgraders } from "focus";
 
 // Ticks between "waiting" log lines while the room is not ours or has no spawn.
 const kLogPace = 100;
@@ -31,8 +32,6 @@ const kSrcBacklog = 1500;
 const kMaxHaulers = 3;
 // Capacity from which the srcers are full size (5 WORK), and that size.
 const kSrcerCap = 550;
-// Upgraders at most in a room run on a `reserve`.
-const kBankUpgraders = 5;
 // Worker load (lifetimes of work, workerPlan) under which a coasting room
 // lays no worker.
 const kCoastWork = 0.1;
@@ -459,7 +458,12 @@ export class Hub extends Mission {
         else this.memory.coast = n;
     }
 
+    // Balance's concentration (focus.ts) decides first for a room in it:
+    // the focus never coasts, a supporter as Balance says; `coast` applies
+    // to the rooms outside it.
     coasting(room: Room): boolean {
+        const auto = focusCoast(room.name);
+        if (auto !== null) return auto;
         const n = this.memory.coast;
         return n !== undefined && !!room.controller && room.controller.level >= n;
     }
@@ -570,7 +574,8 @@ export class Hub extends Mission {
         }
         const ctrls = room && room.meta.getSpots("ctrl").length > 1 ? ` ctrls:${this.nCtrls(room)}/${room.meta.getSpots("ctrl").length}` : "";
         const reserve = (this.memory.reserve !== undefined ? ` reserve:${this.memory.reserve}` : "")
-            + (this.memory.coast !== undefined ? ` coast:${this.memory.coast}${room && this.coasting(room) ? "(on)" : ""}` : "");
+            + (this.memory.coast !== undefined ? ` coast:${this.memory.coast}${room && this.coasting(room) ? "(on)" : ""}` : "")
+            + (focusRole(this.roomName) ? ` ${focusRole(this.roomName)}` : "");
         const asker = room ? upgraderAsker(room.name) : null;
         const upg = asker ? ` upgrader:[${asker}]` : "";
         const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}${upg}${this.workerStatus(room)}${Chemist.wantStatus(room)}` : "";
