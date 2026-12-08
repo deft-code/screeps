@@ -10,6 +10,7 @@ import { invaderGoal } from "roomhack";
 import * as routes from "routes";
 import * as debug from "debug";
 import "job.guard";
+import { ravenBody, ravenMax } from "job.raven";
 
 // RaidPolice <home>: one mobile guard force for every remote of a home room
 // (every live Farm, GrowFarm, Remote or ClaimedRemote whose home is <home>),
@@ -59,11 +60,16 @@ import "job.guard";
 // guards at once, and a scout when it has none. The guards' damage is sized to the need
 // (defense.needAt of the threat in sight; kInvaderNeed, one boosted
 // Invader, for a predicted raid), kMaxGuards at most, each the level the
-// remainder asks capped at what the home room builds. When the raid in sight
+// remainder asks capped at what the home room builds. The first is a guard
+// (it heals); what one guard leaves short is answered by ravens (job.raven.ts:
+// the guard without the HEAL, 200 energy per 10 damage), so a home whose
+// largest guard is small still answers an Invader: at 800 capacity a level
+// 1 guard (10) and a level 4 raven (40), where four level 1 guards could
+// not and nothing was laid (E5N8, Dec 2026). When the raid in sight
 // asks for more than the guards there deal, the missing guards are laid and
 // the ones there leave the room and wait at its border (memory.gather,
 // JobCreep.gatherHold) until the batch is whole; when kMaxGuards of the
-// largest level could not answer it, nothing is laid and they wait outside
+// largest level (one guard and ravens) could not answer it, nothing is laid and they wait outside
 // for 1,500 ticks (NPC Invaders die of age by then) or until the room is
 // clear. With no need,
 // unhatched guard eggs are dropped; living guards walk to the next target
@@ -86,8 +92,11 @@ const kWalkMargin = 25;
 // smallMelee: 80 x 0.75).
 const kInvaderNeed = 60;
 const kMaxGuards = 4;
-// No guard smaller than this is laid (a guard of 1 or 2 dies to one Invader).
+// No guard smaller than this is laid (a guard of 1 or 2 dies to one Invader)
+// where the home builds it, and no raven.
 const kMinGuard = 3;
+// The fighters: the guard and its backup.
+const kFighters = ["guard", "raven"];
 // A remainder under this share of the need is left alone (defense.ts kSlack).
 const kSlack = 0.2;
 // Ticks a target must be clear before the police move on.
@@ -317,26 +326,40 @@ export class RaidPolice extends Mission {
         return maxLevel(kGuardDef, _.max(pool.map(s => s.room.energyCapacityAvailable).concat(0)));
     }
 
-    // Ticks from laying a guard of `level` to it standing in the target with kSpare to spare.
+    // Ticks from laying a guard of `level` to it standing in the target
+    // with kSpare to spare; where that guard does not answer an Invader, the
+    // raven that follows it out of the same spawn is counted too.
     lead(level: number): number {
-        const parts = levelBody(kGuardDef, level).length;
+        let parts = levelBody(kGuardDef, level).length;
+        const short = kInvaderNeed * (1 - kSlack) / RANGED_ATTACK_POWER - level;
+        if (short > 0) parts += ravenBody(Math.min(this.ravenMax(), Math.max(kMinGuard, Math.ceil(short))), 0).length;
         const walk = routes.dist(this.home, this.roomName) * kTicksPerRoom + kWalkMargin;
         return parts * CREEP_SPAWN_TIME + walk + kSpare;
     }
 
-    // The guards: alive (spawned) with their damage a tick, and the
-    // unspawned ones (eggs, and hatches still in the spawn) at their size.
-    guards(): { ready: Creep[], readyDps: number, pendingDps: number, count: number } {
+    // The largest raven level they build.
+    ravenMax(): number {
+        const pool = spawnPool(_.values<StructureSpawn>(Game.spawns), this.home, { spawn: this.home });
+        return ravenMax(_.max(pool.map(s => s.room.energyCapacityAvailable).concat(0)));
+    }
+
+    // The guards and ravens: alive (spawned) with their damage a tick, and
+    // the unspawned ones (eggs, and hatches still in the spawn) at their
+    // size. `healers`: the guards among them, unspawned ones included.
+    guards(): { ready: Creep[], readyDps: number, pendingDps: number, count: number, healers: number } {
         const ready: Creep[] = [];
         let pendingDps = 0;
         let count = 0;
-        for (const g of [...this.roleCreeps("guard"), ...this.roleHatches("guard"), ...this.roleEggs("guard")]) {
+        let healers = 0;
+        for (const g of [...this.creeps, ...this.hatches, ...this.eggs]) {
+            if (!_.contains(kFighters, g.role)) continue;
             count++;
+            if (g.role === "guard") healers++;
             const c = g.c;
             if (c && !c.spawning) ready.push(c);
             else pendingDps += (g.memory?.size || 1) * RANGED_ATTACK_POWER;
         }
-        return { ready, readyDps: _.sum(ready, creepDps), pendingDps, count };
+        return { ready, readyDps: _.sum(ready, creepDps), pendingDps, count, healers };
     }
 
     hasScout(): boolean {
@@ -388,9 +411,13 @@ export class RaidPolice extends Mission {
         const g = this.guards();
         const short = need * (1 - kSlack) - g.readyDps - g.pendingDps;
         const gMax = this.guardMax();
+        const rMax = this.ravenMax();
+        // The first fighter is a guard, for its heal; the rest are ravens.
+        const raven = g.healers > 0;
         if (short > 0) {
             const slots = kMaxGuards - g.count;
-            if (gMax < 1 || slots * gMax * RANGED_ATTACK_POWER < short) {
+            const best = raven ? slots * rMax : slots > 0 ? gMax + (slots - 1) * rMax : 0;
+            if (gMax < 1 || best * RANGED_ATTACK_POWER < short) {
                 // Outmatched: nothing laid, the guards wait outside.
                 mem.hold = Game.time + CREEP_LIFE_TIME;
                 mem.gather = Game.time;
@@ -399,10 +426,11 @@ export class RaidPolice extends Mission {
                 return;
             }
             if (slots > 0 && (raid || this.hasScout())) {
-                const size = Math.min(gMax, Math.max(kMinGuard, Math.ceil(short / RANGED_ATTACK_POWER)));
-                const egg = this.layEgg("guard");
+                const role = raven ? "raven" : "guard";
+                const size = Math.min(raven ? rMax : gMax, Math.max(kMinGuard, Math.ceil(short / RANGED_ATTACK_POWER)));
+                const egg = this.layEgg(role);
                 Memory.creeps[egg.name].size = size;
-                debug.log(this.name, "guard", egg.name, "size", size, "for", target, "need", Math.round(need),
+                debug.log(this.name, role, egg.name, "size", size, "for", target, "need", Math.round(need),
                     "have", Math.round(g.readyDps + g.pendingDps), raid ? "(raid)" : "(predicted)");
             }
         }
@@ -411,14 +439,14 @@ export class RaidPolice extends Mission {
         if (raid && room && g.readyDps < need * (1 - kSlack) && g.pendingDps > 0) mem.gather = Game.time;
     }
 
-    // No need: drop the unhatched guard eggs (a predicted raid that moved
-    // away). The scout egg stays; it is cheap.
+    // No need: drop the unhatched guard and raven eggs (a predicted raid
+    // that moved away). The scout egg stays; it is cheap.
     noNeed() {
         const mem = this.memory;
-        const drop = mem.eggs.filter(n => /^guard\d+$/.test(n) && !Game.creeps[n]);
+        const drop = mem.eggs.filter(n => /^(guard|raven)\d+$/.test(n) && !Game.creeps[n]);
         if (!drop.length) return;
         debug.log(this.name, "no need: dropping", drop.join(","));
-        this.purgeEggs(_.uniq(mem.eggs.map(n => /^([a-z]+)\d+$/.exec(n)?.[1] || "")).filter(r => r !== "guard"));
+        this.purgeEggs(_.uniq(mem.eggs.map(n => /^([a-z]+)\d+$/.exec(n)?.[1] || "")).filter(r => !_.contains(kFighters, r)));
     }
 
     status(): string {

@@ -648,6 +648,7 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          │                                                 Guard.after's opportunistic pass; potshots() leaves Source Keepers out, the staging room being a keeper room);
          │                                                 in attack mode Guard.decide with hold() at range 3 of the mission flag in the target room instead of the room centre
          │   └─ Mini @register             (job.mini.ts)   Guard on the fixed 'mini' body [RANGED_ATTACK, MOVE, MOVE, HEAL], still via "close"
+         │   └─ Raven @register            (job.raven.ts)  Guard with no HEAL, RaidPolice's backup: memory.size RANGED_ATTACK + MOVE pairs, TOUGH from spare capacity; heals nobody, retreats to the mission's healer in the room, else home
          │   └─ Toxic @register            (job.toxic.ts)  bait-and-trap skirmisher on the 'mini' body via "close", spawned by Once, or by Swipe for a guarded route
          │                                                 room (the egg's memory.troom names the room to fight in, targetRoom; else the mission's); mode machine in
          │                                                 memory.tmode: travel (start) -> bait (hold range 5 from the nearest hostile, idleFlee when
@@ -760,10 +761,16 @@ predictions the police answer armed creeps only.
   (vision, and the decoy Remote no longer lays while policed).
 
 Guards are `Guard` eggs with `memory.size` (sized spawn from home), the
-remainder's level, 3 at least and the home's largest at most, 4 guards at
-most. With the raid in sight and the ready guards short of the need while
+remainder's level, 3 at least and the home's largest at most. Only the
+first fighter is a guard (it heals): what it leaves short is answered by
+`Raven` eggs (`job.raven.ts`, the guard's logic on a body with no HEAL: a
+level is one RANGED_ATTACK and one MOVE, 200 energy, with TOUGH from what
+the room's capacity has left), sized the same way, 4 fighters at most. A
+home of 800 capacity so answers one Invader with a level 1 guard and a
+level 4 raven (50 damage a tick for 1,360 energy), where four level 1
+guards (40) did not and nothing was laid. With the raid in sight and the ready guards short of the need while
 more are coming they leave and wait at the border (`memory.gather`,
-`JobCreep.gatherHold`); when 4 of the largest could not answer, nothing is
+`JobCreep.gatherHold`); when one guard and three ravens of the largest could not answer, nothing is
 laid and they wait outside for 1500 ticks or until the room is clear
 (`memory.hold`). Without a need
 the unhatched guard eggs go; living guards walk on to the next target and
