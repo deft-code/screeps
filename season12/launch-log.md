@@ -122,6 +122,7 @@ once every ~30 ticks, and what was changed. A tick was about 2.2 s.
 | 180933 | The range-3 controller walk (99b1015, `taskMoveRoom`) pushed on the user's word and live. `GrowFarm E5N9 E5N8 E5N8` and `Farm E4N8 E5N8 E5N8` rescheduled (their first eggs, farmer0 and farmer2, laid at once) and `Startup E5N8 E6N7` back to `pioneers = 2` (pioneer0 laid at Port) |
 | 181121 | On the user's word `Startup E5N8 E6N7` evolved into `Startup E5N8 E8N8`, so E5N8's pioneers and fedexes now come from Cave. `lean` and `pioneers = 2` were set again by hand because evolve carries no subclass memory. The living fedex5, guard2 and pioneer0 moved with it. Route E8N9 > E7N9 > E6N9 > E5N9, Cave storage 113k |
 | 188805 | On the user's word the controller wall ring came down. Meta `ctrlwall_E5N8` deleted and saved, and its three walls at 6,22 7,22 8,22 destroyed by hand (about 8k hits each; deleting the meta leaves the walls standing). Ramparts of ours now stand on those three tiles and keep claim creeps off them (761-1,241 hits; an unarmed infestor cannot break them) |
+| 188840 | On the user's word `Farm E4N8 E5N8 E5N8` evolved into `Remote E4N8 E5N8 E5N8` (E5N8 at 800 capacity). It planned 4 metas over E4N8 and E5N8 and laid harvester7 at once; the living farmer1 and farmer4 carry on under it. `GrowFarm E5N9` had already evolved itself into `Remote E5N9 E5N8 E5N8` at 800 capacity |
 
 E5N7's controller has one standable tile beside it, so its reservers are
 laid 500 ticks apart (`reserveHoldPace`) and never overlap: with one CLAIM
