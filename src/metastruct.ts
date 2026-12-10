@@ -2781,7 +2781,12 @@ class Meta_reactor extends MetaStructure {
 const kCtrlContainerLevel: PlanLevel = 2;
 // The ctrl link is planned at RCL5 (kLinkLevels) and the meta outranks
 // every other link holder (kCtrlPriority), so it is the first link built.
-// The container is retired at this level, then decays unrepaired.
+// The container was retired at that level until 10 Dec 2026; it is now kept
+// through RCL7 and retired at RCL8 (kCtrlContainerRetire), then decays
+// unrepaired: a room pushing its controller at RCL6 and 7 (Balance's focus,
+// five upgraders) spends more than one link delivers, and the container is
+// the buffer the ctrlhauler fills beside it.
+const kCtrlContainerRetire = 8;
 
 @registerMeta
 class Meta_ctrl extends MetaStructure {
@@ -2792,13 +2797,13 @@ class Meta_ctrl extends MetaStructure {
 
     // Link and container retirement levels.
     relevelLinks(dry: boolean): string[] {
-        const to = kLinkLevels.ctrl;
-        const out = relevelStructs(this, STRUCTURE_LINK, to, dry);
+        const out = relevelStructs(this, STRUCTURE_LINK, kLinkLevels.ctrl, dry);
+        const to = kCtrlContainerRetire;
         const spot = this.myspot;
         const at = spot ? this.mem.retire?.[spot] : undefined;
-        if (at !== undefined && at !== Number(to)) {
+        if (at !== undefined && at !== to) {
             out.push(`${this.name} container retired at RCL${at}->RCL${to}`);
-            if (!dry) addMemRetire(this.mem, spot, Number(to));
+            if (!dry) addMemRetire(this.mem, spot, to);
         }
         return out;
     }
@@ -2849,7 +2854,7 @@ class Meta_ctrl extends MetaStructure {
         const level = kLinkLevels.ctrl;
         mem.priority = kCtrlPriority;
         addMemStruct(mem, STRUCTURE_LINK, level, link);
-        Meta_ctrl.addContainer(mem, true, level);
+        Meta_ctrl.addContainer(mem, true);
         return new this(mem, man);
     }
 
@@ -2889,14 +2894,15 @@ class Meta_ctrl extends MetaStructure {
     }
 
     // Upgrader buffer under the ctrl creep (container mode 'sink': haulers fill
-    // it). Built from RCL kCtrlContainerLevel, retired once the link can be
-    // built (not when `retire` is false: the RED no-link plan keeps it);
+    // it). Built from RCL kCtrlContainerLevel, retired at RCL8
+    // (kCtrlContainerRetire; not when `retire` is false: the RED no-link
+    // plan keeps it);
     // being a container it then decays rather than being destroyed.
     // Replaces role.ctrl.js structAtSpot.
-    static addContainer(mem: MetaMem, retire = true, level: PlanLevel = kLinkLevels.ctrl) {
+    static addContainer(mem: MetaMem, retire = true) {
         const xy = mem.points[calcRole(mem.name)];
         addMemStruct(mem, STRUCTURE_CONTAINER, kCtrlContainerLevel, xy);
-        if (retire) addMemRetire(mem, xy, Number(level));
+        if (retire) addMemRetire(mem, xy, kCtrlContainerRetire);
     }
 
     // The link follows kLinkLevels (moved from RCL5 to RCL6 in Sept 2026,
@@ -2906,7 +2912,7 @@ class Meta_ctrl extends MetaStructure {
         let changed = false;
         const level = kLinkLevels.ctrl;
         if (!this.mem.structs[STRUCTURE_CONTAINER] && this.mem.points[calcRole(this.name)] !== undefined) {
-            Meta_ctrl.addContainer(this.mem, true, level);
+            Meta_ctrl.addContainer(this.mem, true);
             changed = true;
         }
         if (this.relevelLinks(false).length) changed = true;

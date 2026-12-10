@@ -53,6 +53,11 @@ function live(): FocusMem | null {
     return f;
 }
 
+// The room energy is concentrated on now, or null.
+export function focusRoom(): string | null {
+    return live()?.room || null;
+}
+
 // Whether the room coasts under the concentration: false for the focus,
 // the supporter's flag for a supporter, null for a room outside it (its
 // Hub's own `coast` applies).

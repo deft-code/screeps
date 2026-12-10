@@ -192,6 +192,106 @@ Steps 2 and 3 alternate by design: 2 eats OH, 3 refills it to 2000.
 `Memory.labplan[room].idle` marks an idle choice; `status()` shows the rung
 in the reason, e.g. `labs:XZHO2 (idle: catalyzing ZHO2)`.
 
+## LabCentral: one planner for every lab room (9 Dec 2026)
+
+`labcentral.ts`, the `LabCentral` service. A `LabPlan` sees one room's
+stock; this sees all of it, gives each lab room one task toward one goal
+product, and has the share pass bring each room what its task eats. The
+case it was built on: E6N7 (Season 12) held 1062 GO and 136 KO from loot,
+70k H, no O and no G; E8N8 held only L; each had three labs. The upgrade
+boost GH2O is G + H + O + H, so the GO and KO are split
+(`reverseReaction`, docs/room-and-structures.md, Labs), GH and OH made,
+then GH2O, which goes to the room Balance concentrates energy on.
+
+- **Lab rooms**: ours, an active terminal, three labs or more, no boost
+  pad config. Stock is terminal + storage + labs + our creeps' loads, per
+  room and pooled over every owned room.
+- **Candidates, every 50 ticks, in priority order.** (1) Splits, most
+  pooled stock first: a compound outside the goal's chain, not catalyzed,
+  with a reagent that is in the part of the chain we can feed (`useful`) and pooled under 5000 (GO and KO
+  qualify through O and G; ZH and UH do not, H is plentiful);
+  `split(res, true / false)` overrides the rule either way. (2) The goal,
+  when both inputs are pooled at 100. (3) The chain's other reactions
+  with inputs pooled at 100, the product held least of first (the slower
+  reaction on a tie: OH before GH), so the two halves of the goal grow
+  together. A reaction a room already runs stays a candidate down to 5 of
+  each input.
+- **Assignment.** The first N candidates (N = lab rooms) are wanted. A
+  room whose task is among them keeps it; a room whose task is still a
+  candidate and under 500 ticks old keeps it too; the rest are handed out
+  in priority order to the free room holding the most of the task's
+  inputs. No task twice. A room left without one goes back to its own
+  `LabPlan` when one is scheduled (`LabPlan` stands back from a room with
+  a fresh task, `centralTask`, and chooses anew when it is gone), else its
+  labs are cleared.
+- **The focus's own `coast` is cleared.** `focusPass` deletes the focus
+  room's Hub `coast` setting: the focus never coasts, but with the focus
+  record over 50 ticks stale the Hub fell back to its own `coast` and
+  could lay an RCL2-sized ctrl for a whole life.
+- **Fallback boost (10 Dec 2026).** A Hub's `ctrlBoosts` list is a
+  preference order: `['GH2O', 'GH']` lets the focus room's ctrl take GH
+  when the room holds no (or less) GH2O. GH is also GH2O's input, so a
+  fallback is offered only while it is spare (`labplan.ts` `boostSpare`):
+  no room's labs and no LabCentral task, running or pending, eat it, and
+  the better boost's other input (OH) is neither pooled at 100 nor being
+  made. While it is spare the focus room's share declaration wants 2000
+  of it. The ctrl picks the first boost covering its whole body, else the
+  one covering the most parts (`Ctrl.labBoost`).
+- **Pending tasks (10 Dec 2026).** A room handed a new task whose inputs
+  are not in its own stores yet (under 100 of one) keeps its labs on the
+  old task while that can still run, and holds the new one as `pend`: the
+  share declaration wants both tasks' inputs, and the labs switch at the
+  first planning pass that finds the new inputs there. Before, the labs
+  were turned at once and stood empty until the terminals delivered
+  (`labLoads()`: Port's reacting labs 21% of a window on `nostock`). With
+  that and a chemist kept for the whole run (`Chemist.work`), laid 150
+  ticks ahead at spawn priority 3, Port's full windows went from 49% busy
+  to 86-89% and Cave's lab from 50% to 100%.
+- **Sharing.** Each lab room gets a share declaration tagged `by:
+  'LabCentral'` (one made by hand or by a `Startup` is left alone): it
+  wants 2000 of each input of its task, the focus room (`focusRoom()`)
+  wants all of the goal, and every lab room gives whatever else it holds
+  of the resources in play (the chain, the split compounds, their
+  reagents). The share pass does the sends: at most one a terminal a
+  cooldown, 100 at least, a want 10% short at least (200 for a task
+  input), from what stands in the terminal. What a room wants it is also
+  fed (`ShareDecl.feed`, 10 Dec 2026): a remnant under 100 in another
+  terminal is sent too, from 5 up, whatever the shortfall. The share pass
+  was built for surplus that use draws down; a lab task needs the last of
+  a scarce input in one room (50 OH in Cave's terminal held Port's GH2O
+  task for a day), so the engine's lack of a real minimum send is used. A
+  stock of 100 or more still moves by the old rule, so a plentiful input
+  is not dribbled out.
+- **Using it.** The goal boost is taken by the focus room's ctrl only,
+  and only where its Hub was told so: `getService('Hub
+  E6N7').ctrlBoosts = 'GH2O'` (a list in order of preference too; kept
+  per Hub, used only while the room is the focus and at RCL7 or under).
+  `Ctrl.labBoost`: once in a life, with over 1000 ticks to live, when the
+  room holds 30 (one part) of an allowed boost it claims a lab
+  (`requestBoost`; the Chemist fills it, and a lab already planned for
+  that compound is the one claimed), works on until the lab holds its
+  whole body's worth or all the room has, then takes what there is, one
+  boosted WORK included. No upgrader takes it.
+- **Console.** `goal = 'GH2O'` (null: no tasks), `split(res, true |
+  false | null)`, `hold = true`, `replan()`, `status()` (focus, candidates,
+  each room's task with its inputs on hand, pooled stock of what is in
+  play).
+
+`LabPlan` itself splits only on the console's word: `split('GO', 500)`
+ahead of its demands and plan, `split(null)` to cancel; a compound split
+in the last 3000 ticks is not made forward again by that room's plan or
+idle ladder.
+
+Lab time for the first run (one output lab a room at RCL6): split 1062 GO
+2100 ticks, GH 2100, OH 4200, GH2O 3200; 11,600 lab-ticks over two rooms.
+
+Open points:
+
+- One goal at a time, and no quota: it runs until the inputs are gone.
+- Only compounds one split away from a wanted reagent are split.
+- A claimed boost lab at RCL6 is the room's one outer lab: the reaction
+  there stops for the minute the ctrl takes to boost.
+
 ## Decisions taken
 
 - The single "mineral room" (`setMineralRoom`, `Memory.balance.minerals`)

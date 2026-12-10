@@ -51,6 +51,13 @@ Ways to L sooner, to check on day one:
 - push E5N7 with everything `Startup` has (`fedexes`, `pioneers`, an
   operator later): it is next door and has two sources.
 
+Splitting what we hold (9 Dec 2026): `LabCentral` (docs/balance-design.md)
+plans the lab rooms together. First run: E6N7 splits its looted GO into G
+and O, E8N8 the KO, then the two make GH, OH and GH2O for the controller of
+the energy focus room (`getService('Hub E6N7').ctrlBoosts = 'GH2O'`).
+`getService('LabPlan E6N7').split('ZH')` splits a compound by hand in a
+room LabCentral holds no task for.
+
 ## Lab time
 
 A reaction makes 5 units a cooldown in each output lab. Cooldowns

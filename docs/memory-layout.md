@@ -30,6 +30,23 @@ products other missions asked this room's labs for (`labDemand`; `by` the
 asking mission, `until` the tick it lapses unless asked again), which stand
 ahead of the plan; written for a room with no `LabPlan` too, where nothing
 reads it. Survives resets; the service's `kill()` leaves it.
+Splits (9 Dec 2026, reverse reactions): `reverse?: true` while `current` is
+being split rather than made, `split?: { keep }` the stock it stops at,
+`force?: { res, keep }` the console split waiting or running, `splitAt?:
+{ [res]: tick }` when each compound was last split (not made forward again
+for 3000 ticks), `yielded?: true` while LabCentral holds the room's labs.
+
+### `Memory.labcentral` (`labcentral.ts`)
+
+`{ tasks?: { [room]: { res, reverse?, since, at, why } }, goal?: resource |
+null, splits?: { [res]: boolean }, hold?: true }`: each lab room's task (`at`
+the last tick LabCentral confirmed it; `LabPlan` obeys it for 200 ticks),
+the goal product (absent = GH2O, null = none), the console's split
+overrides, the hold switch. `Memory.missions['Hub <room>'].ctrlboosts`: the
+lab boosts that Hub's ctrl may take while the room is the focus; a ctrl's
+`lbwait` / `lbdone` in its creep memory are that boost's wait and its
+once-a-life mark. `Memory.balance.share[room].by = 'LabCentral'` marks the
+declarations it writes, and `feed` lists the wanted resources the room is fed (remnants under 100 are sent too, from 5 up).
 
 ### `Memory.factoryplan` (`factoryplan.ts`)
 
@@ -138,6 +155,10 @@ Legacy team eggs used `{ team: flagName, egg: { team, body, laid, spawn, priorit
 and are no longer created; `Mission.hatchEggs` treats any `nest !== "egg"` as
 a stuck egg and resets it.
 
+### `Memory.labload[room]` (`labload.ts`)
+
+Lab telemetry. `epoch` (floor(Game.time / 500) of the live window), `n` the live window and `old` the last five closed ones, oldest first. A window is `{ r: { <reason>: lab-ticks }, m: { <product>: units }, nochem: lab-ticks }`: `r` counts one per reacting (outer) lab per tick by what it did (`busy` = reacted or cooling down; the idle reasons are listed in the file header), `m` the units reacted (`-GO` = GO split), `nochem` the lab-ticks that waited on a chemist with none in the room. Read it with `labLoads()`.
+
 ### `Memory.spawns[name]` (`spawnload.ts`)
 Spawn telemetry, integers only. `{ epoch, skip?, busy: Series, born: Series }`
 with `Series = { n, old: number[], ema? }`. `epoch` = `floor(Game.time / 500)`
@@ -155,7 +176,7 @@ delete by hand: it restarts from empty.
 | `intel` | `intel.ts` | yes | `{ last, enabled?, owner?: [userIdx, rcl], core?: [lvl, expire], power?: [xy, amount, expire, hits?], deposit?: [xy, cooldown, expire], src?: xy[], ctrl?: xy, min?: xy, thor?: [xy, amount], center?: xy, portal? }` (`src`/`ctrl`/`min` written once on first sight, `thor` rewritten every visit and deleted when the thorium is gone, `owner` deleted when the controller is neither owned nor reserved; `RoomIntel.srcPos`/`ctrlPos`/`minPos`/`thorPos`/`thorAmount` read them; the keeper tiles that were `sk` here until Oct 2026 live in `Memory.Rewalker`; `center` is the room centre from `findRoomCenter` over `src` and `ctrl`, computed and cached on the first `RoomIntel.centerXY`/`centerPos` read, never expires, `recenter()` redoes it) |
 | `meta` | `metastruct.ts` | yes | `{ name?: string, metas: MetaMem[], traffic?: TrafficPlanMem, keep?, drop?, roadkeep?, roaddrop?: xy[], rampart?, constructedWall?: {xy: MAXHITS} }`; `name` is the genesis flag's name (stamped by every `runGenesis` pass) and names the room's spawns; `MetaMem.retire?: {xy: rcl}` retires a tile from that RCL; `MetaMem.traffic?: [{src, dest, range?, rcl, swamp?, swampCost?}]` are stored traffic entries (`rroad_*`; `src: -1` is the room's traffic origin); `traffic` is the manager's road plan, a `MetaMem` named `traffic` with `structs.road` by level plus `sig` (input hash, `""` = replan pending), `at` (tick) and `fail?: string[]`; see [metastruct.md](metastruct.md) |
 | `links` | `struct.link.ts` | yes | `{ [xy]: { mode: "^"|"+"|"-"|"="|"x" } }` (old entries may still say `"src"`/`"sink"`) |
-| `labs` | `struct.lab.ts`, `labplan.ts`, `optboost.ts` | yes | `{ current?: resource, order?: labId[], managed?: true (a LabPlan chooses here, or the room has a boost pad config; autoReactAll stays off), [labId]: { note, planType?, boost?, boostTime? } }` |
+| `labs` | `struct.lab.ts`, `labplan.ts`, `optboost.ts` | yes | `{ current?: resource, reverse?: true (the labs run `current`'s plan backwards: the outer labs split it into the central ones, 9 Dec 2026), order?: labId[], managed?: true (a LabPlan chooses here, or the room has a boost pad config; autoReactAll stays off), [labId]: { note, planType?, boost?, boostTime? } }` |
 | `armedAt` | `strat.ts` `legacyInit` (read by `defense.ts`) | yes | tick an armed creep that is no keeper was last in sight in the room; never cleared |
 | `upgraderAsk` | `job.upgrader.ts` (written by `Startup`, read by `Hub`) | yes | `{ by: mission name, until: tick }`: a mission's ask for at least one upgrader in the room whatever its storage holds (14 Nov 2026); lapses at `until` (50 ticks after the last ask), withdrawn by the asker's wind-down |
 | `optboost` | `optboost.ts` (written by `Startup`'s `boost`) | yes | `{ res, roles: string[], n?: { boosted? } }`: the room's boost pad config (13 Nov 2026): the boost, the job roles that take it (a `ctrl` only while its Hub asks too), the boosts taken. Absent = no pad behaviour anywhere in the room |

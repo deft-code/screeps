@@ -17,7 +17,8 @@ import { suppressMicro, suppressPup } from "suppress";
 import { RCL2Energy } from "constants";
 import { defaultRewalker, toXY } from "Rewalker";
 import * as debug from "debug";
-import { focusCoast, focusRole, kBankUpgraders } from "focus";
+import { boostSpare } from "labplan";
+import { focusCoast, focusRole, focusRoom, kBankUpgraders } from "focus";
 
 // Ticks between "waiting" log lines while the room is not ours or has no spawn.
 const kLogPace = 100;
@@ -105,6 +106,8 @@ interface HubMemory extends MissionMemory {
     reserve?: number
     // RCL from which the room coasts (coast = n).
     coast?: number
+    // Lab boosts its ctrl may take while the room is the focus (ctrlBoosts).
+    ctrlboosts?: MineralBoostConstant[]
     // role (asrc/bsrc) -> Rewalker-costed walk from the nearest spawn.
     srcDist?: { [role: string]: SrcDist }
 }
@@ -220,7 +223,11 @@ export class Hub extends Mission {
             this.nJobs(Upgrader, nUp);
         }
         this.nJobs(CtrlHauler, this.nCtrlHaulers());
-        this.nJobs(Chemist, Chemist.want(room));
+        // 1.1: the next chemist is laid 150 ticks before this one dies, and
+        // its egg goes ahead of the remote crews (Chemist.priority): laid at
+        // the death at priority 0 it waited behind Port's SK crews while the
+        // labs stood (labload.ts, 10 Dec 2026: 37% of a window).
+        this.nJobs(Chemist, Chemist.want(room) * 1.1);
         this.nJobs(Hubminer, Hubminer.want(room));
         this.nJobs(Hubminecart, Hubminecart.want(room));
         this.nJobs(Shovel, Shovel.want(room));
@@ -529,6 +536,33 @@ export class Hub extends Mission {
         return !!room.controller && room.controller.level <= 7;
     }
 
+    // `ctrlBoosts = 'GH2O'` (console, persisted; a list in order of
+    // preference too; null clears): the boosts this room's ctrl may take
+    // from the room's labs (job.ctrl.ts labBoost), which it does only
+    // while the room is the one Balance concentrates energy on (focus.ts)
+    // and at RCL7 or under. Off by default: no ctrl takes a lab boost
+    // unasked. Set it on every room that may become the focus; only the
+    // focus uses it, and LabCentral sends the goal boost there.
+    get ctrlBoosts(): MineralBoostConstant[] | MineralBoostConstant | null {
+        return this.memory.ctrlboosts || null;
+    }
+
+    set ctrlBoosts(list: MineralBoostConstant[] | MineralBoostConstant | null) {
+        const all = (list ? (Array.isArray(list) ? list : [list]) : []).filter(r => !!(BOOSTS.work as any)[r]?.upgradeController);
+        if (all.length) this.memory.ctrlboosts = all;
+        else delete this.memory.ctrlboosts;
+    }
+
+    // The lab boosts a Ctrl of this mission may take now, best first.
+    ctrlLabBoosts(room: Room): MineralBoostConstant[] {
+        const list = this.memory.ctrlboosts;
+        if (!list || !room.controller || room.controller.level > 7 || focusRoom() !== room.name) return [];
+        // A fallback (GH behind GH2O) only while the labs make nothing of
+        // it (labplan.ts boostSpare): no reaction or LabCentral task eats
+        // it, and the better boost it goes into cannot be made right now.
+        return list.filter((r, i) => i === 0 || boostSpare(r, list.slice(0, i)));
+    }
+
     // A room with no storage yet (below RCL4) has nowhere to bank what its
     // miners and farmers bring in beyond the pool: one upgrader, and one
     // more per kYoungStock energy standing in its containers and piles, up
@@ -575,7 +609,8 @@ export class Hub extends Mission {
         const ctrls = room && room.meta.getSpots("ctrl").length > 1 ? ` ctrls:${this.nCtrls(room)}/${room.meta.getSpots("ctrl").length}` : "";
         const reserve = (this.memory.reserve !== undefined ? ` reserve:${this.memory.reserve}` : "")
             + (this.memory.coast !== undefined ? ` coast:${this.memory.coast}${room && this.coasting(room) ? "(on)" : ""}` : "")
-            + (focusRole(this.roomName) ? ` ${focusRole(this.roomName)}` : "");
+            + (focusRole(this.roomName) ? ` ${focusRole(this.roomName)}` : "")
+            + (this.memory.ctrlboosts ? ` ctrlBoosts:${this.memory.ctrlboosts.join(",")}${room && this.ctrlLabBoosts(room).length ? "(on)" : ""}` : "");
         const asker = room ? upgraderAsker(room.name) : null;
         const upg = asker ? ` upgrader:[${asker}]` : "";
         const haul = room ? ` dropped:${this.droppedEnergy(room)} haulers:${this.nHaulers(room)}${ctrls}${reserve}${upg}${this.workerStatus(room)}${Chemist.wantStatus(room)}` : "";

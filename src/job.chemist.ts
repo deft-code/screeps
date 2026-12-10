@@ -49,8 +49,8 @@ function nonEnergy(store: StoreDefinition): ResourceConstant | undefined {
 
 // Lab tender, the job-layer port of role.chemist.js. One per Hub room with a
 // terminal and a lab while it has work there (Chemist.want, Chemist.work:
-// a boost claim, a lab to drain or reap, a reaction whose inputs are
-// stocked, ghodium for the nuker, strays worth a trip, a startup room's
+// a boost claim, a lab to drain or reap, a reaction whose inputs the room
+// holds (running or not), ghodium for the nuker, strays worth a trip, a startup room's
 // terminal energy; held 300 ticks after the last). What each lab should hold is decided
 // elsewhere: lab.planType, with mineralFill()/mineralDrain() as the
 // thresholds (struct.lab.js). Empty-handed, the first of:
@@ -73,12 +73,19 @@ function nonEnergy(store: StoreDefinition): ResourceConstant | undefined {
 //      would have kept 4000 from the terminal, and from the room that asked
 //      for it, for 8000 ticks
 //
+// A reverse reaction (LabPlan's split, labs.reverse) needs nothing of its
+// own: lab.isOutput turns the labs round, so 2 fills the outer labs with
+// the compound, and 1 and 7 empty the two central labs of its reagents.
+//
 // then wait within range 3 of the terminal. With something in hand it goes to
 // whatever wants it (lab, nuker) and otherwise back into the terminal, storage
 // when that is full; a gathered load (memory.stray) goes the other way round,
 // storage first. One resource per trip, except when gathering.
 @register
 export class Chemist extends JobRole {
+    // Ahead of the remote and SK crews (0 to 2) that share the spawns: a
+    // 750-energy creep, and every lab of the room waits on it.
+    priority = 3;
     // How many Hub should keep: one while there is work a chemist would do
     // (Chemist.work), held kWantHold ticks after the last work seen, else
     // none. nJobs at 0 lays nothing; an egg already laid still hatches and a
@@ -119,14 +126,20 @@ export class Chemist extends JobRole {
         if (_.any(labs, l => !!l.boost)) return "boost";
         if (_.any(labs, l => l.mineralType && l.mineralDrain())) return "drain";
         const cur = room.memory.labs?.current as ResourceConstant | undefined;
-        if (_.any(labs, l => !l.boost && cur && l.planType === cur && l.mineralType === cur && (l.mineralAmount || 0) >= kHarvest)) return "reap";
+        if (_.any(labs, l => l.isOutput && l.mineralType === l.planType && (l.mineralAmount || 0) >= kHarvest)) return "reap";
         if (cur) {
-            // The input labs: planned, not the product.
-            const inputs = labs.filter(l => l.planType && l.planType !== cur);
+            // The input labs: planned, not collecting (forward the reagent
+            // labs, in reverse the compound's; struct.lab.ts isOutput).
+            const inputs = labs.filter(l => l.planType && !l.boost && !l.isOutput);
             const have = (res: ResourceConstant) => stock(res) +
                 _.sum(inputs, l => l.mineralType === res ? l.mineralAmount || 0 : 0);
+            // While the reaction can run a chemist stays (10 Dec 2026), not
+            // only while a lab wants a load: laid at the next need, it came
+            // off the spawn queue hundreds of ticks into every changeover
+            // (labload.ts: E8N8's lab stood 37% of a window with no
+            // chemist in the room).
             const runs = inputs.length > 0 && _.every(inputs, l => have(l.planType!) >= LAB_REACTION_AMOUNT);
-            if (runs && _.any(inputs, l => l.mineralFill() && stock(l.planType!) >= LAB_REACTION_AMOUNT)) return "react";
+            if (runs) return "react";
         }
         const nuker = _.first(room.findStructs(STRUCTURE_NUKER)) as StructureNuker | undefined;
         if (nuker && nuker.store.getFreeCapacity(RESOURCE_GHODIUM) > 0 && stock(RESOURCE_GHODIUM) > 0) return "nuker";
@@ -267,10 +280,10 @@ export class Chemist extends JobRole {
         return "wait";
     }
 
-    // A reaction lab holding the room's current product.
+    // A lab holding what the room's reaction makes: the product going
+    // forward, a reagent of a split (struct.lab.ts isOutput).
     isProduct(lab: StructureLab): boolean {
-        const cur = this.mission.room?.memory.labs?.current;
-        return !!cur && !lab.boost && lab.planType === cur && lab.mineralType === cur;
+        return lab.isOutput && !!lab.mineralType && lab.mineralType === lab.planType;
     }
 
     // The lab to harvest: the one already picked while it holds anything,

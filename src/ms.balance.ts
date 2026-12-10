@@ -53,6 +53,14 @@ export interface ShareDecl {
     preset?: string
     want?: { [res: string]: number }
     give?: "all" | { except: string[] } | string[]
+    // Who wrote it, when not the console (LabCentral rewrites its own).
+    by?: string
+    // Wanted resources the room is fed (LabCentral: the inputs of its lab
+    // task, the goal boost of the focus room): any shortfall counts and a
+    // lot of kFeedMin is worth a send, so the other terminals empty
+    // themselves of it down to the last reaction's worth instead of
+    // sitting on a remnant under TERMINAL_MIN_SEND.
+    feed?: string[]
 }
 
 // Sends kept for status().
@@ -64,6 +72,9 @@ const kShareLog = 20;
 const kShareMinFrac = 0.1;
 // Energy a giving terminal keeps for itself: its fees, the trader's.
 const kShareKeepEnergy = 20000;
+// The smallest lot sent to a room that is fed the resource (ShareDecl.feed):
+// one reaction's worth.
+const kFeedMin = 5;
 
 // Concentration (focusPass, Dec 2026; focus.ts). A supporter sends the
 // focus energy once its surplus is this much (one send is ten ticks of its
@@ -229,18 +240,18 @@ export class Balance extends Service {
     // under TERMINAL_MIN_SEND behind (that remainder could never ship by
     // itself): the lot goes instead when it fits and the fee covers it,
     // else the terminal holds until it can. True when it went.
-    ship(term: StructureTerminal, res: ResourceConstant, amount: number, dest: StructureTerminal, why: string): boolean {
+    ship(term: StructureTerminal, res: ResourceConstant, amount: number, dest: StructureTerminal, why: string, min: number = TERMINAL_MIN_SEND): boolean {
         const have = term.store[res] || 0;
         const to = dest.room.name;
         if (this.cutOff(term, to, why)) return false;
         const room = dest.store.getFreeCapacity(res) || 0;
         const fee = (n: number) => Game.market.calcTransactionCost(n, term.room.name, to);
         amount = Math.min(amount, have, room);
-        if (amount < have && have - amount < TERMINAL_MIN_SEND && have <= room && fee(have) <= term.store.energy) amount = have;
+        if (amount < have && have - amount < min && have <= room && fee(have) <= term.store.energy) amount = have;
         const cost = fee(amount);
         if (cost > term.store.energy) amount = Math.floor(amount * term.store.energy / cost);
-        if (amount < TERMINAL_MIN_SEND) return false;
-        if (amount < have && have - amount < TERMINAL_MIN_SEND) {
+        if (amount < min) return false;
+        if (amount < have && have - amount < min) {
             if (Game.time % kLogPace === 0) debug.log(this.name, term.room.name, "holds", have, res, "until it can send all of it", `(${why})`);
             return false;
         }
@@ -498,6 +509,16 @@ export class Balance extends Service {
         if (prev?.room !== name || prev.paused !== paused) {
             debug.log(this.name, "focus", name, paused ? "full" : "taking energy", `${stock}/${full}`, "supporters", Object.keys(support).join(","));
         }
+        // The focus room's own `coast` (Hub, console) is dropped for good:
+        // the focus never coasts, but with this record stale (50 ticks,
+        // focus.ts) the Hub fell back to it and could lay an RCL2-sized
+        // ctrl for a whole life (E8N8 kept coast = 6 from before it was
+        // the focus, 10 Dec 2026).
+        const hub = Memory.missions[`Hub ${name}`] as { coast?: number } | undefined;
+        if (hub && hub.coast !== undefined) {
+            debug.log(this.name, "focus", name, "cleared its Hub's coast", hub.coast);
+            delete hub.coast;
+        }
         this.memory.focus = { at: Game.time, room: name, stock, full, resume, paused, support };
         return true;
     }
@@ -542,27 +563,39 @@ export class Balance extends Service {
             if (terminalBusy(term) || sent.has(term.id)) continue;
             const mine = decls.get(term.id)!;
             for (const res of Object.keys(term.store) as ResourceConstant[]) {
-                if ((term.store[res] || 0) < TERMINAL_MIN_SEND || !mine.gives(res)) continue;
+                const held = term.store[res] || 0;
+                if (held < kFeedMin || !mine.gives(res)) continue;
                 const surplus = padStock(term.room, res) - (mine.want[res] || 0);
-                if (surplus < TERMINAL_MIN_SEND) continue;
+                if (surplus < kFeedMin) continue;
                 let best: StructureTerminal | null = null;
                 let deficit = 0;
+                let min = TERMINAL_MIN_SEND;
                 for (const other of terms) {
                     if (other.id === term.id) continue;
-                    const want = decls.get(other.id)!.want[res];
+                    const decl = decls.get(other.id)!;
+                    const want = decl.want[res];
                     if (!want) continue;
                     const short = want - padStock(other.room, res);
-                    // Worth a send (kShareMinFrac), and the most short wins.
-                    if (short < Math.max(TERMINAL_MIN_SEND, kShareMinFrac * want)) continue;
+                    // Worth a send (kShareMinFrac) from a terminal lot of
+                    // TERMINAL_MIN_SEND; a fed room (ShareDecl.feed) also
+                    // takes a remnant under that, from kFeedMin up (a big
+                    // stock is not dribbled out 5 at a time). The most
+                    // short wins.
+                    const normal = held >= TERMINAL_MIN_SEND && surplus >= TERMINAL_MIN_SEND &&
+                        short >= Math.max(TERMINAL_MIN_SEND, kShareMinFrac * want);
+                    const remnant = decl.feeds(res) && Math.min(held, surplus) < TERMINAL_MIN_SEND && short >= kFeedMin;
+                    if (!normal && !remnant) continue;
+                    const least = normal ? TERMINAL_MIN_SEND : kFeedMin;
                     if (short > deficit) {
                         deficit = short;
                         best = other;
+                        min = least;
                     }
                 }
                 if (!best) continue;
                 const amount = Math.min(deficit, surplus);
                 const why = `share ${res}: ${best.room.name} short ${deficit}, ${term.room.name} spare ${surplus}`;
-                if (this.shareSend(term, res, amount, best, why)) {
+                if (this.shareSend(term, res, amount, best, why, min)) {
                     sent.add(term.id);
                     break;
                 }
@@ -570,7 +603,7 @@ export class Balance extends Service {
         }
     }
 
-    shareSend(term: StructureTerminal, res: ResourceConstant, amount: number, dest: StructureTerminal, why: string): boolean {
+    shareSend(term: StructureTerminal, res: ResourceConstant, amount: number, dest: StructureTerminal, why: string, min: number = TERMINAL_MIN_SEND): boolean {
         if (this.cutOff(term, dest.room.name, why)) return false;
         let went = false;
         if (res === RESOURCE_ENERGY) {
@@ -588,7 +621,7 @@ export class Balance extends Service {
             went = true;
         } else {
             const before = term.store[res] || 0;
-            went = this.ship(term, res, amount, dest, why);
+            went = this.ship(term, res, amount, dest, why, min);
             amount = Math.min(amount, before);
         }
         if (went) {
@@ -671,6 +704,7 @@ export class Balance extends Service {
 interface ResolvedShare {
     want: { [res: string]: number }
     gives: (res: string) => boolean
+    feeds: (res: string) => boolean
     desc: string
 }
 
@@ -710,7 +744,9 @@ function resolveShareNow(decl: ShareDecl): ResolvedShare {
     const g = give;
     const gives = (res: string) => g === "all" ? true : Array.isArray(g) ? _.contains(g, res) : !_.contains(g.except, res);
     const desc = g === "all" ? "all over its want" : Array.isArray(g) ? g.join(",") : `all but ${g.except.join(",")}`;
-    return { want, gives, desc };
+    const feed = decl.feed || [];
+    const feeds = (res: string) => _.contains(feed, res);
+    return { want, gives, feeds, desc: desc + (feed.length ? `; fed ${feed.join(",")}` : "") };
 }
 
 function balanceMem(): NonNullable<Memory["balance"]> {

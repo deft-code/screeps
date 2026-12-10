@@ -10,8 +10,17 @@ declare global {
     interface CreepMemory {
         // Ctrl: index of the ctrl spot it holds (Ctrl.spot).
         ctrlspot?: number
+        // Ctrl.labBoost: the tick it first wanted a lab boost; and that it
+        // has had its boost, or given up, for this life.
+        lbwait?: number
+        lbdone?: boolean
     }
 }
+
+// Ctrl.labBoost: a lab boost only with more than this many ticks to live,
+// and the wait for the lab to hold it before giving up.
+const kLabBoostTTL = 1000;
+const kLabBoostWait = 500;
 
 // Room energy at which a ctrl may spawn even if the room holds more.
 const kFullEnough = 5000;
@@ -98,6 +107,66 @@ export class Ctrl extends JobCreep {
         return buildBody(possible, eggMem, { maxRCL }) as [StructureSpawn | null, BodyPartConstant[]];
     }
 
+    // A boost from the room's labs, where the mission allows one
+    // (Hub.ctrlBoosts: the focus room only; 9 Dec 2026). Once in a life,
+    // with over kLabBoostTTL ticks to live and no boost on it: the first
+    // allowed boost the room holds 30 of (one part's worth) gets a lab
+    // claimed (room.requestBoost, the Chemist fills it); the creep works on
+    // until the lab holds a part's worth and either its whole body's or
+    // all the room has, then walks over and takes what there is, one
+    // boosted WORK if that is all. Given up for this life when the lab is
+    // not ready within kLabBoostWait ticks (the claim holds a lab off the
+    // room's reaction meanwhile). True while it walks or boosts.
+    labBoost(): boolean {
+        const c = this.c;
+        const mem = this.memory;
+        if (mem.lbdone) return false;
+        const list = (this.mission as Mission & { ctrlLabBoosts?(room: Room): MineralBoostConstant[] }).ctrlLabBoosts?.(c.room) || [];
+        if (!list.length) return false;
+        if (_.any(c.body, p => !!p.boost)) return false;
+        if (mem.lbwait === undefined && (c.ticksToLive || 0) <= kLabBoostTTL) return false;
+        const room = c.room;
+        const depots = _.filter([room.terminal, room.storage], s => s && s.my) as (StructureTerminal | StructureStorage)[];
+        const labs = room.findStructs(STRUCTURE_LAB) as StructureLab[];
+        const banked = (res: ResourceConstant) => _.sum(depots, d => d.store[res] || 0);
+        const inLabs = (res: ResourceConstant) => _.sum(labs, l => l.mineralType === res ? l.store[res] || 0 : 0);
+        // The first allowed boost the room holds a whole body's worth of,
+        // else the one that covers the most parts (the earlier on a tie):
+        // 60 GH2O does not keep a 16-WORK ctrl off 480 GH.
+        const parts = (r: ResourceConstant) => Math.min(c.getActiveBodyparts(WORK), Math.floor((banked(r) + inLabs(r)) / LAB_BOOST_MINERAL));
+        const most = _.max(list.map(parts));
+        const res = most >= 1 ? _.find(list, r => parts(r) === most) : undefined;
+        if (!res) {
+            delete mem.lbwait;
+            return false;
+        }
+        // The wait runs only with a chemist alive to fill the lab.
+        if (mem.lbwait === undefined || !room.find(FIND_MY_CREEPS, { filter: x => /^chemist\d+$/.test(x.name) }).length) mem.lbwait = Game.time;
+        if (Game.time - mem.lbwait > kLabBoostWait) {
+            this.log("no", res, "in a lab after", kLabBoostWait, "ticks, no boost this life");
+            mem.lbdone = true;
+            delete mem.lbwait;
+            return false;
+        }
+        const lab = room.requestBoost(res);
+        if (!lab || lab.mineralType !== res) return false;
+        const work = c.getActiveBodyparts(WORK);
+        const n = Math.min(work, Math.floor((lab.store[res] || 0) / LAB_BOOST_MINERAL), Math.floor(lab.store.energy / LAB_BOOST_ENERGY));
+        // Wait for a full body's worth while the Chemist has more to bring.
+        if (n < 1 || (n < work && banked(res) >= LAB_BOOST_MINERAL)) return false;
+        if (!this.pos.isNearTo(lab)) {
+            this.moveTarget(lab, 1);
+            return true;
+        }
+        const err = lab.boostCreep(c, n);
+        this.log("boost", res, "at", lab, err === OK ? `on ${n} of ${work} WORK` : `failed ${err}`);
+        if (err === OK) {
+            mem.lbdone = true;
+            delete mem.lbwait;
+        }
+        return true;
+    }
+
     // Energy one full-power upgrade uses this tick.
     get power(): number {
         const c = this.c;
@@ -117,6 +186,7 @@ export class Ctrl extends JobCreep {
         // mission asks for it too (Hub.ctrlBoost).
         const take = !!(this.mission as Mission & { ctrlBoost?(room: Room): boolean }).ctrlBoost?.(c.room);
         if (optBoost(this, this.role, take)) return "wait";
+        if (this.labBoost()) return "wait";
         const spot = this.spot();
         if (spot) {
             if (!this.pos.isEqualTo(spot)) {

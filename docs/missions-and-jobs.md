@@ -75,6 +75,19 @@ Process                      run(): Priority; kill()           (process.ts)
      │                                            left alone), produce() off cooldown when the factory holds the step's components (and the effect, for a leveled
      │                                            step). orders() for the shovel: load (10 batches), low (2 batches), out (off-chain leftovers; the finished target
      │                                            from 50). Leveled targets only under a fresh factoryOperator note. status(), mineralFloor.
+     ├─ LabPlan      @register  (labplan.ts)      "LabPlan <room>"; plain Service, no creeps; the labs' product chooser (docs/room-and-structures.md, Labs; docs/balance-design.md).
+     │                                            Every 100 ticks: a console split first (split(res, keep): a reverse reaction down to keep, 9 Dec 2026; split(null)
+     │                                            cancels), then the first plan entry (labDemand demands, then the console plan or the market plan's default) under quota
+     │                                            with a makeable step, then the idle ladder. setLabs(res, reverse); runLabs splits in the outer labs, the Chemist fills
+     │                                            them with the compound and drains the central ones (lab.isOutput). Stands back from a room LabCentral holds a task for
+     │                                            (centralTask) and chooses anew after.
+     ├─ LabCentral   @register  (labcentral.ts)   "LabCentral"; plain Service, no creeps (docs/balance-design.md, 9 Dec 2026). Every 50 ticks: pooled stock of every owned
+     │                                            room; candidates toward `goal` (default GH2O): splits of off-chain compounds holding a chain reagent pooled under 5000,
+     │                                            the goal at 100 of each input, the chain's other reactions least-held first; one task a lab room (kept while wanted or
+     │                                            under 500 ticks old, else to the room holding most of its inputs), applied with terminal.setLabs(res, reverse). Writes
+     │                                            the lab rooms' share declarations (by: 'LabCentral'): 2000 of each task input, all of the goal for the focus room, the
+     │                                            rest in play given. The focus room's Ctrl takes the boost where its Hub has ctrlBoosts set (Ctrl.labBoost). goal,
+     │                                            split(res, on), hold, replan(), status().
      └─ Mission (abstract)   owns eggs/hatch/creeps lists in Memory.missions[name]
          ├─ GlobalRespawn    @register  (ms.globalrespawn.ts)  ACTIVE
          ├─ Bulldoze         @register  (ms.bulldoze.ts)       "Bulldoze <target> [home]"; args[2] is home and spawn room (every dozer hatches there; none: the target room and distance-picked spawns);
@@ -499,7 +512,7 @@ MyCreep                      wrapper object per creep *name* (mycreep.ts); not a
          ├─ Hub     @register              (job.hub.ts)    needs storage + meta 'hub' spot
          ├─ Hauler  @register  priority 9  (job.hauler.ts) energy = min(2500, ecap/2)
          ├─ CtrlHauler @register priority -1 (job.ctrlhauler.ts) storage -> Meta_ctrl container shuttle; body 'hauler' (<= 1500 energy, local);
-         │                                                 want(mission) = 1 only while storage energy >= 100k, the ctrl container exists, is not retired (its meta's retire level, the ctrl link's, with that link built) and is empty,
+         │                                                 want(mission) = 1 only while storage energy >= 100k, the ctrl container exists, is not retired (its meta's retire level, RCL8, with the ctrl link built) and is empty,
          │                                                 and the mission's ctrl creep is empty (else 0); with the container gone or retired a living one hands its load back to the storage and recycles; after() idleNom
          ├─ Spawnminer @register           (job.spawnminer.ts) the WORK/CARRY miner of a Meta_spawnsrc (metaboot.ts), no MOVE: the meta's spawn hatches it onto the meta's spot (spawnDirections) beside the source, the spawn, the tower and the meta's extensions;
          │                                                 body by energy (2W 2C at 300, 5W 1C at 550, 6W 4C from 800); renews itself at the spawn; fills spawn, extensions, tower (one transfer a tick); harvests, the overflow landing in the container under it; builds that container and our sites beside it;
@@ -950,11 +963,13 @@ scheduleService('Once Toxic W25S5 3')  // optional args[3]=count: that many cree
 scheduleService('Xfer W27S4 W29S4')    // args[1]=room to fill, args[2]=room to take energy from (home), optional args[3]=fedexes (default 2); getService(...).takeitall = true drains the storage to 0
 scheduleService('XferStartup W24S7 W26S8')   // same arguments; lays fedexes only while W24S7's storage holds less energy than W26S8's (nothing without a storage there), winds down once W24S7 has a terminal
 scheduleService('Always Mini W28S4')   // args[1]=job class, args[2]=room; one creep per lifetime for good (optional args[3]=per lifetime); windDown() stops it
-scheduleService('Selloff W3N4')      // args[1]=room; sells the terminal's non-energy stock (random order) into buy orders, one deal per cooldown, skipping orders that pay less per unit than the shipping energy is worth (transfer rate x energy buy-order price); under 25k terminal energy keeps one 10k energy buy order 1cr over the best foreign bid (Memory.selloff[room].bid); kills itself on shardSeason (no market) Buys or bids for no energy at all while the room's storage holds 100k+ energy (kStorageRich, Nov 2026): the terminal is the hub creep's to fill then, and a sale short of shipping energy waits (logged every 100 ticks); status() shows `storage:rich`.
+scheduleService('LabPlan E6N7')      // args[1]=room; the labs' product chooser; getService('LabPlan E6N7').split('GO', 500) splits GO down to 500 first (split(null) cancels)
+scheduleService('LabCentral')        // no args; one lab task a room toward goal (default 'GH2O') from the pooled stock, and the share declarations that feed it; needs Balance; Hub's ctrlBoosts = 'GH2O' lets the focus room's ctrl use it
 scheduleService('Trader')            // no args; market trader: paper fills per band variant (vg15, vg10) in Memory.trader.sim; getService('Trader').live('vg15', 1.2e9) deals that variant for real (floor halts it; resume(); live(null) stops); traderReport(), traderReport('live', 25), traderWatch(), reset(); rules via stockRules()/stockRule(); the pricer's suspects()/blacklist() apply
 scheduleService('Furiosa')           // power creep Furiosa; picks a home power spawn room into Memory.furiosa.home
 scheduleService('McDuck')            // power creep McDuck (PowerCreepService); a McDuck flag pins the home, an operate_McDuck flag runs the operate quest in its room
 scheduleService('FactoryPlan W3N4')  // args[1]=room; the factory's product chooser, orders for the Hub's shovel
+scheduleService('LabPlan E6N7')      // args[1]=room; the labs' product chooser; getService('LabPlan E6N7').split('GO', 500) splits GO down to 500 first (split(null) cancels), .splits = false forbids the automatic splits
 scheduleService('Balance'); getService('Balance').addRooms('W26S8', 'W25S7')  // no args; rooms via addRoom/addRooms/removeRoom (Memory.balance.rooms); thorium to W25S7 (setThoriumRoom), RCL<8 minerals to the nearest RCL8 room, base minerals to a 10k floor among RCL8 rooms, then the fullest terminal sends half the energy gap to the emptiest when the gap is >= 5k (not while a concentration focus stands: focus(), concentrate = false); stocks() for the base minerals per RCL8 room
 ```
 

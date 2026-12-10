@@ -26,7 +26,7 @@ export class CtrlHauler extends JobRole {
     priority = -1;
 
     // The container on the ctrl spot, or null. A container its meta retired
-    // (Meta_ctrl, at the ctrl link's level) counts as none once the ctrl
+    // (Meta_ctrl, at RCL8) counts as none once the ctrl
     // link stands: it decays unrepaired and the link feeds the spot, so
     // nothing is hauled to it. Until the link is built (a site, or a
     // room whose source links took the slots first) it is

@@ -1,6 +1,7 @@
 import * as lib from 'lib';
 import * as k from 'constants';
 import { extender } from 'roomobj';
+import { noteLab, noteMade, labStock, LabWhy } from 'labload';
 
 // Lab bookkeeping of the 2017 base: a lab's plan (what it should hold) and
 // boost claim live in the room's `labs` memory by lab id; orderedLabs sorts
@@ -8,6 +9,17 @@ import { extender } from 'roomobj';
 // autoReactAll picks the room's reaction from mineralPlan (a room a LabPlan
 // service manages is skipped); runLabs runs the reactions and draws the
 // labels.
+//
+// Reverse reactions (9 Dec 2026): with `labs.reverse` set (setLabs(res,
+// true), LabPlan's split) the plan layout is the same, the two central labs
+// planned for res's two reagents and the rest for res, but the flow runs
+// the other way: the outer labs hold the compound and each
+// `reverseReaction(lab1, lab2)` takes 5 of it out (one cooldown of
+// REACTION_TIME[res] on the outer lab, none on the two) and puts 5 of each
+// reagent into the central labs. `isOutput` says which labs collect: the
+// product labs going forward, the reagent labs in reverse; mineralFill and
+// mineralDrain and the Chemist read it, so the Chemist fills the outer labs
+// with the compound and drains the central ones.
 
 // What the room keeps for one lab (Memory.rooms[x].labs[id]).
 interface LabMem {
@@ -22,9 +34,11 @@ declare global {
     // planType, boost, mineralFill and mineralDrain: types.d.ts
     mineralFree: number
     memory: LabMem
+    // The lab collects what the room's reaction makes (file header).
+    readonly isOutput: boolean
   }
   interface StructureTerminal {
-    setLabs(resource: ResourceConstant): void
+    setLabs(resource: ResourceConstant, reverse?: boolean): void
     autoReact(mineral: ResourceConstant): ResourceConstant
     autoReactAll(override?: boolean): void
   }
@@ -44,7 +58,7 @@ class LabExtra extends StructureLab {
     if (this.boost) {
       return this.mineralAmount < 1800
     }
-    if (this.planType === this.room.memory.labs!.current) {
+    if (this.isOutput) {
       return false
     }
     return this.mineralAmount < 400
@@ -55,10 +69,20 @@ class LabExtra extends StructureLab {
     if (this.boost) {
       return this.mineralAmount > 2400
     }
-    if (this.planType === this.room.memory.labs!.current) {
+    if (this.isOutput) {
       return this.mineralAmount >= 500
     }
     return this.mineralAmount >= 900
+  }
+
+  // Forward, the labs planned for the room's product; in reverse
+  // (labs.reverse), the labs planned for anything else, the reagents. A
+  // boost claim is neither.
+  get isOutput(): boolean {
+    const labmem = this.room.memory.labs
+    const plan = this.planType
+    if (!labmem || !plan || this.boost) return false
+    return labmem.reverse ? plan !== labmem.current : plan === labmem.current
   }
 
   get boost(): ResourceConstant | null {
@@ -111,14 +135,19 @@ class LabExtra extends StructureLab {
 
 @extender
 class LabTerminalExtra extends StructureTerminal {
-  setLabs(resource: ResourceConstant) {
+  // Plan the labs for `resource`: the two central labs for its inputs, the
+  // rest for it. `reverse` runs it the other way (file header): the same
+  // plan, the outer labs split it into the central ones.
+  setLabs(resource: ResourceConstant, reverse = false) {
     const labmem = this.room.memory.labs!
-    if (labmem.current === resource) {
+    if (labmem.current === resource && !!labmem.reverse === reverse) {
       this.room.log('skip set', resource)
       return
     }
 
     labmem.current = resource
+    if (reverse) labmem.reverse = true
+    else delete labmem.reverse
 
     const labs = this.room.orderedLabs()
 
@@ -214,6 +243,7 @@ class LabRoomExtra extends Room {
       }
       labs.sort((a, b) => v.get(a.id)! - v.get(b.id)!)
       delete labmem.current
+      delete labmem.reverse
       labmem.order = labs.map(l => l.id)
     }
     return _.map(labmem.order!, id => Game.structures[id] as StructureLab)
@@ -319,6 +349,11 @@ export function runLabs(room: Room) {
     }
   }
 
+  if (labmem.reverse) {
+    reverseLabs(room, labs)
+    return
+  }
+
   // What the two input labs make as they stand. An output lab reacts only
   // when that is its plan (14 Nov 2026): after a switch the input labs hold
   // the last reaction's minerals until the Chemist has been round, and an
@@ -330,24 +365,130 @@ export function runLabs(room: Room) {
   const made = ina && inb ? (REACTIONS as { [a: string]: { [b: string]: string } })[ina]?.[inb] : undefined
 
   let reactions = 0
+  let stop = false
   for (let i = 2; i < labs.length; i++) {
     const lab = labs[i]
-    if (lab.cooldown) continue
+    if (lab.boost) { noteLab(room, 'boost'); continue }
+    if (lab.cooldown) { noteLab(room, 'busy'); continue }
     const plan = lab.planType
-    if (!plan || plan !== made) continue
-    // A managed room's LabPlan idles the labs itself once a product is at
-    // quota; the 10k ceiling is for autoReactAll rooms (27 Oct 2026: the
-    // cap held W25S7's outputs idle at 10300 XLHO2 under a 20k quota).
-    if (!labmem.managed && plan && (room.terminal?.store[plan] || 0) > 10000) continue
-    if (!lab.mineralType && plan !== labmem.current) continue
-    if (lab.mineralType && plan !== lab.mineralType) continue
+    const why = forwardIdle(room, labs, lab, made)
+    if (why) { noteLab(room, why); continue }
+    // One or two reactions a tick (below): the rest could, and wait.
+    if (stop) { noteLab(room, 'stagger'); continue }
     const err = lab.runReaction(labs[0], labs[1])
     if (err !== OK) {
       room.dlog(lib.errStr(err), 'lab', i, labs[0].mineralType, '+', labs[1].mineralType, '=', lab.mineralType)
+      noteLab(room, 'err')
     } else {
+      noteLab(room, 'busy')
+      noteMade(room, plan!, LAB_REACTION_AMOUNT)
       reactions++
-      if (reactions > 1) break
-      if ((REACTION_TIME as { [res: string]: number })[plan!] >= 10) break;
+      if (reactions > 1) stop = true
+      if ((REACTION_TIME as { [res: string]: number })[plan!] >= 10) stop = true
     }
+  }
+}
+
+// Why a central lab cannot feed a reaction (labload.ts's reasons), or null.
+function inputIdle(room: Room, labs: StructureLab[]): LabWhy | null {
+  for (const l of [labs[0], labs[1]]) {
+    if (!l || !l.planType) return 'noplan'
+    if (l.mineralType && l.mineralType !== l.planType) return 'inwrong'
+    if ((l.mineralAmount || 0) < LAB_REACTION_AMOUNT) {
+      return labStock(room, l.planType) >= LAB_REACTION_AMOUNT ? 'haul' : 'nostock'
+    }
+  }
+  return null
+}
+
+// Why the outer lab `lab`, off cooldown, does not react this tick
+// (labload.ts's reasons), or null when it can. `made` is what the two
+// central labs make as they stand.
+function forwardIdle(room: Room, labs: StructureLab[], lab: StructureLab, made: string | undefined): LabWhy | null {
+  const labmem = room.memory.labs!
+  const plan = lab.planType
+  if (!labmem.current || !plan) return 'noplan'
+  if (lab.mineralType && plan !== lab.mineralType) return 'drain'
+  // An output lab reacts only when what the central labs make is its plan
+  // (runLabs).
+  if (plan !== made) return inputIdle(room, labs) || 'noplan'
+  // A managed room's LabPlan idles the labs itself once a product is at
+  // quota; the 10k ceiling is for autoReactAll rooms (27 Oct 2026: the
+  // cap held W25S7's outputs idle at 10300 XLHO2 under a 20k quota).
+  if (!labmem.managed && (room.terminal?.store[plan] || 0) > 10000) return 'cap'
+  if (!lab.mineralType && plan !== labmem.current) return 'noplan'
+  if (lab.mineralFree < LAB_REACTION_AMOUNT) return 'full'
+  return null
+}
+
+// The [a, b] pairs REACTIONS turns into `compound`, in the order the
+// engine's utils.getReactionVariants lists them (the same walk of the same
+// table: both orders of each pair, REACTIONS' key order).
+const variantMemo = new Map<string, [string, string][]>()
+function reactionVariants(compound: string): [string, string][] {
+  let out = variantMemo.get(compound)
+  if (out) return out
+  out = []
+  const table = REACTIONS as unknown as { [a: string]: { [b: string]: string } }
+  for (const a in table) {
+    for (const b in table[a]) {
+      if (table[a][b] === compound) out.push([a, b])
+    }
+  }
+  variantMemo.set(compound, out)
+  return out
+}
+
+// The two reagent labs in the argument order of reverseReaction that puts
+// each lab's planned reagent into it. The engine gives lab1 the first
+// variant's v[0] that what the two labs hold allows (an empty lab allows
+// anything), so with both labs empty the order decides where each reagent
+// lands. Null when no order does it (a lab holds something else, or is
+// not planned for a reagent).
+export function reverseOrder(a: StructureLab, b: StructureLab, compound: string): [StructureLab, StructureLab] | null {
+  const vs = reactionVariants(compound)
+  for (const [l1, l2] of [[a, b], [b, a]]) {
+    const v = _.find(vs, v => (!l1.mineralType || l1.mineralType === v[0]) && (!l2.mineralType || l2.mineralType === v[1]))
+    if (v && v[0] === l1.planType && v[1] === l2.planType) return [l1, l2]
+  }
+  return null
+}
+
+// runLabs in reverse (file header): every outer lab holding the compound,
+// off cooldown, splits 5 into the two central labs while both have room;
+// two a tick at most, one for a compound of 10+ ticks, as forward.
+function reverseLabs(room: Room, labs: StructureLab[]) {
+  const cur = room.memory.labs!.current as ResourceConstant | undefined
+  if (!cur || labs.length < 3) return
+  // A central lab still holding the last reaction's mineral (no pair): the
+  // Chemist drains it (mineralDrain) before anything is split.
+  const pair = reverseOrder(labs[0], labs[1], cur)
+  let splits = 0
+  let stop = false
+  for (let i = 2; i < labs.length; i++) {
+    const lab = labs[i]
+    if (lab.boost) { noteLab(room, 'boost'); continue }
+    if (lab.cooldown) { noteLab(room, 'busy'); continue }
+    if (lab.planType !== cur) { noteLab(room, 'noplan'); continue }
+    if (lab.mineralType && lab.mineralType !== cur) { noteLab(room, 'drain'); continue }
+    if ((lab.mineralAmount || 0) < LAB_REACTION_AMOUNT) {
+      noteLab(room, labStock(room, cur) >= LAB_REACTION_AMOUNT ? 'haul' : 'nostock')
+      continue
+    }
+    if (!pair) { noteLab(room, 'inwrong'); continue }
+    const add = LAB_REACTION_AMOUNT * (splits + 1)
+    if (_.any(pair, l => (l.mineralAmount || 0) + add > l.mineralCapacity)) { noteLab(room, 'full'); continue }
+    if (stop) { noteLab(room, 'stagger'); continue }
+    const err = lab.reverseReaction(pair[0], pair[1])
+    if (err !== OK) {
+      room.dlog(lib.errStr(err), 'lab', i, 'split', cur, 'into', pair[0].mineralType, pair[1].mineralType)
+      noteLab(room, 'err')
+      continue
+    }
+    noteLab(room, 'busy')
+    noteMade(room, '-' + cur, LAB_REACTION_AMOUNT)
+    splits++
+    if (splits > 1) stop = true
+    if ((REACTION_TIME as { [res: string]: number })[cur] >= 10) stop = true
   }
 }

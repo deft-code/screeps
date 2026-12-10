@@ -80,6 +80,9 @@ global.statusServices = () => liveServices().map(svc => svc.toString());
 // Spawn telemetry table (spawnload.ts): load short/long and creeps per 1500
 // ticks short/long, for everything, each room and each spawn.
 global.spawnLoads = () => require('spawnload').report();
+// Lab telemetry table (labload.ts): per room the reacting labs' load, why
+// they idled and what they made, per 500-tick window; labLoads(true) = totals only.
+global.labLoads = (brief?: boolean) => require('labload').report(brief);
 // Boot layouts (metaboot.ts): the genesis, dumper, spawnsrc and bsrc flags
 // of a new room, and extension fields and the boost pad placed by flee;
 // placeBestExtn picks the field (extna/b/c) with the shortest flee less its radius.
@@ -160,6 +163,7 @@ import 'ms.coreminer';
 import 'ms.bait';
 import 'ms.raidpolice';
 import 'labplan';
+import 'labcentral';
 import 'factoryplan';
 import "service.flag";
 

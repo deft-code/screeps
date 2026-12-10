@@ -149,6 +149,31 @@ makes that lab's plan (14 Nov 2026): after a switch they hold the last
 reaction's minerals until the Chemist has been round, and an emptied output
 lab kept making 5 of the old product for the Chemist to drain, one lab a
 trip, until an input ran dry (1300 ticks in W3N4).
+Reverse reactions (9 Dec 2026). `setLabs(res, true)` writes the same plan
+(central labs: the two reagents; the rest: `res`) and sets
+`Memory.rooms[x].labs.reverse`; `runLabs` then calls `reverseLabs` instead
+of reacting: every outer lab holding `res`, off cooldown, calls
+`reverseReaction(lab1, lab2)` on the two central labs while both have room,
+two a tick at most (one for a compound of 10+ ticks). What the engine does
+(game/structures.js, processor/intents/labs/reverse-reaction.js): the
+calling lab loses `LAB_REACTION_AMOUNT` (5, more under PWR_OPERATE_LAB on
+the calling lab) of its compound and takes a cooldown of
+`REACTION_TIME[compound]`; lab1 and lab2 gain 5 each of the two reagents
+and take no cooldown; all three within range 2, lab1 and lab2 empty or
+holding the right reagent with room for 5; any compound in `REACTIONS` is
+accepted, a base mineral is `ERR_INVALID_ARGS`. Which reagent lands in
+which lab follows the first reaction variant the labs' contents allow
+(`utils.getReactionVariants`, both orders of the pair in `REACTIONS`' key
+order), so with both labs empty the argument order decides: `reverseOrder`
+walks the same table and picks the order that puts each lab's `planType`
+into it. `lab.isOutput` is the direction-aware "this lab collects": the
+product labs going forward, the reagent labs in reverse (a boost claim is
+neither). `mineralFill()`/`mineralDrain()` and the Chemist read it, so in
+reverse the outer labs are filled with the compound to 800 and the central
+ones drained at 500 (reaped at 50 by an idle Chemist), with no code of the
+Chemist's own for it. `LabCentral` decides when (docs/balance-design.md),
+or the console (`LabPlan.split`).
+
 `lab.planType`, `lab.boost` (15-tick claim), `mineralFill()`/`mineralDrain()`
 tell haulers/chemists what to move; an idle Chemist also empties the fullest
 reaction lab holding 50 or more of the product (`mineralDrain()` waits for

@@ -76,6 +76,17 @@ import { ruleForRoom } from "stockrules";
 // but a running one is kept while its inputs last and its rung is still
 // the top one that applies, so the labs do not hop between two tier-2s.
 //
+// Splits (9 Dec 2026): a reverse reaction (StructureLab.reverseReaction,
+// struct.lab.ts) takes a compound apart into its two reagents, 5 a cooldown
+// of the compound's REACTION_TIME in each outer lab. This service splits
+// only on the console's word: split('GO', 500) splits GO down to 500 ahead
+// of everything (the demands and plan included), split(null) cancels. A
+// compound split within kSplitGuard ticks is not made forward again (makeable
+// and the idle ladder skip it). Which room splits or reacts what across the
+// rooms is LabCentral's business (labcentral.ts): while it holds a task for
+// this room (centralTask) this service stands back, and chooses afresh when
+// the task is gone. status() shows `labs:split GO ...`.
+//
 // While the service runs, Memory.rooms[x].labs.managed stops runLabs from
 // calling autoReactAll in that room; kill() clears it.
 
@@ -96,20 +107,46 @@ interface LabPlanMem {
     idle?: boolean
     // Products asked for by other missions (labDemand), by resource.
     demand?: { [res: string]: { quota: number, by: string, until: number } }
+    // The current product is being split (a reverse reaction) down to
+    // split.keep.
+    reverse?: boolean
+    split?: SplitWhy
+    // Console: split this compound down to keep ahead of everything.
+    force?: { res: ResourceConstant, keep: number }
+    // Last tick each compound was split (kSplitGuard).
+    splitAt?: { [res: string]: number }
+    // LabCentral held the labs last run (centralTask).
+    yielded?: boolean
+}
+
+interface SplitWhy {
+    keep: number
+}
+
+// What choose() picks: a product (null: clear the labs), why, whether it is
+// an idle-ladder choice, and for a split why it is split.
+interface Choice {
+    res: ResourceConstant | null
+    why: string
+    idle: boolean
+    split?: SplitWhy
 }
 
 declare global {
     interface Memory {
         labplan?: { [room: string]: LabPlanMem }
+        // LabCentral's tasks by room (labcentral.ts); read here so this
+        // module needs nothing of that one.
+        labcentral?: { tasks?: { [room: string]: { res: ResourceConstant, reverse?: boolean, since: number, at: number, why: string } }, [key: string]: any }
     }
     interface Room {
         orderedLabs(): StructureLab[]
     }
     interface StructureTerminal {
-        setLabs(res: ResourceConstant): void
+        setLabs(res: ResourceConstant, reverse?: boolean): void
     }
     interface RoomMemory {
-        labs?: { current?: string, order?: string[], managed?: boolean, [id: string]: any }
+        labs?: { current?: string, reverse?: boolean, order?: string[], managed?: boolean, [id: string]: any }
     }
 }
 
@@ -207,6 +244,65 @@ function rungOf(res: string): number {
     if (res === RESOURCE_HYDROXIDE) return 3;
     if (res === RESOURCE_GHODIUM) return 4;
     return 0;
+}
+
+// A compound split within this many ticks is not made forward again.
+const kSplitGuard = 3000;
+// A LabCentral task older than this is not obeyed (the service stopped).
+const kCentralStale = 200;
+
+// LabCentral's task for the room while it is fresh, else null.
+export function centralTask(roomName: string) {
+    const t = Memory.labcentral?.tasks?.[roomName];
+    return t && Game.time - t.at <= kCentralStale ? t : null;
+}
+
+// Whether `res` is free to be used up as a boost (the ctrl's fallback
+// boost, Hub.ctrlLabBoosts): false while some room's labs turn it into
+// something (the labs' current forward reaction, or a LabCentral task,
+// running or pending, has it as an input), and while a product in
+// `better` (the boosts preferred to it) is made from it and that
+// reaction's other input is on hand in our stores (kSpareInput pooled) or
+// being made (OH for GH2O), so it is about to be made. GH is the ctrl's boost only while no GH2O comes
+// of it. Per tick: the answers are memoised.
+const kSpareInput = 100;
+let spareAt = 0;
+let spareMemo: { [key: string]: boolean } = {};
+export function boostSpare(res: string, better: string[] = []): boolean {
+    if (spareAt !== Game.time) { spareAt = Game.time; spareMemo = {}; }
+    const key = res + "<" + better.join(",");
+    if (spareMemo[key] !== undefined) return spareMemo[key];
+    const eats = (prod: string | undefined, reverse?: boolean) =>
+        !!prod && !reverse && _.contains(Reactions[prod] || [], res);
+    let spare = true;
+    const mine = _.filter(Game.rooms, r => r.controller?.my);
+    // What the labs make forward now, running or pending.
+    const made: string[] = [];
+    for (const room of mine) {
+        const labs = Memory.rooms[room.name]?.labs as { current?: string, reverse?: boolean } | undefined;
+        if (labs?.current && !labs.reverse) made.push(labs.current);
+        const t = centralTask(room.name) as { res: string, reverse?: boolean, pend?: { res: string, reverse?: boolean } } | null;
+        if (t && !t.reverse) made.push(t.res);
+        if (t?.pend && !t.pend.reverse) made.push(t.pend.res);
+    }
+    if (_.any(made, m => eats(m))) spare = false;
+    if (spare) {
+        const pooled = (r: string) => _.sum(mine, room =>
+            _.sum([room.terminal, room.storage], s => s && s.my ? (s.store as any)[r] || 0 : 0) +
+            _.sum(room.find(FIND_MY_STRUCTURES, { filter: s => s.structureType === STRUCTURE_LAB }) as StructureLab[],
+                l => l.mineralType === r ? l.mineralAmount || 0 : 0));
+        for (const b of better) {
+            const ins = Reactions[b] || [];
+            if (!_.contains(ins, res)) continue;
+            if (_.every(ins, i => i === res || pooled(i) >= kSpareInput || _.contains(made, i))) spare = false;
+        }
+    }
+    return spareMemo[key] = spare;
+}
+
+// product -> its two inputs, [] for a base mineral (and anything else).
+export function reactionInputs(res: string): string[] {
+    return Reactions[res] || [];
 }
 
 @register
@@ -360,14 +456,15 @@ export class LabPlan extends Service {
     makeable(res: string): ResourceConstant | null {
         const ins = this.inputs(res);
         if (!ins.length) return null;
-        const cur = this.mem.idle ? undefined : this.mem.current;
+        // A split's compound is not being refilled: it is going the other way.
+        const cur = this.mem.idle || this.mem.reverse ? undefined : this.mem.current;
         const under = ins.filter(p => !this.isBase(p) && this.stock(p) < this.quotaOf(p));
         for (const part of under) {
             if (part !== cur && this.stock(part) >= kMinInput) continue;
             const sub = this.makeable(part);
             if (sub) return sub;
         }
-        if (_.every(ins, p => this.stock(p) >= kMinInput)) return res as ResourceConstant;
+        if (_.every(ins, p => this.stock(p) >= kMinInput) && !this.recentSplit(res)) return res as ResourceConstant;
         for (const part of under) {
             const sub = this.makeable(part);
             if (sub) return sub;
@@ -378,16 +475,57 @@ export class LabPlan extends Service {
     // The first plan entry under quota with something makeable in its chain,
     // else the idle ladder's rung, else nothing. The third value says the
     // choice is an idle one.
-    choose(): [ResourceConstant | null, string, boolean] {
+    // A console split first while it has something to split, then the first
+    // plan entry under quota with something makeable in its chain, then
+    // the idle ladder's rung, else nothing.
+    choose(): Choice {
+        const forced = this.forcedSplit();
+        if (forced) return forced;
         for (const e of this.plan) {
             const have = this.stock(e.res);
             if (have >= e.quota) continue;
             const r = this.makeable(e.res);
-            if (r) return [r, `toward ${e.res} ${have}/${e.quota}`, false];
+            if (r) return { res: r, why: `toward ${e.res} ${have}/${e.quota}`, idle: false };
         }
         const idle = this.idle();
-        if (idle) return [idle[0], idle[1], true];
-        return [null, "nothing makeable under quota", false];
+        if (idle && !this.recentSplit(idle[0])) return { res: idle[0], why: idle[1], idle: true };
+        return { res: null, why: "nothing makeable under quota", idle: false };
+    }
+
+    // Was `res` split within kSplitGuard ticks?
+    recentSplit(res: string): boolean {
+        const at = this.mem.splitAt?.[res];
+        return at !== undefined && Game.time - at < kSplitGuard;
+    }
+
+    // The console split while its compound is over its keep; a finished
+    // one is dropped.
+    forcedSplit(): Choice | null {
+        const f = this.mem.force;
+        if (!f) return null;
+        if (this.stock(f.res) - f.keep < LAB_REACTION_AMOUNT) {
+            debug.log(this.name, "console split of", f.res, "done at", this.stock(f.res));
+            delete this.mem.force;
+            return null;
+        }
+        return { res: f.res, why: `split ${f.res} to ${f.keep} (console)`, idle: false, split: { keep: f.keep } };
+    }
+
+    // What is left of the running split.
+    splitLeft(d: ResourceConstant): number {
+        return this.stock(d) - (this.mem.split?.keep || 0);
+    }
+
+    // Console: split `res` in the labs down to `keep` ahead of everything;
+    // null cancels.
+    split(res: ResourceConstant | null, keep = 0): string {
+        if (res === null) {
+            delete this.mem.force;
+        } else {
+            if (!this.inputs(res).length) throw new Error(`${res} is no compound`);
+            this.mem.force = { res, keep };
+        }
+        return this.replan();
     }
 
     // Of `list`, the resource stocked at kMinInput or more that we hold the
@@ -431,6 +569,8 @@ export class LabPlan extends Service {
     // has none).
     viable(res: ResourceConstant): boolean {
         if (!this.room) return false;
+        // A split: while there is a reaction's worth left to split.
+        if (this.mem.reverse) return this.splitLeft(res) >= LAB_REACTION_AMOUNT && this.stock(res) >= LAB_REACTION_AMOUNT;
         if (!this.mem.idle && this.stock(res) >= this.quotaOf(res)) return false;
         return _.every(this.inputs(res), p => this.stock(p) >= LAB_REACTION_AMOUNT);
     }
@@ -458,6 +598,21 @@ export class LabPlan extends Service {
         }
         const labmem = room.memory.labs = room.memory.labs || {};
         labmem.managed = true;
+        // LabCentral holds the labs (file header, Splits): stand back, and
+        // choose afresh when it lets go.
+        if (centralTask(this.roomName)) {
+            this.mem.yielded = true;
+            return "low";
+        }
+        if (this.mem.yielded) {
+            const mem = this.mem;
+            delete mem.yielded;
+            delete mem.reverse;
+            delete mem.split;
+            mem.current = (labmem.reverse ? null : labmem.current as ResourceConstant) || null;
+            mem.idle = true;
+            this.booted = false;
+        }
         if (room.findStructs(STRUCTURE_LAB).length < 3) {
             if (Game.time % kLogPace === 0) debug.log(this.name, "under 3 labs in", this.roomName);
             return "low";
@@ -469,50 +624,82 @@ export class LabPlan extends Service {
     }
 
     step(force = false) {
-        const [want, why, idle] = this.choose();
+        const choice = this.choose();
+        const { res: want, why, idle } = choice;
+        const reverse = !!choice.split;
         const mem = this.mem;
         const cur = mem.current || null;
-        if (want === cur) {
+        if (want === cur && reverse === !!mem.reverse) {
             // The same product, but now the plan's (or the ladder's): note it.
             if (cur && idle !== !!mem.idle) {
                 mem.idle = idle;
                 mem.why = why;
             }
+            // A split still running, to the console's keep as it is now.
+            if (reverse) {
+                mem.split = choice.split;
+                mem.why = why;
+            }
+            if (cur) this.stamp(cur, reverse);
             // Idle from the start, with the labs still on autoReactAll's last
             // plan (W26S8 held L/H/LH from before its LabPlan, 27 Oct 2026):
             // clear them, or the Chemist keeps filling a lab nobody runs.
-            if (!cur && this.room?.memory.labs?.current) this.apply(null, why, false);
+            if (!cur && this.room?.memory.labs?.current) this.apply({ res: null, why, idle: false });
             return;
         }
-        // An idle choice has no hold: the ladder's answer rules at once.
-        const stale = !cur || !!mem.idle || !this.viable(cur) || Game.time - (mem.since || 0) >= kHold;
+        // An idle choice has no hold: the ladder's answer rules at once; nor
+        // has anything a console split replaces.
+        const stale = !cur || !!mem.idle || !this.viable(cur) || Game.time - (mem.since || 0) >= kHold || reverse;
         if (!force && !stale) return;
         // A step down the current product's own chain waits while the current
         // product still has its inputs (file header, Switching).
-        if (!force && cur && want && !mem.idle && !idle && this.viable(cur) && this.feeds(want, cur) &&
-            _.every(this.inputs(cur), p => this.stock(p) >= kMinInput)) return;
-        this.apply(want, why, idle);
+        if (!force && cur && want && !mem.idle && !mem.reverse && !idle && !reverse && this.viable(cur) &&
+            this.feeds(want, cur) && _.every(this.inputs(cur), p => this.stock(p) >= kMinInput)) return;
+        this.apply(choice);
     }
 
-    apply(res: ResourceConstant | null, why: string, idle = false) {
+    // Note the tick `res` was last split (kSplitGuard), dropping notes
+    // older than the guard.
+    stamp(res: string, split: boolean) {
+        if (!split) return;
+        const map = this.mem.splitAt = this.mem.splitAt || {};
+        map[res] = Game.time;
+        for (const r of Object.keys(map)) if (Game.time - map[r] >= kSplitGuard) delete map[r];
+    }
+
+    apply(choice: Choice) {
+        const { res, why, idle, split } = choice;
         const room = this.room!;
         if (res) {
-            room.terminal!.setLabs(res);
+            room.terminal!.setLabs(res, !!split);
         } else {
             for (const lab of room.orderedLabs()) lab.planType = null as unknown as ResourceConstant;
             delete room.memory.labs!.current;
+            delete room.memory.labs!.reverse;
         }
         const mem = this.mem;
         mem.current = res;
         mem.since = Game.time;
         mem.why = why;
         mem.idle = idle;
-        debug.log(this.name, "labs ->", res || "idle", `(${why})`);
+        if (split) {
+            mem.reverse = true;
+            mem.split = split;
+        } else {
+            delete mem.reverse;
+            delete mem.split;
+        }
+        if (res) this.stamp(res, !!split);
+        debug.log(this.name, "labs ->", res ? (split ? `split ${res}` : res) : "idle", `(${why})`);
     }
 
     kill() {
         const labmem = Memory.rooms[this.roomName]?.labs;
-        if (labmem) delete labmem.managed;
+        if (labmem) {
+            delete labmem.managed;
+            // autoReactAll's next choice is a forward one (setLabs).
+            delete labmem.reverse;
+        }
         super.kill();
     }
 
@@ -526,18 +713,21 @@ export class LabPlan extends Service {
             for (const p of this.inputs(res)) walk(p);
         };
         for (const e of this.plan) walk(e.res);
-        if (this.mem.idle && this.mem.current) walk(this.mem.current);
+        if ((this.mem.idle || this.mem.reverse) && this.mem.current) walk(this.mem.current);
         return out;
     }
 
     status(): string {
         const mem = this.mem;
-        const cur = mem.current ? `${mem.current} since:${Game.time - (mem.since || 0)}` : "idle";
+        const cur = mem.current ? `${mem.reverse ? "split " : ""}${mem.current} since:${Game.time - (mem.since || 0)}` : "idle";
         const plan = this.plan.map(e => `${e.res}:${this.stock(e.res)}/${e.quota}`).join(" ");
         const stock = this.chain().map(r => `${r}:${this.stock(r)}`).join(" ");
         const which = this.isDefault ? "default (market plan)" : "console";
         const asked = _.map(mem.demand || {}, (d, res) => `${res}:${d.quota} by ${d.by}`).join(", ");
         const demand = asked ? ` demand[${asked}]` : "";
-        return super.status() + ` room:${this.roomName} labs:${cur} (${mem.why || "-"})${demand} plan[${which}]: ${plan || "none"} | stock: ${stock}`;
+        const splits = mem.force ? ` force:${mem.force.res}>${mem.force.keep}` : "";
+        const central = centralTask(this.roomName);
+        if (central) return super.status() + ` room:${this.roomName} labs:LabCentral's (${central.reverse ? "split " : ""}${central.res})`;
+        return super.status() + ` room:${this.roomName} labs:${cur} (${mem.why || "-"})${demand}${splits} plan[${which}]: ${plan || "none"} | stock: ${stock}`;
     }
 }
