@@ -1,0 +1,4 @@
+# Gitignored files copied into a new Claude Code worktree.
+# node_modules/ is left out on purpose (312 packages): link it to the main
+# checkout's or run `npm install` in the worktree.
+credentials.js

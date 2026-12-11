@@ -646,6 +646,14 @@ legacy systems did: [docs/legacy-systems.md](docs/legacy-systems.md).
   supersede it. `node spike/surface.js` still reports the member surface.
 - A season's designs, recon and status go in `season<N>/`, not in `docs/`
   (which describes the code) and not here.
+- **Deploy only from `master` in the main checkout.** A push replaces the
+  whole code on the server, so a push from a worktree or a feature branch
+  silently drops every other session's work from the shard. Work in a
+  worktree goes as far as `npx gulp compile`; once it is ready to deploy,
+  merge it to `master` and run `gulp season`/`deploy`/`ptr` from there, so
+  what runs on a shard is always one known commit line. A new worktree gets
+  `credentials.js` from `.worktreeinclude`; `node_modules/` it must link to
+  the main checkout's or install itself.
 - Commit messages: five-word subjects; commit only when asked or at the
   milestones of an unattended run.
 
